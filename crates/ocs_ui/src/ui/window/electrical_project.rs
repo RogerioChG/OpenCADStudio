@@ -28,7 +28,9 @@ pub struct State {pub selected:Option<String>,pub selected_function:Option<Strin
 #[derive(Debug,Clone)]
 pub struct Form {pub command:String,pub title:String,pub fields:Vec<Field>,pub tabs:Vec<String>,pub page:usize}
 #[derive(Debug,Clone)]
-pub struct Field {pub key:String,pub label:String,pub value:String,pub page:usize}
+pub struct Field {pub key:String,pub label:String,pub value:String,pub page:usize,
+ /// Valores permitidos (valor gravado, rótulo-fonte traduzido na tela). Vazio: campo de texto livre.
+ pub options:Vec<(String,String)>}
 #[derive(Debug,Clone)]
 pub struct SheetRow {pub id:String,pub number:String,pub description:String,pub path:String,pub folder:String,pub status:String}
 #[derive(Debug,Clone)]
@@ -86,7 +88,16 @@ pub fn view<'a>(epoch:u64,state:&'a State,model:Model,width:f32,chrome:Chrome)->
    if !form.tabs.is_empty(){body=body.push(kit::tabs(form.tabs.iter().enumerate().map(|(page,title)|(crate::t!(title.as_str()).into_owned(),msg(ProjectMsg::FormPage{epoch,page}))).collect(),form.page));}
    let mut fields=column![];
    for (index,field) in form.fields.iter().enumerate().filter(|(_,field)|form.tabs.is_empty()||field.page==form.page){
-     fields=fields.push(kit::row_view(kit::name_text(crate::t!(field.label.as_str()).into_owned()),kit::search_field("",&field.value,move|value|msg(ProjectMsg::Field{epoch,index,value})).into(),false,None));
+     let name=kit::name_text(crate::t!(field.label.as_str()).into_owned());
+     if field.options.is_empty(){
+       fields=fields.push(kit::row_view(name,kit::search_field("",&field.value,move|value|msg(ProjectMsg::Field{epoch,index,value})).into(),false,None));
+     }else{
+       // Campo de escolha: a linha mostra a opção atual e, abaixo, um botão por opção
+       // (a escolhida em destaque). Grava o valor da opção, nunca o rótulo traduzido.
+       let chosen=field.options.iter().find(|(value,_)|field.value.trim().eq_ignore_ascii_case(value)).map(|(_,label)|crate::t!(label.as_str()).into_owned()).unwrap_or_default();
+       fields=fields.push(kit::row_view(name,kit::footer_text(chosen).into(),false,None));
+       fields=fields.push(kit::toolbar(field.options.iter().map(|(value,label)|kit::text_button(crate::t!(label.as_str()).into_owned(),ready.then(||msg(ProjectMsg::Field{epoch,index,value:value.clone()})),field.value.trim().eq_ignore_ascii_case(value))).collect()));
+     }
    }
    let page_id=format!("electrical-project:{epoch}:{}",form.command);
    let fields=isolated_tab_page(&page_id,form.page,fields.into());

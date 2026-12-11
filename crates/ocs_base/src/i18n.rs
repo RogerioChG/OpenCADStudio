@@ -1161,8 +1161,8 @@ mod tests {
             ("Pending Tasks", "Tarefas pendentes"),
             ("Create or open an electrical project.", "Crie ou abra um projeto elétrico."),
             ("Project sheets", "Folhas do projeto"),
-            ("Tag format (blank uses project)", "Formato da identificação (vazio usa o projeto)"),
-            ("Renumber components (1/0)", "Renumerar componentes (1/0)"),
+            ("Tag format (blank uses project)", "Formato da tag (vazio usa o projeto)"),
+            ("Renumber components", "Renumerar componentes"),
             ("Attribute=project or sheet field", "Atributo=campo do projeto ou da folha"),
             ("Type project name to archive the project", "Digite o nome do projeto para arquivá-lo"),
             ("Save project drawings before packaging.", "Salve os desenhos do projeto antes de compactá-lo."),
@@ -1367,10 +1367,10 @@ mod tests {
         load_language(&loader, Language::PtBr).expect("Brazilian Portuguese resources");
         // Labels arrive dynamically from project_form; option values stay data.
         for (label, expected) in [
-            (["Renumber ", "ladder references (1/0)"].concat(), "Renumerar referências das escadas (1/0)"),
+            (["Renumber ", "ladder references"].concat(), "Renumerar referências das escadas"),
             (["Starting ", "ladder reference"].concat(), "Referência inicial das escadas"),
             (["Ladder reference ", "increment"].concat(), "Incremento das referências das escadas"),
-            (["Update ", "title blocks (1/0)"].concat(), "Atualizar carimbos (1/0)"),
+            (["Update ", "title blocks"].concat(), "Atualizar carimbos"),
         ] {
             let (message, attribute) = catalog_ids(&label).expect("dynamic F1.6 label");
             assert_eq!(loader.get_attr(message, attribute), expected);
@@ -1438,10 +1438,10 @@ mod tests {
         let loader = FluentLanguageLoader::new("opencadstudio", "en-US".parse().unwrap());
         load_language(&loader, Language::PtBr).expect("Brazilian Portuguese resources");
         for (source, expected) in [
-            (["Import mode", " (new or merge)"].concat(), "Modo de importação (new ou merge)"),
+            (["Import ", "mode"].concat(), "Modo de importação"),
             (["New project name", " (blank uses WDP name)"].concat(), "Nome do novo projeto (vazio usa o nome do WDP)"),
             (["New project", " file"].concat(), "Arquivo do novo projeto"),
-            ("Choose explicitly: new project or merge into the active project (new/merge).".into(), "Escolha explicitamente: novo projeto ou mesclar no projeto ativo (new/merge)."),
+            ("Choose the import mode: new project or merge into the active project.".into(), "Escolha o modo de importação: novo projeto ou mesclar no projeto ativo."),
             ("Open a project before choosing WDP merge.".into(), "Abra um projeto antes de escolher a mesclagem WDP."),
             ("WDP exceeds 512 KiB".into(), "O WDP excede 512 KiB"),
             ("WDP sources exceed 64 MiB".into(), "As fontes WDP excedem 64 MiB"),

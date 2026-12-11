@@ -25,6 +25,7 @@ fn state() -> State {
                 label: "Name".into(),
                 value: "Unconfirmed draft".into(),
                 page: 0,
+                options: Vec::new(),
             }],
             tabs: vec![],
             page: 0,

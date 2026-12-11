@@ -76,7 +76,7 @@ impl OpenCADStudio {
  }
  pub(in crate::app) fn electrical_project_view<'a>(&'a self,width:f32,chrome:Chrome)->Element<'a,Message>{
   let host=&self.palettes.electrical.project;
-  let mut model=ui::Model{busy:host.busy,error:host.error.clone(),status:host.status.clone(),recent:host.recents.clone(),available_projects:host.browser_projects.clone(),..Default::default()};
+  let mut model=ui::Model{busy:host.busy,error:host.error.as_deref().map(super::messages::localize),status:super::messages::localize(&host.status),recent:host.recents.clone(),available_projects:host.browser_projects.clone(),..Default::default()};
   if let Some(session)=&host.session {
    model.name=Some(session.manifest.name.clone());model.source=session.repo.manifest.clone();
    model.folders=session.manifest.folders.clone();
@@ -181,7 +181,14 @@ impl OpenCADStudio {
 
  fn project_form(&mut self,command:&str,title:&str,fields:Vec<(&str,&str,String,usize)>,tabs:Vec<&str>){
    self.palettes.electrical.project.state.choose_project=false;
-   self.palettes.electrical.project.state.form=Some(ui::Form{command:command.into(),title:crate::t!(title).into_owned(),fields:fields.into_iter().map(|(key,label,value,page)|ui::Field{key:key.into(),label:label.into(),value,page}).collect(),tabs:tabs.into_iter().map(String::from).collect(),page:0});
+   self.palettes.electrical.project.state.form=Some(ui::Form{command:command.into(),title:crate::t!(title).into_owned(),fields:fields.into_iter().map(|(key,label,value,page)|ui::Field{key:key.into(),label:label.into(),value,page,options:Vec::new()}).collect(),tabs:tabs.into_iter().map(String::from).collect(),page:0});
+ }
+ /// Troca o campo de texto `key` do formulário aberto por opções escolhíveis:
+ /// (valor gravado, rótulo-fonte que a tela traduz).
+ fn project_form_choices(&mut self,key:&str,options:&[(&str,&str)]){
+   if let Some(field)=self.palettes.electrical.project.state.form.as_mut().and_then(|form|form.fields.iter_mut().find(|field|field.key==key)){
+     field.options=options.iter().map(|(value,label)|(value.to_string(),label.to_string())).collect();
+   }
  }
  fn project_command(&mut self,name:&str,args:&str)->Task<Message>{
   if self.palettes.electrical.project.busy{self.el_error(crate::t!("Project operation in progress").into_owned());return Task::none();}
@@ -192,7 +199,7 @@ impl OpenCADStudio {
     "AEOPENPROJECT"=>return self.project_open((!args.is_empty()).then(||args.trim_matches('"').into())),
     "AEIMPORTPROJECT"=>return self.project_import_package(),
     "AEIMPORTWDP"=>return self.project_import_wdp(),
-    "AENEWPROJECT"=>{self.project_form(name,"New Project",vec![("name","Name","Project".into(),0),("path","Project file",args.trim_matches('"').into(),0)],vec![]);return Task::none();},
+    "AENEWPROJECT"=>{self.project_form(name,"New Project",vec![("name","Name",crate::t!("Project").into_owned(),0),("path","Project file",args.trim_matches('"').into(),0)],vec![]);return Task::none();},
     _=>{},
   }
   let Some(session)=self.palettes.electrical.project.session.clone() else{self.el_error(crate::t!("Create or open an electrical project."));return Task::none();};
@@ -204,9 +211,10 @@ impl OpenCADStudio {
     self.project_form(name,"Project Properties",vec![("name","Name",session.manifest.name.clone(),0),("description","Description",session.manifest.description.clone(),0),("folders","Folders",session.manifest.folders.join(";"),0),
       ("TAGFMT","Tag format",value("TAGFMT","%F%N"),1),("FEATURE_SCL","Symbol scale",value("FEATURE_SCL","1"),1),
       ("WIREFMT","Wire number format",value("WIREFMT","%N"),2),("WIRE-START","Wire number start",value("WIRE-START","1"),2),
-      ("XREFFMT","Cross-reference format",value("XREFFMT","%S-%N"),3),("OCS_STANDARD","Standard",value("OCS_STANDARD","IEC"),4),
+      ("XREFFMT","Cross-reference format",value("XREFFMT","%S-%N"),3),("OCS_STANDARD","Electrical standard",value("OCS_STANDARD","IEC"),4),
       ("RUNGDIST","Rung spacing",value("RUNGDIST","20"),5),("DLADW","Ladder width",value("DLADW","200"),5)],
       vec!["Project Settings","Components","Wire Numbers","Cross-References","Styles","Drawing Format"]);
+    self.project_form_choices("OCS_STANDARD",&[("IEC","IEC"),("JIC","JIC")]);
    }
    "AENEWSHEET"=>self.project_form(name,"New sheet",vec![("number","Sheet",(session.manifest.sheets.len()+1).to_string(),0),("description","Description",String::new(),0),("folder","Folder",String::new(),0),("template","Template drawing",String::new(),0)],vec![]),
    "AESHEETPROPERTIES"=>{
@@ -216,8 +224,9 @@ impl OpenCADStudio {
       ("FEATURE_SCL","Symbol scale",sheet.overrides.get("FEATURE_SCL").cloned().unwrap_or_default(),1),
       ("WIREFMT","Wire format (blank uses project)",sheet.overrides.get("WIREFMT").cloned().unwrap_or_default(),2),
       ("XREFFMT","Reference format (blank uses project)",sheet.overrides.get("XREFFMT").cloned().unwrap_or_default(),3),
-      ("OCS_STANDARD","Standard (blank uses project)",sheet.overrides.get("OCS_STANDARD").cloned().unwrap_or_default(),4),
-      ("RUNGDIST","Rung spacing (blank uses project)",sheet.overrides.get("RUNGDIST").cloned().unwrap_or_default(),5)],vec!["Project Settings","Components","Wire Numbers","Cross-References","Styles","Drawing Format"]);}
+      ("OCS_STANDARD","Electrical standard",sheet.overrides.get("OCS_STANDARD").cloned().unwrap_or_default(),4),
+      ("RUNGDIST","Rung spacing (blank uses project)",sheet.overrides.get("RUNGDIST").cloned().unwrap_or_default(),5)],vec!["Project Settings","Components","Wire Numbers","Cross-References","Styles","Drawing Format"]);
+      self.project_form_choices("OCS_STANDARD",&[("","Use project"),("IEC","IEC"),("JIC","JIC")]);}
    }
    "AEPREV"|"AENEXT"=>{let current=self.project_selected(&session).and_then(|s|session.manifest.sheets.iter().position(|x|x.id==s.id)).unwrap_or(0);let next=if name=="AEPREV"{current.saturating_sub(1)}else{(current+1).min(session.manifest.sheets.len().saturating_sub(1))};if let Some(sheet)=session.manifest.sheets.get(next){return self.project_open_sheet(&sheet.id.to_string());}}
    "AEMOVESHEETUP"|"AEMOVESHEETDOWN"|"AEREMOVESHEET"=>{
@@ -233,9 +242,11 @@ impl OpenCADStudio {
    "AEZIPPROJECT"=>{if self.project_has_dirty(&session){self.el_error(crate::t!("Save project drawings before packaging."));return Task::none();}return self.project_task(async move{let (bytes,warnings)=copy::capture(&session,"").await?;let name=format!("{}.zip",session.manifest.name);let mut status=crate::t!("Project package captured").into_owned();if !warnings.is_empty(){status.push('\n');status.push_str(&warnings.join("\n"));}let mut done=Completion::session(session,Ok(status)).await;done.artifact=Some((name,bytes));Ok(done)});},
    "AECOPYPROJECT"=>self.project_form(name,"Copy project",vec![("name","Name",crate::tf!("{} copy",session.manifest.name).into_owned(),0),("path","Project file",args.trim_matches('"').into(),0),("pattern","Sheet filename pattern (blank keeps names)",String::new(),0)],vec![]),
    "AEEXPORTWDP"=>return self.project_task(async move{let (bytes,warning)=project::wdp::export(&session.manifest)?;let name=format!("{}.wdp",session.manifest.name);let mut done=Completion::session(session,Ok(warning)).await;done.artifact=Some((name,bytes));Ok(done)}),
-   "AEPLANFUNCTION"=>self.project_form(name,"Planned Functions",vec![("tag","Tag",String::new(),0),("symbol","Symbol","HCR1".into(),0),("description","Description",String::new(),0)],vec![]),
+   "AEPLANFUNCTION"=>self.project_form(name,"Planned Functions",vec![("tag","Component tag",String::new(),0),("symbol","Symbol","HCR1".into(),0),("description","Description",String::new(),0)],vec![]),
    "AESURF"|"AESURFCONT"=>{if !args.is_empty(){return self.project_surf(args.trim_matches('"').into());}if name=="AESURFCONT"&&!self.palettes.electrical.project.surf_query.is_empty(){return self.project_surf(self.palettes.electrical.project.surf_query.clone());}self.project_form("AESURF","Surfer",vec![("tag","Tag or signal code",String::new(),0)],vec![]);},
-   "AEPROJUPDATE"|"AEUTILITIES"=>self.project_form("AEPROJUPDATE","Update project",vec![("start","Starting number","1".into(),0),("tags","Renumber components (1/0)","1".into(),0),("wires","Renumber wires (1/0)","1".into(),0),("ladders","Renumber ladder references (1/0)","1".into(),0),("ladder_start","Starting ladder reference","100".into(),0),("ladder_increment","Ladder reference increment","1".into(),0),("xref","Update references (1/0)","1".into(),0),("title","Update title blocks (1/0)","1".into(),0)],vec![]),
+   "AEPROJUPDATE"|"AEUTILITIES"=>{self.project_form("AEPROJUPDATE","Update project",vec![("start","Starting number","1".into(),0),("tags","Renumber components","1".into(),0),("wires","Renumber wires","1".into(),0),("ladders","Renumber ladder references","1".into(),0),("ladder_start","Starting ladder reference","100".into(),0),("ladder_increment","Ladder reference increment","1".into(),0),("xref","Update references","1".into(),0),("title","Update title blocks","1".into(),0)],vec![]);
+     // Sim/Não escolhidos na tela; os valores continuam 1/0.
+     for key in ["tags","wires","ladders","xref","title"]{self.project_form_choices(key,&[("1","Yes"),("0","No")]);}},
    "AESETUPTITLEBLOCK"=>self.project_form(name,"Title block mapping",vec![("mapping","Attribute=project or sheet field",session.manifest.title_block.iter().map(|(k,v)|format!("{k}={v}")).collect::<Vec<_>>().join(";"),0)],vec![]),
    "AEUPDATETITLEBLOCK"=>return self.project_update_drawings(false,false,false,true,1),
    "AEDELETEPROJECT"=>self.project_form(name,"Delete project",vec![("confirm","Type project name to archive the project",String::new(),0)],vec![]),

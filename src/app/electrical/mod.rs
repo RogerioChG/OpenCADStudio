@@ -10,6 +10,9 @@ mod commands;
 mod drawing;
 mod ids;
 mod live;
+mod messages;
+#[cfg(test)]
+mod i18n_tests;
 #[cfg(test)]
 mod ui_gate_demo_tests;
 pub(in crate::app) mod panel;
@@ -248,7 +251,8 @@ impl OpenCADStudio {
     }
 
     fn el_error(&mut self, text: impl AsRef<str>) {
-        self.command_line.push_error(text.as_ref());
+        // As crates do projeto devolvem mensagens em inglês: traduzidas aqui.
+        self.command_line.push_error(&messages::localize(text.as_ref()));
     }
 
     /// Executa um pedido: um passo de desfazer.
