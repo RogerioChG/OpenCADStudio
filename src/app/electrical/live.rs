@@ -384,15 +384,27 @@ mod tests {
     fn incremental_observer_matches_full_build_through_edits_tees_and_replay() {
         let (mut app, i, coil) = with_coil();
         let builds = app.tabs[i].electrical.connectivity.borrow().builds;
-        let wires = add_wires(&mut app, i, &[(p(0.0, 0.0), p(40.0, 0.0))]);
+        let pin = app.electrical_snapshot(i).schematic.components[0].pins[0];
+        let wires = add_wires(&mut app, i, &[(p(0.0, 0.0), pin)]);
         assert_incremental(&app, i);
         add_wires(&mut app, i, &[(p(20.0, 0.0), p(20.0, -20.0))]);
         assert_incremental(&app, i);
+        let networks = app.electrical_snapshot(i).networks();
+        assert_eq!(networks.len(), 1, "a derivação em T deve unir os dois fios");
+        assert_eq!(
+            networks[0].pins.len(),
+            1,
+            "o primeiro pino começa conectado"
+        );
         app.tabs[i].scene.select_entity(coil, false);
         for text in ["MOVE", "0,0", "10,0"] {
             type_line(&mut app, text);
         }
         assert_incremental(&app, i);
+        assert!(
+            app.electrical_snapshot(i).networks()[0].pins.is_empty(),
+            "mover a bobina deve desconectar o pino"
+        );
         app.el_undo(i, "ERASE");
         app.el_erase(i, &wires);
         app.finish_all_pending_history();
