@@ -571,6 +571,18 @@ mod tests {
     // the same config; one parameterized test covers them without repeating the
     // serialize/deserialize setup four times.
     #[test]
+    fn removed_start_sections_and_prefs_still_load() {
+        for section in ["Videos", "Discussions", "Supporters"] {
+            let body = format!(
+                r#"{{"settings":{{"pick_add":false,"start_tutorials":false,"start_discussions":false,"donation_prompt_version":"2026.1"}},"start":{{"section":"{section}"}}}}"#
+            );
+            let old: AppConfig = serde_json::from_str(&body).expect("older settings file");
+            assert_eq!(old.start.section, crate::ui::messages::StartSection::Welcome);
+            assert!(!old.settings.pick_add, "{section}: other preferences kept");
+        }
+    }
+
+    #[test]
     fn plot_flag_configs_default_off_and_round_trip() {
         let old: AppConfig = serde_json::from_str(r#"{"plot":{}}"#).expect("old config");
         assert!(!old.plot.text_as_outlines);

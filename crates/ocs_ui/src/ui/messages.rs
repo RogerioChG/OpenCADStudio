@@ -456,7 +456,10 @@ pub enum SaveContinuation {
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, serde::Serialize, serde::Deserialize)]
 pub enum StartSection {
     Recent,
+    // Sections this build no longer has (Tutorials, Discussions, Supporters)
+    // load as Welcome, so an older settings file still reads.
     #[default]
+    #[serde(alias = "Videos", alias = "Discussions", alias = "Supporters")]
     Welcome,
 }
 
