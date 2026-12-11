@@ -470,3 +470,6 @@ mod validation_lock_tests;
 
 #[path = "validation_numbering_tests.rs"]
 mod validation_numbering_tests;
+
+#[path = "validation_restore_tests.rs"]
+mod validation_restore_tests;

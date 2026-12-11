@@ -144,8 +144,11 @@ impl OpenCADStudio {
   self.project_task(async move {
    let Some(file)=rfd::AsyncFileDialog::new().add_filter(crate::t!("OpenCAD Project Package").into_owned(),&["zip"]).pick_file().await else{return Ok(Completion::default());};
    let bytes=file.read().await;
-   let path=match rfd::AsyncFileDialog::new().add_filter(crate::t!("OpenCAD Electrical Project").into_owned(),&["ocep"]).set_file_name("restored.ocep").save_file().await{Some(path)=>path.path().to_string_lossy().into_owned(),None=>return Ok(Completion::default())};
-   let session=Repository::new(path)?.restore(&bytes).await?;
+   let files=project::package::decode(&bytes)?;
+   let manifest=Manifest::parse(&files["project.ocep"])?;
+   let name=crate::tf!("{} copy",manifest.name).into_owned();
+   let path=match rfd::AsyncFileDialog::new().add_filter(crate::t!("OpenCAD Electrical Project").into_owned(),&["ocep"]).set_file_name(format!("{name}.ocep")).save_file().await{Some(path)=>path.path().to_string_lossy().into_owned(),None=>return Ok(Completion::default())};
+   let session=copy::restore_as_new(Repository::new(path)?,&bytes).await?;
    Ok(Completion::session(session,Ok(crate::t!("Project package restored").into_owned())).await)
   })
  }
