@@ -25,7 +25,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str, &str)] = &[
     ("dwg", "leader", "text_height"),
     ("dxf", "tolerance", "text_height"),
     ("dwg", "tolerance", "text_height"),
-    ("dwg", "attribute_definition", "alignment_point"),
     // The old polyline record is read back as a 3D polyline, with the same
     // vertices.
     ("dxf", "polyline", "(type)"),

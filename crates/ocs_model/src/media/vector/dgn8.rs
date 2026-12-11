@@ -2475,16 +2475,18 @@ mod cell_tests {
 
     /// `f`'s result, run on its own thread, so that a placement that never
     /// ends fails the test instead of stopping the run.
-    fn within_ten_seconds<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    /// The element budget below bounds expansion; this deadline also allows
+    /// unoptimized test builds to decode the million-element fixture.
+    fn within_one_minute<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || tx.send(f()));
-        rx.recv_timeout(std::time::Duration::from_secs(10))
+        rx.recv_timeout(std::time::Duration::from_secs(60))
             .expect("the placement did not end")
     }
 
     #[test]
     fn a_cell_that_places_itself_stops_when_the_budget_is_spent() {
-        let paths = |n: usize, line: bool| within_ten_seconds(move || self_placing(n, line));
+        let paths = |n: usize, line: bool| within_one_minute(move || self_placing(n, line));
         // One copy of the line at each of the eight levels nesting reads.
         assert_eq!(paths(1, true), 8);
         assert_eq!(paths(2, true), 255);
