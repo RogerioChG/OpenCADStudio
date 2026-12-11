@@ -19,8 +19,6 @@ workspace = true
 
 [workspace]
 members = [
-    "android",
-    "crates/rfd_android",
     "crates/ocs_base",
     "crates/ocs_model",
     "crates/ocs_io",
@@ -713,10 +711,6 @@ path = "tests/zoom_extents_xline.rs"
 name = "entity_roundtrip"
 path = "tests/entity_roundtrip.rs"
 
-# rfd has no Android backend; there `rfd_android` stands in under its name.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfd = "0.18"
-
-[target.'cfg(target_os = "android")'.dependencies]
-rfd_android = { path = "crates/rfd_android" }
 

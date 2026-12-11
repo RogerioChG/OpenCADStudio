@@ -166,11 +166,11 @@ class ReleaseTests(unittest.TestCase):
                         return result.getvalue()
 
                     self.assertIn("ready=false", prepare(True))
-                    Path("feature").write_text("web release source")
+                    Path("feature").write_text("release source")
                     original_run("git", "add", "feature")
-                    original_run("git", "commit", "-m", "Add web release synchronization")
+                    original_run("git", "commit", "-m", "Add release synchronization")
                     preview = prepare(False)
-                    self.assertIn("Add web release synchronization", preview)
+                    self.assertIn("Add release synchronization", preview)
                     self.assertEqual(release.cargo_version(), "0.9.8")
                     self.assertEqual(original_run("git", "tag", "--list", "v2026.35"), "")
 

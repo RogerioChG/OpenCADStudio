@@ -70,7 +70,7 @@ def release_notes(previous, tag, repo, head="HEAD"):
     sections = {
         "Modeling, drawing and annotation": [],
         "Rendering, plotting and file fidelity": [],
-        "Interface, web and plugins": [],
+        "Interface and plugins": [],
         "Maintenance": [],
     }
     entries = run("git", "log", "--first-parent", "--format=%s%x1f%b%x1e", f"{previous}..{head}")
@@ -86,15 +86,15 @@ def release_notes(previous, tag, repo, head="HEAD"):
         text = subject.lower()
         if re.search(r"render|plot|print|gpu|buffer|save|file|serializ|vram", text):
             section = "Rendering, plotting and file fidelity"
-        elif re.search(r"ui|web|plugin|ribbon|theme|translat|dropdown|mcp|control|cli", text):
-            section = "Interface, web and plugins"
+        elif re.search(r"ui|plugin|ribbon|theme|translat|dropdown|mcp|control|cli", text):
+            section = "Interface and plugins"
         elif re.search(r"kernel|curve|solid|surface|extrud|loft|sweep|revol|presspull|snap|hatch|grip|trim|offset|draw|dimension", text):
             section = "Modeling, drawing and annotation"
         else:
             section = "Maintenance"
         if subject not in sections[section]:
             sections[section].append(subject)
-    lines = ["## Highlights", "", f"- Weekly {tag.removeprefix('v')} release for web and desktop from the same source revision.", ""]
+    lines = ["## Highlights", "", f"- Weekly {tag.removeprefix('v')} release from a single source revision.", ""]
     for title, subjects in sections.items():
         if subjects:
             lines += [f"## {title}", ""]

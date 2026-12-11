@@ -3,8 +3,7 @@
 Every native build has three entry points besides the editor window: the MCP
 server described in the [README](README.md) (`OpenCADStudio --mcp`), a headless
 JSON-line channel for scripts and CI (`OpenCADStudio --serve`), and a one-shot
-converter (`OpenCADStudio --export IN OUT`). The browser entry is described in
-[web.md](web.md).
+converter (`OpenCADStudio --export IN OUT`).
 
 ## Choosing a channel
 

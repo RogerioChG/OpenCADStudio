@@ -1,7 +1,6 @@
 ---
 summary: Abre a folha seguinte na ordem do manifesto.
 related: AEPROJECT, AEMOVESHEETUP, AEMOVESHEETDOWN
-web: Em desenvolvimento; exige electrical-project e SQLite/OPFS, sem aceite F1 integrado no navegador.
 ---
 
 > **Em desenvolvimento (F1).** Disponível somente em compilações com a feature opt-in `electrical-project`. A descrição segue as rotas presentes no código; não declara validação integrada, F1 concluída ou liberação de AppImage.

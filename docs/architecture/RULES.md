@@ -16,7 +16,7 @@ Where the layers are going (crates, and the order of the work) is in [`TARGET.md
 | 3 tool contract and output | `command`, `plugin_catalog`, `output`, `loader` | What a command or an add-on package is; drawing output through the renderer (plot, print, PDF, SVG and DWF export); opening a drawing into the scene |
 | 4 tools | `modules`, `entity_creation` | The commands and ribbon tabs themselves |
 | 5 presentation | `ui`, `input` | Windows, widgets, input handling |
-| 6 app shell | `app`, `plugin`, `mcp`, `mcp_http`, `mcp_intent`, `mcp_ops`, `rest`, `cli`, `discussions`, `patreon`, `videos`, `model_tests`, `io_tests`, `scene_tests`, `commands_tests`, `ui_tests` | The application and its front doors; the tests of the drawing model and of the file code that need the scene, the scene tests that drive commands or tools, the command tests that need the whole registry, and the UI tests that drive the application |
+| 6 app shell | `app`, `plugin`, `mcp`, `mcp_http`, `mcp_intent`, `mcp_ops`, `rest`, `cli`, `model_tests`, `io_tests`, `scene_tests`, `commands_tests`, `ui_tests` | The application and its front doors; the tests of the drawing model and of the file code that need the scene, the scene tests that drive commands or tools, the command tests that need the whole registry, and the UI tests that drive the application |
 
 The rule of thumb: code that many things depend on sits low and changes rarely; code that changes often sits high, and nothing depends on it.
 
@@ -26,12 +26,12 @@ Each workspace crate has a layer too. A crate may depend on the crates of a lowe
 
 | Layer | Crates |
 | --- | --- |
-| 0 | `ocs_base`, `ocs_plugin_api`, `ocs_geom`, `ocs_solid`, `ocs_constraints`, `ocs_expr`, `ocs_save`, `ocs_survey`, `step-export`, `dwg-thumbnailer`, `rfd_android` |
+| 0 | `ocs_base`, `ocs_plugin_api`, `ocs_geom`, `ocs_solid`, `ocs_constraints`, `ocs_expr`, `ocs_save`, `ocs_survey`, `step-export`, `dwg-thumbnailer` |
 | 1 | `ocs_model`, `ocs_mechanical`, `ocs_electrical`, `ocs_electrical_db` |
 | 2 | `ocs_ifc`, `ocs_io`, `ocs_session`, `ocs_render`, `ocs_electrical_project` |
 | 3 | `ocs_commands` |
 | 5 | `ocs_ui` |
-| 6 | `ocs_prefs`, `ocs_web_worker`, `dwg-thumbnailer-win`, `ocs_mcp`, `ocs-android` |
+| 6 | `ocs_prefs`, `dwg-thumbnailer-win`, `ocs_mcp` |
 
 The crates [`TARGET.md`](TARGET.md) plans are in `CRATES`; the others are in `OTHER_CRATES`. The same-layer pairs allowed are:
 
@@ -39,7 +39,6 @@ The crates [`TARGET.md`](TARGET.md) plans are in `CRATES`; the others are in `OT
 - `ocs_io` uses `ocs_session`: source import reuses its document-only owned-object copy kernel to remap instance clip graphs. The session remains independent of file IO, rendering, commands and UI.
 - `ocs_io` uses `ocs_ifc`: it re-exports the headless IFC plan adapter as `ifc_plan` and builds IFC XREFs on it.
 - `ocs_base` uses `ocs_plugin_api`: the base sets the language of the plugin processes.
-- `ocs_base` uses `rfd_android`: on Android it stands in for `rfd`, which has no backend there.
 - `ocs_solid` uses `ocs_geom`: solids are built on the geometry crate.
 - In tests only, `ocs_render` uses `ocs_io`: the renderer's tests save and reopen drawings.
 

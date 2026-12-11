@@ -22,7 +22,6 @@ Front matter is a few `key: value` lines between `---` lines:
     ---
     summary: Creates straight line segments.
     related: PLINE, ARC, XLINE
-    web: Not available in the web app.
     ---
 
 OUT_DIR is the wiki checkout; generated pages and copied images replace what
@@ -383,7 +382,6 @@ def main(out):
             facts.append(("Shortcut", " · ".join(keys[base])))
         if fields.get("ribbon"):
             facts.append(("Ribbon", fields["ribbon"]))
-        facts.append(("Web app", fields.get("web", "Available")))
         facts.append(("Since", first_release(base)))
         lines += ["| | |", "|---|---|"] + [f"| **{k}** | {v} |" for k, v in facts] + [""]
         if body:

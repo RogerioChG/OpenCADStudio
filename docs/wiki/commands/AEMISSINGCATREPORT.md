@@ -2,7 +2,6 @@
 summary: Lists the parent components that have no manufacturer or catalog number, and can save the list as CSV.
 related: AESCHEMATICREPORT, AEEDITCOMPONENT, AEAUDIT
 ribbon: Electrical tab › Reports panel (Missing Catalog)
-web: In the web app the list is shown, but it cannot be saved as a CSV file.
 ---
 
 ## Usage

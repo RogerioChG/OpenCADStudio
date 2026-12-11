@@ -1,7 +1,6 @@
 ---
 summary: Remove a folha selecionada da lista do projeto, preservando seu arquivo.
 related: AEADDDRAWINGS, AEREBUILDINDEX, AEDELETEPROJECT
-web: Em desenvolvimento; exige electrical-project e SQLite/OPFS, sem aceite F1 integrado no navegador.
 ---
 
 > **Em desenvolvimento (F1).** Disponível somente em compilações com a feature opt-in `electrical-project`. A descrição segue as rotas presentes no código; não declara validação integrada, F1 concluída ou liberação de AppImage.

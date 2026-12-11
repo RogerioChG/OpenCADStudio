@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-"""Export static web and desktop labels from the application's Fluent catalog."""
+"""Export static desktop and packaging labels from the application's Fluent catalog."""
 
 import argparse
-import html
-import json
 import re
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -11,8 +9,6 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 XML_LANG = '{http://www.w3.org/XML/1998/namespace}lang'
 KEYS = {
-    'title': 'common.open-cad-studio-web-app',
-    'loading': 'common.loading',
     'comment': 'common.a-cad-application-for-2d-3d-drawing-and-design',
     'summary': 'common.value-2d-3d-cad-application-for-dwg-and-dxf-drawings',
     'description': 'common.create-and-edit-technical-drawings-in-dwg-and-dxf-formats',
