@@ -733,6 +733,7 @@ mod tests {
         }
         assert_eq!(app.signal_snapshot(i).networks().len(), separate - 1);
         // Vários pedidos e avisos pendentes: histórico fecha tudo na fronteira.
+        app.finish_all_pending_history();
         let before_batch = app.electrical_snapshot(i);
         let steps = app.tabs[i].history.undo_stack.step_labels(None).len();
         let key = app
@@ -764,6 +765,7 @@ mod tests {
             restored.schematic.components,
             before_batch.schematic.components
         );
+        assert_eq!(restored.schematic.links, before_batch.schematic.links);
         let _ = app.update(Message::History(HistoryMsg::RedoMany(batch)));
         assert_incremental(&app, i);
         assert_eq!(
@@ -813,7 +815,11 @@ mod tests {
                 }
                 match step % 6 {
                     0 => s.wires[at].b.y += 10.0,
-                    1 => s.wires[at].fixed = Some(step.to_string()),
+                    1 => {
+                        s.wires[at].fixed = Some(step.to_string());
+                        s.wires[at].label = Some(format!("N{step}"));
+                        s.wires[at].layer = format!("WIRES{}", step % 2);
+                    }
                     2 => s.wires[at].rail = !s.wires[at].rail,
                     3 => {
                         let mut w = s.wires.remove(at);
