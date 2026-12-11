@@ -104,9 +104,6 @@ pub(super) struct ConnectivityState {
     builds: u64,
     deltas: u64,
     walked: usize,
-    /// Avisos são dicas: a leitura também cobre alterações ainda sem commit.
-    pending: HashSet<Handle>,
-    tables_dirty: bool,
     /// Evita construir um índice vazio e comparar mapas em desenhos comuns.
     empty: bool,
 }
@@ -115,8 +112,6 @@ impl ConnectivityState {
     /// A leitura completa também captura efeitos indiretos: mover um fio pode
     /// transferir seu número a outro, e editar uma seta pode mudar vários links.
     fn refresh(&mut self, s: &Schematic, generation: u64) {
-        self.pending.clear();
-        self.tables_dirty = false;
         if s.wires.is_empty() && s.components.is_empty() && s.links.is_empty() {
             self.empty = true;
             self.live = None;
@@ -229,11 +224,8 @@ fn observe(app: &mut OpenCADStudio, delta: &CommitDelta) {
     let Some(tab) = app.tabs.get(delta.tab).filter(|tab| tab.id == delta.tab_id) else {
         return;
     };
-    {
-        let mut state = tab.electrical.connectivity.borrow_mut();
-        state.pending.extend(delta.touched());
-        state.tables_dirty |= delta.structure_changed;
-    }
+    // O observador não guarda os handles tocados: a consulta seguinte relê o
+    // desenho e compara tudo por chave, o que também cobre escritas sem aviso.
     // A classificação e as listas de diagnóstico não custam nada em produção
     // quando o nível debug está desligado.
     if cfg!(test) || log::log_enabled!(log::Level::Debug) {
