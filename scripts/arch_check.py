@@ -71,7 +71,6 @@ LAYERS = {
     # 6 the app shell and its front doors
     "app": 6, "plugin": 6, "mcp": 6, "mcp_http": 6, "mcp_intent": 6, "mcp_ops": 6, "rest": 6,
     "cli": 6,
-    "discussions": 6, "patreon": 6, "videos": 6,
     # the drawing model's tests that need the scene or the file code
     "model_tests": 6, "io_tests": 6, "scene_tests": 6, "commands_tests": 6, "ui_tests": 6,
 }
@@ -105,19 +104,18 @@ CRATES = [
 
 # The layer of each workspace crate that TARGET.md does not plan. The
 # libraries the model is built on sit at 0; the crates nothing else uses (the
-# user profile, the web worker, the Windows thumbnail handler, the Android
-# app) sit with the root package at 6.
+# user profile, the Windows thumbnail handler, the MCP server) sit with the
+# root package at 6.
 OTHER_CRATES = {
     "ocs_mechanical": 1,  # portable mechanical identity/BOM; no CAD model or UI
     "ocs_electrical": 1, "ocs_electrical_db": 1, "ocs_electrical_project": 2,
     "ocs_plugin_api": 0, "ocs_geom": 0, "ocs_solid": 0, "ocs_constraints": 0, "ocs_expr": 0,
-    "ocs_save": 0, "ocs_survey": 0, "step-export": 0, "dwg-thumbnailer": 0, "rfd_android": 0,
-    "ocs_prefs": 6, "ocs_web_worker": 6, "dwg-thumbnailer-win": 6, "ocs_mcp": 6, "ocs-android": 6,
+    "ocs_save": 0, "ocs_survey": 0, "step-export": 0, "dwg-thumbnailer": 0,
+    "ocs_prefs": 6, "dwg-thumbnailer-win": 6, "ocs_mcp": 6,
 }
 
 # Same-layer crates a crate may use: rendering reads a session, the base sets
-# the language of the plugin processes and on Android takes its file
-# dialogs from rfd_android, and solids are built on the geometry
+# the language of the plugin processes, and solids are built on the geometry
 # crate. File import reuses the session's document-only owned-object copy
 # kernel so imported instance clips share clipboard ownership/remap rules.
 MAY_USE = {
@@ -125,7 +123,6 @@ MAY_USE = {
     ("ocs_io", "ocs_session"),
     ("ocs_io", "ocs_ifc"),
     ("ocs_base", "ocs_plugin_api"),
-    ("ocs_base", "rfd_android"),
     ("ocs_solid", "ocs_geom"),
 }
 
