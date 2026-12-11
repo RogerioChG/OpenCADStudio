@@ -155,7 +155,14 @@ impl Ladder {
     pub fn locate_parts(&self, found: &[(u64, Prim)]) -> Vec<Option<PartPlace>> {
         use std::collections::{BTreeMap, BTreeSet};
         let mut index = PartIndex::new(self);
-        let fits: Vec<Vec<((i64, i64), usize)>> = found.iter().map(|(_, f)| index.fits(f)).collect();
+        let mut fits: Vec<Vec<((i64, i64), usize)>> = found.iter().map(|(_, f)| index.fits(f)).collect();
+        // Um componente vertical pode cortar um trilho sem mudar a identidade
+        // da escada. Reconhece esse trecho apenas nas posições comprovadas por
+        // outras partes completas; um fragmento sozinho não inventa uma origem.
+        let offsets: BTreeSet<_> = fits.iter().flatten().map(|(offset, _)| *offset).collect();
+        for ((_, prim), places) in found.iter().zip(&mut fits) {
+            if places.is_empty() { *places = index.partial_rail_fits(prim, &offsets); }
+        }
         let mut place: Vec<Option<PartPlace>> = vec![None; found.len()];
         let mut instance = 0u32;
         loop {
@@ -253,6 +260,25 @@ impl<'a> PartIndex<'a> {
         PartIndex { ladder, lines, texts: Default::default() }
     }
 
+    fn partial_rail_fits(&self, found: &Prim, offsets: &std::collections::BTreeSet<(i64, i64)>) -> Vec<((i64, i64), usize)> {
+        let Prim::Line { a, b } = found else { return vec![] };
+        let tol = crate::model::TOL;
+        if a.dist(*b) <= tol { return vec![]; }
+        let mut out = vec![];
+        for (slot, (part, prim)) in self.ladder.geometry(1.0).into_iter().enumerate() {
+            if part != LadderPart::Rail { continue; }
+            let Prim::Line { a: start, b: end } = prim else { continue };
+            for offset in offsets {
+                let delta = crate::record::offset_of_key(*offset);
+                if crate::geom::on_segment(*a, start.add(delta), end.add(delta), tol)
+                    && crate::geom::on_segment(*b, start.add(delta), end.add(delta), tol) {
+                    out.push((*offset, slot));
+                }
+            }
+        }
+        out
+    }
+
     /// Os pares (chave de deslocamento, slot) que servem a `found`.
     fn fits(&mut self, found: &Prim) -> Vec<((i64, i64), usize)> {
         use crate::record::offset_key;
@@ -326,6 +352,20 @@ pub fn next_first_ref(ladders: &[Ladder], fallback: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shortened_rail_is_located_by_the_other_parts_but_never_by_itself() {
+        let ladder = ladder();
+        let mut parts: Vec<_> = ladder.geometry(2.5).into_iter()
+            .filter(|(part, _)| *part != LadderPart::Rung)
+            .enumerate().map(|(n, (_, prim))| (n as u64 + 1, prim)).collect();
+        let rail = parts.iter_mut().find(|(_, prim)| matches!(prim, Prim::Line { a, .. } if a.x == ladder.origin.x + ladder.width)).unwrap();
+        let Prim::Line { a, b } = &mut rail.1 else { unreachable!() };
+        b.y = (a.y + b.y) / 2.0;
+        let fragment = rail.clone();
+        assert!(ladder.locate_parts(&parts).iter().all(|place| place.is_some_and(|p| !p.ambiguous && p.instance == 0)));
+        assert!(ladder.locate_parts(&[fragment])[0].is_none(), "um fragmento solto não prova uma posição");
+    }
 
     fn ladder() -> Ladder {
         Ladder {

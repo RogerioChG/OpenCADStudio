@@ -125,6 +125,42 @@ mod tests {
     }
 
     #[test]
+    fn f0_validation_split_ladder_rail_keeps_identity_after_dwg_reopen() {
+        let (mut app, i) = app();
+        // Coordenadas livres e trilho cortado reproduzem a geometria do A13,
+        // sem depender do arquivo temporário usado na validação visual.
+        let origin = p(9.931203120709483, 267.02753072281587);
+        app.electrical(i, Request::InsertLadder(el::ladder::Ladder {
+            origin, rungs: 12, ..ladder(0.0)
+        }));
+        for (symbol, at, field, tag) in [
+            ("HCR1", origin.add(p(150.0, -20.0)), "TAG1", "K101"),
+            ("HCR21", origin.add(p(80.0, -60.0)), "TAG2", "K101"),
+            ("VLT1", origin.add(p(200.0, -100.0)), "TAG1", "P105"),
+        ] {
+            app.electrical(i, Request::InsertComponent { symbol: symbol.into(), at,
+                values: vec![(field.into(), tag.into())] });
+        }
+        app.electrical(i, Request::WireNumbers { all: true, fixed: false });
+        let before = records(&app, i);
+        assert_eq!(before.values().filter(|record| record.kind == "LADDER").count(), 14);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("F0.DWG");
+        let saved = app.automation_op(&serde_json::json!({"op":"save","path":path}).to_string());
+        assert_eq!(saved["ok"], true, "{saved}");
+        drop(app);
+        let mut reopened = OpenCADStudio::new_for_test();
+        let opened = reopened.automation_op(&serde_json::json!({"op":"open","path":path}).to_string());
+        assert_eq!(opened["ok"], true, "{opened}");
+        let j = reopened.active_tab;
+        assert_eq!(records(&reopened, j), before, "o codec deve preservar o XDATA");
+        assert_eq!(run_said(&mut reopened), ["Every electrical object already has an ID of its own."]);
+        assert_eq!(records(&reopened, j), before);
+        let settings = drawing::read(&reopened.tabs[j].scene.session.document).schematic.settings;
+        assert!(drawing::id_slots_checked(&reopened.tabs[j].scene.session.document, &settings).2.is_empty());
+    }
+
+    #[test]
     fn electrical_objects_are_born_with_a_guid_that_survives_dxf_and_dwg() {
         let (mut app, i) = app();
         circuit(&mut app, i);
