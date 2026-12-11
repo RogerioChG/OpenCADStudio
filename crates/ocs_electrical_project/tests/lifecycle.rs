@@ -102,3 +102,34 @@ fn restore_acquires_destination_lease_before_publishing_files(){
 fn edited_wdp_description_exports_current_lines_in_numeric_order(){
  let mut manifest=ocs_electrical_project::wdp::parse("Unicode".into(),b"*[1]old description\r\n").unwrap();manifest.description=(1..=12).map(|n|format!("Linha {n} \u{e9}")).collect::<Vec<_>>().join("\n");let (bytes,_)=ocs_electrical_project::wdp::export(&manifest).unwrap();let back=ocs_electrical_project::wdp::parse("Unicode".into(),&bytes).unwrap();assert_eq!(back.description,manifest.description);
 }
+
+#[test]
+fn authored_wdp_example_parses_all_twenty_sheets_descriptions_and_prefixes() {
+    let bytes = include_bytes!("../../../docs/electrical/demo/f1-20-sheet-import.wdp");
+    assert!(bytes.starts_with(&[0xff, 0xfe]), "fixture UTF-16 LE com BOM");
+    let project = ocs_electrical_project::wdp::parse("Exemplo F1".into(), bytes).unwrap();
+    assert_eq!(project.description, "Gate F1 — vinte folhas");
+    assert_eq!(project.defaults["WDP:*[1]"], project.description);
+    assert_eq!(project.defaults["WDP:?[12]"], "valor Unicode çã");
+    assert_eq!(project.defaults["WDP:+[1]"], "símbolos");
+    assert_eq!(project.folders, ["Comando", "Potência"]);
+    assert_eq!(project.sheets.len(), 20);
+    for (index, sheet) in project.sheets.iter().enumerate() {
+        let number = index + 1;
+        let group = if number <= 10 { "Comando" } else { "Potência" };
+        assert_eq!(sheet.path, format!("folhas/folha-{number:02}.dwg"));
+        assert_eq!(sheet.number, number.to_string());
+        assert_eq!(sheet.description, format!("Folha elétrica {number:02}"));
+        assert_eq!(sheet.section, "EL");
+        assert_eq!(sheet.subsection, group);
+        assert_eq!(sheet.folder, group);
+    }
+    let (exported, _) = ocs_electrical_project::wdp::export(&project).unwrap();
+    let reparsed = ocs_electrical_project::wdp::parse(project.name.clone(), &exported).unwrap();
+    assert_eq!(reparsed.description, project.description);
+    assert_eq!(reparsed.defaults, project.defaults);
+    for (before, after) in project.sheets.iter().zip(&reparsed.sheets) {
+        assert_eq!((&before.path, &before.description, &before.section, &before.subsection, &before.folder),
+                   (&after.path, &after.description, &after.section, &after.subsection, &after.folder));
+    }
+}

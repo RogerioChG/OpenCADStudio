@@ -83,7 +83,7 @@ fn plan_wires(snapshots: &[drawing::Snapshot], arrows: &[(usize, Arrow)], start:
     struct Net { sheet: usize, index: usize, fixed: Vec<String>, arrows: Vec<usize>, allocate:bool, anchor:(Option<u32>,ocs_electrical::geom::P2) }
     let mut nets = vec![];
     for (sheet, snapshot) in snapshots.iter().enumerate() {
-        for (index, net) in snapshot.schematic.networks().iter().enumerate() {
+        for (index, net) in snapshot.networks().iter().enumerate() {
             let contains = |at| net.wires.iter().any(|w| {
                 let wire = &snapshot.schematic.wires[*w];
                 ocs_electrical::geom::on_segment(at, wire.a, wire.b, 0.05)

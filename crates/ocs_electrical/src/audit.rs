@@ -26,6 +26,11 @@ pub struct Issue {
 }
 
 pub fn run(s: &Schematic) -> Vec<Issue> {
+    run_with_networks(s, &s.networks())
+}
+
+/// Usa as redes já calculadas pelo índice vivo do aplicativo.
+pub fn run_with_networks(s: &Schematic, nets: &[crate::model::Network]) -> Vec<Issue> {
     let mut out = Vec::new();
     // Tags de pai duplicadas.
     let mut seen: HashMap<String, usize> = HashMap::new();
@@ -96,10 +101,9 @@ pub fn run(s: &Schematic) -> Vec<Issue> {
     }
     // Números de fio duplicados: um número fixado, ou desenhado sem fixar, em
     // várias redes.
-    let nets = s.networks();
     // Número → (redes que o carregam, se todas o têm fixado).
     let mut used: HashMap<String, (usize, bool)> = HashMap::new();
-    for n in &nets {
+    for n in nets {
         let mut nums: Vec<String> = n.wires.iter().filter_map(|w| s.wires[*w].fixed.clone()).map(|f| f.to_ascii_uppercase()).collect();
         nums.sort();
         nums.dedup();

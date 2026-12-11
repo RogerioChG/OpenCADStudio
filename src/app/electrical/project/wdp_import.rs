@@ -688,6 +688,30 @@ mod tests {
         assert_eq!(std::fs::read(wdp_path).unwrap(), wdp);
     }
     #[test]
+    fn authored_wdp_example_missing_twenty_drawings_fails_before_creating_anything() {
+        let bytes = include_bytes!("../../../../docs/electrical/demo/f1-20-sheet-import.wdp");
+        let input = tempfile::tempdir().unwrap();
+        let output = tempfile::tempdir().unwrap();
+        let wdp_path = input.path().join("exemplo.wdp");
+        std::fs::write(&wdp_path, bytes).unwrap();
+        let mut selection = acquire_native(&wdp_path).unwrap();
+        let repo = Repository::new(output.path().join("exemplo.ocep").to_string_lossy().into_owned()).unwrap();
+        // Mesmo encadeamento do aplicativo: a preparação deve falhar antes
+        // de publicar manifesto, desenhos, bancos SQL ou lock de projeto.
+        let error = run(async {
+            let prepared = prepare_wdp("Exemplo F1", &selection.bytes, &mut selection.sources, None).await?;
+            import_new(repo, prepared).await
+        }).err().expect("desenhos ausentes devem impedir a importação");
+        let source = "folhas/folha-01.dwg";
+        assert_eq!(error, crate::tf!("Authorized WDP source is missing: {source}").into_owned());
+        assert!(selection.sources.released);
+        assert!(selection.sources.captured.is_empty());
+        assert_eq!(std::fs::read_dir(output.path()).unwrap().count(), 0);
+        assert_eq!(std::fs::read_dir(input.path()).unwrap().count(), 1);
+        assert_eq!(std::fs::read(wdp_path).unwrap(), bytes);
+    }
+
+    #[test]
     fn missing_final_corrupt_external_and_ambiguous_sources_fail_during_pure_preparation() {
         for mode in 0..4 {
             let (wdp, mut files, _) = fixture();

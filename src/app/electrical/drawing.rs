@@ -57,6 +57,8 @@ pub(super) struct WireNumberRef {
 #[derive(Debug, Default)]
 pub(super) struct Snapshot {
     pub schematic: Schematic,
+    /// Redes do índice vivo, na ordem deste instantâneo. Ausente em leituras isoladas.
+    pub live_networks: Option<Vec<el::model::Network>>,
     /// Todas as entidades de cada escada, por id da escada.
     pub ladder_parts: HashMap<String, Vec<Handle>>,
     /// Os nomes curtos das escadas (`L1`): seu `NAME`, ou um id local legado.
@@ -66,6 +68,12 @@ pub(super) struct Snapshot {
     pub settings_insert: Option<Handle>,
     /// Identificador do componente → se sua tag é fixa (`TAG1F`).
     pub fixed_tags: HashMap<u64, bool>,
+}
+
+impl Snapshot {
+    pub(super) fn networks(&self) -> Vec<el::model::Network> {
+        self.live_networks.clone().unwrap_or_else(|| self.schematic.networks())
+    }
 }
 
 fn pt(v: &Vector3) -> P2 {

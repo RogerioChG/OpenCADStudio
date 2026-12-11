@@ -122,6 +122,8 @@ impl DocQueue {
 #[derive(Default)]
 pub(in crate::app) struct TabState {
     queue: DocQueue,
+    /// Índice derivado exclusivo deste desenho; descartado junto com a aba.
+    connectivity: std::cell::RefCell<live::ConnectivityState>,
     /// Profundidade de aninhamento do pedido em execução.
     depth: u32,
     /// O pedido em execução já abriu seu passo de desfazer.
@@ -199,7 +201,7 @@ impl OpenCADStudio {
     }
 
     pub(in crate::app::electrical) fn electrical_snapshot(&self, i: usize) -> drawing::Snapshot {
-        drawing::read(&self.tabs[i].scene.session.document)
+        live::snapshot(&self.tabs[i])
     }
 
     /// Cria as camadas elétricas e os blocos de anotação que faltam no desenho.
@@ -368,7 +370,7 @@ impl OpenCADStudio {
             Request::DotTees => self.el_dot_tees(i, true),
             Request::Report { kind, csv } => {
                 let snap = self.electrical_snapshot(i);
-                let report = el::reports::Report::build(kind, &snap.schematic);
+                let report = el::reports::Report::build_with_networks(kind, &snap.schematic, &snap.networks());
                 if let Some(path) = csv.filter(|p| !p.trim().is_empty()) {
                     match std::fs::write(&path, report.to_csv()) {
                         Ok(()) => self.el_say(crate::t!("%{report}: %{count} row(s) written to %{path}", report = commands::report_title(kind), count = report.rows.len(), path = path)),
@@ -379,7 +381,7 @@ impl OpenCADStudio {
             }
             Request::Audit => {
                 let snap = self.electrical_snapshot(i);
-                let issues = el::audit::run(&snap.schematic);
+                let issues = el::audit::run_with_networks(&snap.schematic, &snap.networks());
                 self.el_say(crate::t!("Electrical audit: %{count} issue(s).", count = issues.len()));
                 self.set_active_command(i, Box::new(commands::ReportView::audit(self.el_queue(i), &issues)));
             }
@@ -625,7 +627,7 @@ impl OpenCADStudio {
     fn el_wire_numbers(&mut self, i: usize, all: bool, fixed: bool) {
         let snap = self.electrical_snapshot(i);
         let s = &snap.schematic;
-        let nets = s.networks();
+        let nets = snap.networks();
         // Renumerar tudo dá números novos; numerar só os novos
         // mantém todo número já desenhado e nunca entrega um deles a
         // outra rede.

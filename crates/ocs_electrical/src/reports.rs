@@ -77,9 +77,18 @@ impl Report {
         match kind {
             ReportKind::BillOfMaterials => bom(s),
             ReportKind::Component => components(s),
-            ReportKind::WireFromTo => wires(s),
-            ReportKind::Terminal => terminals(s),
+            ReportKind::WireFromTo => wires(s, &s.networks()),
+            ReportKind::Terminal => terminals(s, &s.networks()),
             ReportKind::MissingCatalog => missing(s),
+        }
+    }
+
+    /// Usa as redes já calculadas pelo índice vivo do aplicativo.
+    pub fn build_with_networks(kind: ReportKind, s: &Schematic, networks: &[Network]) -> Report {
+        match kind {
+            ReportKind::WireFromTo => wires(s, networks),
+            ReportKind::Terminal => terminals(s, networks),
+            _ => Self::build(kind, s),
         }
     }
 
@@ -170,9 +179,8 @@ fn components(s: &Schematic) -> Report {
     Report { kind: ReportKind::Component, header: strs(&["TAG", "SYMBOL", "TYPE", "REF", "DESC1", "MFG", "CATALOG", "INST", "LOC", "XREF"]), rows }
 }
 
-fn wires(s: &Schematic) -> Report {
-    let nets = s.networks();
-    let numbers = s.current_wire_numbers(&nets);
+fn wires(s: &Schematic, nets: &[Network]) -> Report {
+    let numbers = s.current_wire_numbers(nets);
     let mut rows = Vec::new();
     for (k, net) in nets.iter().enumerate() {
         let names = net_ends(s, net);
@@ -207,9 +215,8 @@ fn net_ends(s: &Schematic, net: &Network) -> Vec<String> {
     ends.into_iter().map(|e| e.2).collect()
 }
 
-fn terminals(s: &Schematic) -> Report {
-    let nets = s.networks();
-    let numbers = s.current_wire_numbers(&nets);
+fn terminals(s: &Schematic, nets: &[Network]) -> Report {
+    let numbers = s.current_wire_numbers(nets);
     let mut rows = Vec::new();
     for (ci, c) in s.components.iter().enumerate().filter(|(_, c)| c.is_terminal()) {
         let wire_of = |pin: usize| nets.iter().position(|n| n.pins.contains(&(ci, pin)));
