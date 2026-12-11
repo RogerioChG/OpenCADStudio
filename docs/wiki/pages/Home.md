@@ -74,7 +74,6 @@ This wiki explains how to use it, from the first line you draw to plotting a set
 - [System Variables](System-Variables): every system variable with its default.
 - [Command Modifiers](Command-Modifiers): `'`, `-`, `_`, snap overrides and selection keywords.
 - [Keyboard Shortcuts](Keyboard-Shortcuts): function keys and key combinations.
-- [Web App and Desktop](Web-and-Desktop): what differs between the two.
 - [Glossary](Glossary) and [What's New](Whats-New).
 - [Troubleshooting](Troubleshooting): graphics problems, damaged files, reporting a bug.
 

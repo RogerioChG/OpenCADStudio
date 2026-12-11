@@ -50,7 +50,6 @@
 - [System Variables](System-Variables)
 - [Command Modifiers](Command-Modifiers)
 - [Keyboard Shortcuts](Keyboard-Shortcuts)
-- [Web App and Desktop](Web-and-Desktop)
 - [Glossary](Glossary)
 - [What's New](Whats-New)
 - [Troubleshooting](Troubleshooting)
