@@ -43,6 +43,7 @@ pub use docked::VIEWPORT_BOUNDS_ID;
 mod layout;
 mod locate;
 mod minimize;
+mod on_screen;
 mod panel_frame;
 pub mod qat;
 mod ribbon_menu;
@@ -588,23 +589,9 @@ fn position_ribbon_dropdown<'a>(
     h_pad: f32,
     top: f32,
 ) -> Element<'a, Message> {
-    let pad = Padding {
-        top,
-        bottom: 0.0,
-        left: if align_right { 0.0 } else { h_pad },
-        right: if align_right { h_pad } else { 0.0 },
-    };
-    let c = container(panel)
-        .align_top(Fill)
-        .width(Fill)
-        .height(Fill)
-        .padding(pad);
-    let c = if align_right {
-        c.align_right(Fill)
-    } else {
-        c.align_left(Fill)
-    };
-    c.into()
+    // OpenCAD: the dropdown moves back inside the window when it would run
+    // past its edge (see `on_screen`).
+    on_screen::place(panel, align_right, h_pad, top)
 }
 
 impl Ribbon {
