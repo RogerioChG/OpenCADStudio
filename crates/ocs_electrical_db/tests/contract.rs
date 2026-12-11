@@ -59,13 +59,11 @@ impl Harness for MemoryHarness {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct SqliteHarness {
     dir: tempfile::TempDir,
     project: Option<Guid>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl SqliteHarness {
     fn new() -> Self {
         Self {
@@ -75,7 +73,6 @@ impl SqliteHarness {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Harness for SqliteHarness {
     type L = SqliteLogicalStore;
     type C = SqliteCatalogStore;
@@ -725,5 +722,4 @@ macro_rules! battery {
 }
 
 battery!(memory, MemoryHarness);
-#[cfg(not(target_arch = "wasm32"))]
 battery!(sqlite, SqliteHarness::new());

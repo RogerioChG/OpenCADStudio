@@ -2,7 +2,7 @@
 //! same geometry used for display. No renderer, UI, IO or character-count fit.
 use super::{marker_matches, storage, Balloon, MechanicalError};
 use document::entities::{
-    Circle, Leader, Text, TextHorizontalAlignment as HA, TextVerticalAlignment as VA,
+    Circle, Text, TextHorizontalAlignment as HA, TextVerticalAlignment as VA,
 };
 use document::types::Vector3;
 use document::{Document, EntityType, Handle};

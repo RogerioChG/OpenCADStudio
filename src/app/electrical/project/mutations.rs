@@ -88,11 +88,10 @@ fn update_documents(session:&Session,docs:&mut [drawings::SheetDocument],tags:bo
 fn docs_sheet_number(session:&Session,index:usize)->String{session.manifest.sheets[index].number.clone()}
 async fn published_replacements(session:&Session,update:&Update,snapshots:&[drawings::Snapshot])->Result<Vec<Replacement>,String>{
  let mut replacements=vec![];for file in &update.files{if session.repo.read(&file.path).await.is_ok_and(|b|b==file.after){if let Some(snapshot)=snapshots.iter().find(|s|s.sheet==file.sheet){
-  #[cfg(not(target_arch="wasm32"))] let fingerprint=drawings::publication_fingerprint(&session.repo.root().join(&file.path),&file.after)?;
+  let fingerprint=drawings::publication_fingerprint(&session.repo.root().join(&file.path),&file.after)?;
   if session.repo.read(&file.path).await?!=file.after{return Err(crate::t!("Project drawing changed after publication; the open draft was preserved").into_owned());}
-   #[cfg(not(target_arch="wasm32"))] let published_path=session.repo.root().join(&file.path).to_string_lossy().into_owned();
-   #[cfg(target_arch="wasm32")] let published_path=format!("{}/{}",session.repo.manifest.rsplit_once('/').map(|(root,_)|root).unwrap_or(""),file.path);
-  replacements.push(Replacement{identity:snapshot.identity.clone(),path:published_path,document:drawings::parse(&file.path,file.after.clone()).await?,hash:project::hash(&file.after),#[cfg(not(target_arch="wasm32"))] fingerprint});}}}Ok(replacements)
+   let published_path=session.repo.root().join(&file.path).to_string_lossy().into_owned();
+  replacements.push(Replacement{identity:snapshot.identity.clone(),path:published_path,document:drawings::parse(&file.path,file.after.clone()).await?,hash:project::hash(&file.after),fingerprint});}}}Ok(replacements)
 }
 
 /// Publish a CAD-portable recovery package before removing this manifest.
@@ -107,8 +106,7 @@ pub(super) async fn archive_portable(session:&Session)->Result<(String,Vec<Strin
  if project::hash(&saved)!=project::hash(&bytes){return Err(crate::t!("Recovery ZIP could not be verified; project manifest preserved").into_owned());}
  let files=project::package::decode(&saved)?;let manifest=project::Manifest::parse(&files["project.ocep"])?;
  if manifest.id!=session.manifest.id{return Err(crate::t!("Recovery ZIP identity mismatch; project manifest preserved").into_owned());}
- #[cfg(not(target_arch="wasm32"))] let path=session.repo.root().join(&archive).to_string_lossy().into_owned();
- #[cfg(target_arch="wasm32")] let path=format!("{}/{}",session.repo.manifest.rsplit_once('/').map(|(root,_)|root).unwrap_or(""),archive);
+ let path=session.repo.root().join(&archive).to_string_lossy().into_owned();
  let removal=async{if freshness::key(session).await?!=before{return Err(crate::t!("Project source changed after recovery ZIP publication").into_owned());}session.repo.remove(session.repo.filename()?,&session.manifest_hash).await}.await;
  removal.map_err(|error:String|crate::tf!("{error}; original project preserved, verified recovery ZIP retained: {path}").into_owned())?;
  Ok((path,warnings))
@@ -117,14 +115,12 @@ pub(super) async fn archive_portable(session:&Session)->Result<(String,Vec<Strin
 impl OpenCADStudio {
  pub(super) fn project_mutation_ready(&mut self,session:&Session)->bool{
   if self.project_has_dirty(session){self.el_error(crate::t!("Save project drawings before packaging."));return false;}
-  #[cfg(not(target_arch="wasm32"))]
   if self.project_snapshots(session).iter().any(|s|self.tabs.iter().any(|t|t.id==s.identity.tab&&(t.edit_lock_conflict||t.recovery_save_as_required||t.edit_lease.is_none()))){self.el_error(crate::t!("A project drawing is locked or requires Save As").into_owned());return false;}
   true
  }
  pub(super) fn project_commit_update(&mut self,mut session:Session,update:Update,kind:&str,mode:i8)->Task<Message>{
   let snapshots=match self.project_capture_snapshots(&session){Ok(value)=>value,Err(error)=>{self.el_error(error);return Task::none();}};let kind=kind.to_string();
   self.project_task(async move{
-   #[cfg(not(target_arch="wasm32"))]
    let _leases:Vec<_>=update.files.iter().filter(|f|!snapshots.iter().any(|s|s.sheet==f.sheet)).map(|f|crate::io::edit_lock::EditLease::acquire(&session.repo.root().join(&f.path)).map_err(|e|e.to_string())).collect::<Result<_,_>>()?;
    let result=async{let id=session.queue_update(&kind,update.clone()).await?;session.recover_update(&id).await?;Ok(crate::t!("Project operation applied").into_owned())}.await;
    // Even when SQLite completion failed, reflect every file actually
@@ -159,7 +155,6 @@ impl OpenCADStudio {
   self.project_task(async move{
    let task:db::PendingTask=serde_json::from_value(session.repo.logical(&session.manifest,json!({"op":"task","guid":id})).await?).map_err(|e|e.to_string())?;let planned:Update=serde_json::from_str(&task.payload).map_err(|e|e.to_string())?;
    if task.state!=db::TaskState::Done{for file in &planned.files{drawings::parse(&file.path,file.after.clone()).await?;}}
-   #[cfg(not(target_arch="wasm32"))]
    let _leases:Vec<_>=planned.files.iter().filter(|f|!snapshots.iter().any(|s|s.sheet==f.sheet)).map(|f|crate::io::edit_lock::EditLease::acquire(&session.repo.root().join(&f.path)).map_err(|e|e.to_string())).collect::<Result<_,_>>()?;
    let result=session.recover_update(&id).await;let replacements=match &result{Ok(update)=>published_replacements(&session,update,&snapshots).await?,Err(_)=>vec![]};let mut done=Completion::session(session,result.map(|_|crate::t!("Project operation recovered").into_owned())).await;done.replacements=replacements;Ok(done)})
  }

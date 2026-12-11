@@ -129,10 +129,7 @@ fn parent(path: &str) -> &str {
 }
 fn resolve(session: &Session, owner: &str, reference: &str) -> Option<String> {
     let raw = reference.trim().replace('\\', "/");
-    #[cfg(not(target_arch = "wasm32"))]
     let root = session.repo.root().to_string_lossy().replace('\\', "/");
-    #[cfg(target_arch = "wasm32")]
-    let root = parent(&session.repo.manifest).to_string();
     let raw =
         if let Some(relative) = raw.strip_prefix(&(root.trim_end_matches('/').to_string() + "/")) {
             relative.to_string()
@@ -363,7 +360,6 @@ pub(super) async fn capture(
                 ).into_owned());
                 continue;
             }
-            #[cfg(not(target_arch = "wasm32"))]
             if std::fs::metadata(session.repo.root().join(&path))
                 .map_err(|e| e.to_string())?
                 .len()

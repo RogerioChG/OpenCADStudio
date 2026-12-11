@@ -47,7 +47,7 @@ impl Repository {
         let mut manifest=Manifest::parse(files.get("project.ocep").ok_or("Missing project manifest")?)?;
         let previous=manifest.id.clone();let original_logical=manifest.logical.clone();manifest.id=crate::guid()?;manifest.name=name;manifest.revision=0;
         manifest.logical=format!("{}.data.db",manifest.id);manifest.index=format!("{}.index.db",manifest.id);
-        #[cfg(not(target_arch="wasm32"))] let lease=self.acquire()?;
+        let lease=self.acquire()?;
         manifest.validate()?;
         self.preflight_new(&manifest).await?;
         let bytes=files.remove(&original_logical).ok_or("Missing permanent database")?;
@@ -55,14 +55,14 @@ impl Repository {
         self.database(json!({"op":"reidentify","path":manifest.logical,"expected":previous,"owner":manifest.id})).await?;
         for catalog in manifest.catalogs.iter().filter(|c|!c.external){self.database(json!({"op":"import","path":catalog.path,"kind":"catalog","bytes":files.remove(&catalog.path).ok_or("Missing catalog")?})).await?;let info=self.database(json!({"op":"catalog","path":catalog.path,"command":{"op":"info"}})).await?;if info["catalog_id"]!=json!(catalog.id){return Err("Package catalog identity mismatch".into());}}
         for path in manifest.sheets.iter().map(|s|&s.path).chain(manifest.dependencies.iter()) {self.write(path,files.get(path).ok_or("Missing project file")?,None,true).await?;}
-        self.write(self.filename()?,&manifest.bytes()?,None,true).await?;self.load(#[cfg(not(target_arch="wasm32"))] lease).await
+        self.write(self.filename()?,&manifest.bytes()?,None,true).await?;self.load(lease).await
     }
     /// Restore into an empty destination, preserving source identity. A copy
     /// can then explicitly get a new project ID through copy_independent.
     pub async fn restore(self,bytes:&[u8])->Result<Session> {
         let mut files=decode(bytes)?;
         let manifest=Manifest::parse(files.get("project.ocep").ok_or("Missing project manifest")?)?;
-        #[cfg(not(target_arch="wasm32"))] let lease=self.acquire()?;
+        let lease=self.acquire()?;
         // Do not overwrite a project, even one whose permanent DB is missing.
         self.preflight_new(&manifest).await?;
         let logical=files.remove(&manifest.logical).ok_or("Missing permanent database")?;
@@ -81,6 +81,6 @@ impl Repository {
             self.write(path,files.get(path).ok_or("Missing project dependency")?,None,true).await?;
         }
         self.write(self.filename()?,&manifest.bytes()?,None,true).await?;
-        self.load(#[cfg(not(target_arch="wasm32"))] lease).await
+        self.load(lease).await
     }
 }

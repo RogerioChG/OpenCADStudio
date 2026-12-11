@@ -1,7 +1,7 @@
 use super::*;
 use crate::mechanical::{self as mechanical, PartInput};
 use crate::Session;
-use document::entities::Line;
+use document::entities::{Leader, Line};
 
 fn drawing() -> (Session, String) {
     let mut session = Session::new();

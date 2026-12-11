@@ -1,5 +1,4 @@
-#![cfg(not(target_arch = "wasm32"))]
-use ocs_electrical_project::{db, guid, hash, Manifest, Repository, Session, Sheet, SheetRenames, DrawingVersion, updates::{Update, FileChange}};
+use ocs_electrical_project::{db, guid, hash, Manifest, Repository, Session, Sheet};
 use serde_json::json;
 use std::{collections::BTreeMap, future::Future, path::Path, pin::pin, task::{Context, Poll, Waker}};
 
@@ -19,15 +18,6 @@ fn fixture(root: &Path, count: usize) -> Session {
     let s = run(repo(root,"original.ocep").create(m)).unwrap();
     for sheet in &s.manifest.sheets { run(s.repo.write(&sheet.path,b"before",None,true)).unwrap(); }
     s
-}
-fn inventory(root: &Path) -> BTreeMap<String, Vec<u8>> {
-    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let p = entry.unwrap().path();
-            if p.is_dir() { walk(root,&p,out); } else { out.insert(p.strip_prefix(root).unwrap().to_string_lossy().into_owned(), std::fs::read(p).unwrap()); }
-        }
-    }
-    let mut out=BTreeMap::new();walk(root,root,&mut out);out
 }
 fn fresh(s: &Session) {
     run(s.rebuild(s.manifest.sheets.iter().map(|sh| db::SheetIndex { source: db::SheetSource { sheet: sh.id.clone(), content_hash: "test".into(), mtime_ms: 1 }, objects: vec![] }).collect())).unwrap();

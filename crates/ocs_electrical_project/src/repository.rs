@@ -13,28 +13,17 @@ pub struct Session {
     pub manifest:Manifest,
     pub manifest_hash:String,
     pub tasks:Vec<db::PendingTask>,
-    #[cfg(not(target_arch="wasm32"))]
     _lease:Arc<std::fs::File>,
 }
 
 impl Repository {
-    /// Enumerate existing OPFS manifests without opening or querying SQLite.
-    #[cfg(target_arch="wasm32")]
-    pub async fn stored_projects()->Result<Vec<(String,String)>> {
-        serde_json::from_value(bridge(json!({"op":"list_projects"})).await?)
-            .map_err(|e|format!("Invalid stored project list: {e}"))
-    }
-
     pub fn new(manifest:String)->Result<Self> {
         if !manifest.to_ascii_lowercase().ends_with(".ocep"){return Err("Select an .ocep project".into());}
-        #[cfg(not(target_arch="wasm32"))]
         let manifest={let path=Path::new(&manifest);let parent=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or_else(||Path::new("."));let root=std::fs::canonicalize(parent).map_err(|e|e.to_string())?;root.join(path.file_name().ok_or("Missing manifest filename")?).to_string_lossy().into_owned()};
         Ok(Self{manifest})
     }
     pub fn filename(&self)->Result<&str> {self.manifest.rsplit(['/', '\\']).next().filter(|s|!s.is_empty()).ok_or("Missing manifest filename".into())}
-    #[cfg(not(target_arch="wasm32"))]
     pub fn root(&self)->&Path {Path::new(&self.manifest).parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or_else(||Path::new("."))}
-    #[cfg(not(target_arch="wasm32"))]
     fn checked(&self,path:&str)->Result<PathBuf> {
         crate::manifest::relative(path)?;
         let mut resolved=self.root().to_path_buf();
@@ -46,8 +35,7 @@ impl Repository {
     }
     pub async fn read(&self,path:&str)->Result<Vec<u8>> {
         crate::manifest::relative(path)?;
-        #[cfg(not(target_arch="wasm32"))] {std::fs::read(self.checked(path)?).map_err(|e|format!("{path}: {e}"))}
-        #[cfg(target_arch="wasm32")] {let value=bridge(json!({"op":"read","manifest":self.manifest,"path":path})).await?;serde_json::from_value(value).map_err(|e|e.to_string())}
+        std::fs::read(self.checked(path)?).map_err(|e|format!("{path}: {e}"))
     }
     /// Read a browser source within the caller's remaining raw-byte budget.
     /// The check precedes allocation; a concurrent file growth is checked too.
@@ -55,52 +43,34 @@ impl Repository {
     pub async fn read_limited(&self,path:&str,max_bytes:usize)->Result<Vec<u8>> {
         crate::manifest::relative(path)?;
         if max_bytes>64*1024*1024{return Err("Project source read limit exceeds 64 MiB".into());}
-        #[cfg(not(target_arch="wasm32"))] {
+        {
             use std::io::Read;
             let file=std::fs::File::open(self.checked(path)?).map_err(|e|format!("{path}: {e}"))?;
             if file.metadata().map_err(|e|e.to_string())?.len()>max_bytes as u64{return Err(format!("Project source exceeds remaining byte budget: {path}"));}
             let mut bytes=Vec::new();file.take(max_bytes as u64+1).read_to_end(&mut bytes).map_err(|e|e.to_string())?;
             if bytes.len()>max_bytes{return Err(format!("Project source exceeds remaining byte budget: {path}"));}Ok(bytes)
         }
-        #[cfg(target_arch="wasm32")] {
-            let value=bridge(json!({"op":"read_limited","manifest":self.manifest,"path":path,"max_bytes":max_bytes})).await?;
-            let bytes:Vec<u8>=serde_json::from_value(value).map_err(|e|e.to_string())?;
-            if bytes.len()>max_bytes{return Err(format!("Project source exceeds remaining byte budget: {path}"));}Ok(bytes)
-        }
     }
     pub async fn exists(&self,path:&str)->Result<bool> {
         crate::manifest::relative(path)?;
-        #[cfg(not(target_arch="wasm32"))] {match std::fs::symlink_metadata(self.checked(path)?){Ok(_)=>Ok(true),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(false),Err(e)=>Err(e.to_string())}}
-        #[cfg(target_arch="wasm32")] {serde_json::from_value(bridge(json!({"op":"exists","manifest":self.manifest,"path":path})).await?).map_err(|e|e.to_string())}
+        match std::fs::symlink_metadata(self.checked(path)?){Ok(_)=>Ok(true),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(false),Err(e)=>Err(e.to_string())}
     }
     /// Hash a saved source without transferring the whole drawing out of OPFS.
     pub async fn content_hash(&self,path:&str)->Result<String> {
         crate::manifest::relative(path)?;
-        #[cfg(not(target_arch="wasm32"))] {Ok(crate::hash(&self.read(path).await?))}
-        #[cfg(target_arch="wasm32")] {
-            let value=bridge(json!({"op":"hash","manifest":self.manifest,"path":path})).await?;
-            let hash=value.as_str().filter(|hash|hash.len()==64&&hash.bytes().all(|b|b.is_ascii_hexdigit())).ok_or("Invalid saved source digest")?;Ok(hash.to_ascii_lowercase())
-        }
+        Ok(crate::hash(&self.read(path).await?))
     }
     /// Recheck a source without allocating bytes beyond its captured size.
     pub async fn content_hash_limited(&self,path:&str,max_bytes:usize)->Result<String>{
         crate::manifest::relative(path)?;
         if max_bytes>64*1024*1024{return Err("Project source read limit exceeds 64 MiB".into());}
-        #[cfg(not(target_arch="wasm32"))] {Ok(crate::hash(&self.read_limited(path,max_bytes).await?))}
-        #[cfg(target_arch="wasm32")] {
-            let value=bridge(json!({"op":"hash_limited","manifest":self.manifest,"path":path,"max_bytes":max_bytes})).await?;
-            let hash=value.as_str().filter(|hash|hash.len()==64&&hash.bytes().all(|b|b.is_ascii_hexdigit())).ok_or("Invalid saved source digest")?;Ok(hash.to_ascii_lowercase())
-        }
+        Ok(crate::hash(&self.read_limited(path,max_bytes).await?))
     }
     pub(crate) async fn preflight_new(&self,manifest:&Manifest)->Result<()> {
         manifest.validate()?;
         manifest.validate_manifest_location(self.filename()?)?;
         let paths:Vec<_>=std::iter::once(self.filename()?).chain(std::iter::once(manifest.logical.as_str())).chain(std::iter::once(manifest.index.as_str())).chain(manifest.catalogs.iter().filter(|c|!c.external).map(|c|c.path.as_str())).chain(manifest.sheets.iter().map(|s|s.path.as_str())).chain(manifest.dependencies.iter().map(String::as_str)).collect();
         for path in paths {if self.exists(path).await?{return Err(format!("Project destination already exists: {path}"));}}
-        #[cfg(target_arch="wasm32")]
-        for path in std::iter::once(&manifest.logical).chain(std::iter::once(&manifest.index)).chain(manifest.catalogs.iter().filter(|c|!c.external).map(|c|&c.path)) {
-            if self.database(json!({"op":"exists","path":path})).await?==json!(true){return Err(format!("Project database destination already exists: {path}"));}
-        }
         Ok(())
     }
     /// Remove only this repository's manifest at the expected content hash.
@@ -114,21 +84,18 @@ impl Repository {
         let original=self.read(path).await?;
         if crate::hash(&original)!=expected{return Err("Project manifest changed; removal refused and recovery ZIP retained".into());}
         Manifest::parse(&original).map_err(|e|format!("Removal requires a valid project manifest: {e}"))?.validate_manifest_location(path)?;
-        #[cfg(not(target_arch="wasm32"))] {
+        {
             let target=self.checked(path)?;
             let bytes=std::fs::read(&target).map_err(|e|e.to_string())?;
             if crate::hash(&bytes)!=expected{return Err("Project manifest changed; removal refused and recovery ZIP retained".into());}
             std::fs::remove_file(target).map_err(|e|e.to_string())
-        }
-        #[cfg(target_arch="wasm32")] {
-            bridge(json!({"op":"remove","manifest":self.manifest,"path":path,"expected":expected})).await?;Ok(())
         }
     }
     /// Atomic replacement on native files; OPFS writable.close commits a
     /// complete replacement. Expected digest detects changes outside session.
     pub async fn write(&self,path:&str,bytes:&[u8],expected:Option<&str>,create:bool)->Result<()> {
         crate::manifest::relative(path)?;
-        #[cfg(not(target_arch="wasm32"))] {
+        {
             use std::io::Write;
             let path=self.checked(path)?;
             if create&&path.exists(){return Err(format!("File already exists: {}",path.display()));}
@@ -148,15 +115,13 @@ impl Repository {
                 Ok(())})();
             if outcome.is_err(){let _=std::fs::remove_file(&temp);} outcome
         }
-        #[cfg(target_arch="wasm32")] {bridge(json!({"op":"write","manifest":self.manifest,"path":path,"bytes":bytes,"expected":expected,"create":create})).await?;Ok(())}
     }
     pub async fn database(&self,request:Value)->Result<Value> {
-        #[cfg(not(target_arch="wasm32"))] {
+        {
             for key in ["path","dest"] {if let Some(path)=request[key].as_str(){self.checked(path)?;}}
             let request=serde_json::from_value(request).map_err(|e|format!("Database request: {e}"))?;
             db::protocol::execute_at(self.root(),request).map_err(|e|e.to_string())
         }
-        #[cfg(target_arch="wasm32")] {bridge(json!({"op":"database","manifest":self.manifest,"request":request})).await}
     }
     pub async fn logical(&self,manifest:&Manifest,command:Value)->Result<Value> {
         if command["op"]!="project_id" {
@@ -168,32 +133,31 @@ impl Repository {
 
     pub async fn create(self,manifest:Manifest)->Result<Session> {
         manifest.validate()?;
-        #[cfg(not(target_arch="wasm32"))] let lease=self.acquire()?;
+        let lease=self.acquire()?;
         self.preflight_new(&manifest).await?;
         self.database(json!({"op":"create_logical","path":manifest.logical,"owner":manifest.id})).await?;
         // If interrupted after SQLite creation, never erase it or claim a
         // successful empty project: the error names the retained data file.
         let bytes=manifest.bytes()?;
         self.write(self.filename()?,&bytes,None,true).await.map_err(|e|format!("{e}; permanent database retained: {}",manifest.logical))?;
-        let mut session=Session{repo:self,manifest,manifest_hash:crate::hash(&bytes),tasks:vec![],#[cfg(not(target_arch="wasm32"))] _lease:lease};
+        let mut session=Session{repo:self,manifest,manifest_hash:crate::hash(&bytes),tasks:vec![],_lease:lease};
         session.refresh().await?;Ok(session)
     }
     pub async fn open(self)->Result<Session> {
-        #[cfg(not(target_arch="wasm32"))] let lease=self.acquire()?;
-        self.load(#[cfg(not(target_arch="wasm32"))] lease).await
+        let lease=self.acquire()?;
+        self.load(lease).await
     }
-    pub(crate) async fn load(self,#[cfg(not(target_arch="wasm32"))] lease:Arc<std::fs::File>)->Result<Session> {
+    pub(crate) async fn load(self,lease:Arc<std::fs::File>)->Result<Session> {
         let bytes=self.read(self.filename()?).await?;
         let manifest=Manifest::parse(&bytes)?;
         let owner=self.logical(&manifest,json!({"op":"project_id"})).await.map_err(|e|format!("Project requires recovery; permanent data was not recreated: {e}"))?;
         if owner!=json!(manifest.id){return Err("Permanent database belongs to another project".into());}
-        let mut session=Session{repo:self,manifest,manifest_hash:crate::hash(&bytes),tasks:vec![],#[cfg(not(target_arch="wasm32"))] _lease:lease};
+        let mut session=Session{repo:self,manifest,manifest_hash:crate::hash(&bytes),tasks:vec![],_lease:lease};
         session.refresh().await?;
         session.invalidate_existing_index("Project reopened; confirm source revisions before using the index").await
             .map_err(|e|format!("Permanent project data was preserved; derived index could not be invalidated on reopen: {e}"))?;
         Ok(session)
     }
-    #[cfg(not(target_arch="wasm32"))]
     pub(crate) fn acquire(&self)->Result<Arc<std::fs::File>> {
         if !self.root().is_dir(){return Err("Project directory does not exist".into());}
         let lock=PathBuf::from(format!("{}.lock",self.manifest));
@@ -206,7 +170,6 @@ impl Repository {
 
 impl Session {
     pub async fn close(&self)->Result<()> {
-        #[cfg(target_arch="wasm32")] {bridge(json!({"op":"close"})).await?;}
         Ok(())
     }
     pub async fn refresh(&mut self)->Result<()> {
@@ -274,12 +237,3 @@ impl Session {
     }
 }
 
-#[cfg(target_arch="wasm32")]
-async fn bridge(value:Value)->Result<Value> {
-    use wasm_bindgen::prelude::*;
-    #[wasm_bindgen(inline_js="export async function ocsElectricalProjectIo(request) { const api = await import(new URL('ocs-electrical-project.js', document.baseURI).href); return JSON.stringify(await api.projectRequest(JSON.parse(request))); }")]
-    extern "C" {#[wasm_bindgen(catch)] fn ocsElectricalProjectIo(request:&str)->std::result::Result<js_sys::Promise,JsValue>;}
-    let promise=ocsElectricalProjectIo(&value.to_string()).map_err(|e|format!("{e:?}"))?;
-    let value=wasm_bindgen_futures::JsFuture::from(promise).await.map_err(|e|format!("{e:?}"))?;
-    serde_json::from_str(&value.as_string().ok_or("Invalid project storage reply")?).map_err(|e|e.to_string())
-}

@@ -4,12 +4,6 @@
 
 - [SQLite](https://sqlite.org/copyright.html) is public domain. Native builds
   use `rusqlite` 0.43 (MIT) and bundled SQLite via `libsqlite3-sys`.
-- The isolated `web/sqlite-worker` build uses `sqlite-wasm-rs` 0.6.3,
-  `sqlite-wasm-vfs` 0.3 and `rsqlite-vfs` 0.2 (MIT), with the OPFS SAH pool
-  VFS in a dedicated worker. The SQL, schemas and migration code are shared
-  with `crates/ocs_electrical_db`; browser storage has no IndexedDB backend.
-- `wasm-bindgen`/`js-sys`/`web-sys` (MIT OR Apache-2.0) provide the browser
-  bindings. Their worker versions and lock are independent of the iced app.
 
 ## solidcore (Apache-2.0)
 

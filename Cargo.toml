@@ -32,7 +32,6 @@ members = [
     "crates/ocs_solid",
     "crates/ocs_plugin_api",
     "crates/ocs_save",
-    "crates/ocs_web_worker",
     "crates/dwg-thumbnailer",
     "crates/dwg-thumbnailer-win",
     "crates/step-export",
@@ -370,7 +369,6 @@ ocs_ui = { opt-level = 0 }
 ocs_prefs = { opt-level = 0 }
 ocs_plugin_api = { opt-level = 0 }
 ocs_save = { opt-level = 0 }
-ocs_web_worker = { opt-level = 0 }
 dwg-thumbnailer = { opt-level = 0 }
 dwg-thumbnailer-win = { opt-level = 0 }
 ocs_expr = { opt-level = 0 }

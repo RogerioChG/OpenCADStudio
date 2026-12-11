@@ -21,8 +21,6 @@
 //! - [`sqlite`] (desktop and wasm32): `rusqlite` with SQLite,
 //!   versioned schemas, migrations with backup, transaction and rollback.
 //! - [`memory`]: tests and temporary sessions, with versioned snapshots.
-//! - `web` (built by `web/sqlite-worker`): SQLite's OPFS VFS in a dedicated worker. No browser
-//!   database opens before OPFS initialization, and no memory fallback.
 //!
 //! The crate has no UI and no CAD dependency; the app wires it into projects
 //! in F1.
@@ -31,10 +29,8 @@ pub mod error;
 pub mod guid;
 pub mod memory;
 pub mod model;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod protocol;
 pub mod schema;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod sqlite;
 pub mod store;
 
@@ -48,5 +44,4 @@ pub use model::{
 };
 pub use store::{CatalogStore, DataClass, DbKind, Durability, IndexStore, LogicalStore, Store};
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use sqlite::{MigrationReport, SqliteCatalogStore, SqliteIndexStore, SqliteLogicalStore};

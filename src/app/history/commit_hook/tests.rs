@@ -10,11 +10,9 @@ mod history_gate_tests;
 #[path = "zero_scope_tests.rs"]
 mod zero_scope_tests;
 
-#[cfg(not(target_arch = "wasm32"))]
 #[path = "saved_dirty_gate_tests.rs"]
 mod saved_dirty_gate_tests;
 
-#[cfg(not(target_arch = "wasm32"))]
 #[path = "native_io_exclusion_lifetime_tests.rs"]
 mod native_io_exclusion_lifetime_tests;
 

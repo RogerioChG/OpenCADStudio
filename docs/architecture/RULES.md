@@ -27,8 +27,8 @@ Each workspace crate has a layer too. A crate may depend on the crates of a lowe
 | Layer | Crates |
 | --- | --- |
 | 0 | `ocs_base`, `ocs_plugin_api`, `ocs_geom`, `ocs_solid`, `ocs_constraints`, `ocs_expr`, `ocs_save`, `ocs_survey`, `step-export`, `dwg-thumbnailer`, `rfd_android` |
-| 1 | `ocs_model`, `ocs_mechanical` |
-| 2 | `ocs_ifc`, `ocs_io`, `ocs_session`, `ocs_render` |
+| 1 | `ocs_model`, `ocs_mechanical`, `ocs_electrical`, `ocs_electrical_db` |
+| 2 | `ocs_ifc`, `ocs_io`, `ocs_session`, `ocs_render`, `ocs_electrical_project` |
 | 3 | `ocs_commands` |
 | 5 | `ocs_ui` |
 | 6 | `ocs_prefs`, `ocs_web_worker`, `dwg-thumbnailer-win`, `ocs_mcp`, `ocs-android` |

@@ -61,7 +61,6 @@ fn zero_undo_many_preserves_graph_through_the_message_boundary() {
 }
 
 #[test]
-#[cfg(not(target_arch = "wasm32"))]
 fn zero_undo_many_preserves_a_real_plugin_undo_group() {
     let mut app = listen(false);
     let i = app.active_tab;

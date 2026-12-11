@@ -1,8 +1,6 @@
 //! Reproducible F0 host demo with authored CSV oracles and physical round trips.
 //! It is deliberately separate from the twenty-sheet F1 acceptance scenario.
 
-#![cfg(not(target_arch = "wasm32"))]
-
 use super::*;
 use serde::Deserialize;
 use std::collections::BTreeMap;

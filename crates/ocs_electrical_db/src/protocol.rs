@@ -160,7 +160,6 @@ pub fn execute(request: Request) -> Result<Value> {
 
 /// Native project adapter: validate worker-style filenames before resolving
 /// them within a caller-owned project directory. Never changes process cwd.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn execute_at(root: &Path, mut request: Request) -> Result<Value> {
     request.validate_paths()?;
     let path = match &mut request {

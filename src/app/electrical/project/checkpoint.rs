@@ -54,7 +54,6 @@ impl OpenCADStudio {
             }) else {
                 return Err(crate::t!("An open drawing changed during project update; its draft was preserved. Reload or recover explicitly.").into_owned());
             };
-            #[cfg(not(target_arch="wasm32"))]
             if self.file_jobs.active_save_jobs.contains_key(&self.tabs[i].id)
                 || self.pending.pending_native_thumbnail_save.as_ref()
                     .is_some_and(|pending| pending.tab_id == self.tabs[i].id)
@@ -62,7 +61,6 @@ impl OpenCADStudio {
                 return Err(crate::t!("Save already running for this drawing.").into_owned());
             }
             snapshot.identity = self.project_capture_identity(i);
-            #[cfg(not(target_arch="wasm32"))]
             {
                 let path = snapshot.identity.path.as_deref().ok_or("Project drawing has no source path")?;
                 let expected = snapshot.fingerprint.as_ref().ok_or("Project drawing has no confirmed loaded fingerprint")?;
@@ -75,7 +73,6 @@ impl OpenCADStudio {
         Ok(snapshots)
     }
 
-    #[cfg(not(target_arch="wasm32"))]
     fn project_verify_publication(path: &Path, expected: &crate::io::edit_lock::FileFingerprint) -> Result<(), String> {
         let current = crate::io::edit_lock::FileFingerprint::capture(path).map_err(|error| error.to_string())?;
         if &current != expected {
@@ -84,7 +81,6 @@ impl OpenCADStudio {
         Ok(())
     }
 
-    #[cfg(not(target_arch="wasm32"))]
     fn project_refresh_published_lease(&mut self, i: usize, path: &Path, expected: &crate::io::edit_lock::FileFingerprint) -> Result<(), String> {
         Self::project_verify_publication(path, expected)?;
         if let Some(lease) = self.tabs[i].edit_lease.as_mut() {
@@ -116,7 +112,6 @@ impl OpenCADStudio {
                         capture.path.as_path() == path && capture.tab_id == tab.id
                             && capture.generation == tab.document_generation)
             }) else { continue; };
-            #[cfg(not(target_arch="wasm32"))]
             if let Err(reason) = self.project_refresh_published_lease(i, path, &base.fingerprint) {
                 self.tabs[i].edit_lock_conflict = true;
                 self.invalidate_persisted_content(i);
@@ -125,8 +120,7 @@ impl OpenCADStudio {
             }
             self.palettes.electrical.project.document_bases.insert(
                 (base.identity.tab, base.identity.generation),
-                DocumentBase { path: base.path.clone(), hash: base.hash.clone(), revision: base.identity.revision });
-            #[cfg(not(target_arch="wasm32"))]
+                DocumentBase { path: base.path.clone(), hash: base.hash.clone() });
             { self.tabs[i].disk_fingerprint = Some(base.fingerprint.clone()); }
             confirmed.insert((base.identity.tab, base.identity.generation));
         }
@@ -152,7 +146,7 @@ impl OpenCADStudio {
     }
 
     pub(super) fn project_confirm_replacements(&mut self, replacements: Vec<Replacement>, error: &mut Option<String>) {
-        for Replacement { identity, path, document, hash, #[cfg(not(target_arch="wasm32"))] fingerprint } in replacements {
+        for Replacement { identity, path, document, hash, fingerprint } in replacements {
             let path = std::path::PathBuf::from(path);
             let Some(i) = self.tabs.iter().position(|tab| {
                 tab.id == identity.tab && tab.document_generation == identity.generation
@@ -166,7 +160,6 @@ impl OpenCADStudio {
                 error.get_or_insert_with(|| "Project replacement has no captured content version".into());
                 continue;
             };
-            #[cfg(not(target_arch="wasm32"))]
             if let Err(reason) = Self::project_verify_publication(&path, &fingerprint) {
                 self.invalidate_persisted_content(i);
                 error.get_or_insert(reason);
@@ -181,7 +174,6 @@ impl OpenCADStudio {
                 error.get_or_insert_with(|| crate::t!("An open drawing changed during project update; its draft was preserved. Reload or recover explicitly.").into_owned());
                 continue;
             }
-            #[cfg(not(target_arch="wasm32"))]
             if let Err(reason) = self.project_refresh_published_lease(i, &path, &fingerprint) {
                 self.tabs[i].edit_lock_conflict = true;
                 error.get_or_insert(reason);
@@ -202,11 +194,10 @@ impl OpenCADStudio {
                 error.get_or_insert_with(|| "Could not adopt confirmed project replacement".into());
                 continue;
             }
-            #[cfg(not(target_arch="wasm32"))]
             { self.tabs[i].disk_fingerprint = Some(fingerprint); }
             let tab = &self.tabs[i];
             self.palettes.electrical.project.document_bases.insert((tab.id, tab.document_generation),
-                DocumentBase { path: path.to_string_lossy().into_owned(), hash, revision: tab.edit_revision });
+                DocumentBase { path: path.to_string_lossy().into_owned(), hash });
         }
     }
 }

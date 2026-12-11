@@ -1,6 +1,5 @@
 //! File-level behaviour of the SQLite stores: creation, reopening, wrong or
 //! damaged files, the initial schema and the derived index reset.
-#![cfg(not(target_arch = "wasm32"))]
 
 #[test]
 fn sqlite_sidecar_names_cannot_be_databases_or_backups() {

@@ -1,4 +1,3 @@
-#![cfg(not(target_arch="wasm32"))]
 use ocs_electrical_project::Repository;
 use std::{future::Future,pin::pin,task::{Context,Poll,Waker}};
 fn run<F:Future>(future:F)->F::Output{let mut future=pin!(future);let mut context=Context::from_waker(Waker::noop());match future.as_mut().poll(&mut context){Poll::Ready(value)=>value,Poll::Pending=>panic!("native read must complete synchronously")}}

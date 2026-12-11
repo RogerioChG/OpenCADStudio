@@ -1,4 +1,3 @@
-#![cfg(not(target_arch="wasm32"))]
 use ocs_electrical_project::{db::{self,LogicalStore},Manifest,Repository,updates::Update};
 use std::sync::{Arc,Barrier};
 fn run<F:std::future::Future>(f:F)->F::Output{let mut f=std::pin::pin!(f);let mut cx=std::task::Context::from_waker(std::task::Waker::noop());match f.as_mut().poll(&mut cx){std::task::Poll::Ready(v)=>v,_=>panic!("native repository unexpectedly yielded")}}

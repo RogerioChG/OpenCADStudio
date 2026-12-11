@@ -1,6 +1,6 @@
 //! Public-save diagnostics and real lifecycle producers. No production fix.
 use super::*;
-use crate::ui::messages::{SaveWarningMsg, UnsavedDialogMsg};
+use crate::ui::messages::UnsavedDialogMsg;
 use iced::futures::StreamExt;
 
 pub(super) fn save_state(app: &OpenCADStudio) -> Value {

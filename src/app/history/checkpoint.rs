@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 // token. Process-unique allocation also prevents ABA after HistoryState reset.
 fn new_content_token() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1);
-    NEXT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
         value.checked_add(1)
     })
     .expect("content-state identity exhausted")
@@ -332,6 +332,7 @@ impl OpenCADStudio {
         true
     }
 
+    #[cfg(test)]
     pub(in crate::app) fn content_matches_persisted(&self, i: usize) -> bool {
         self.restored_content_is_saved(i) && !self.tabs[i].dirty
     }
@@ -398,6 +399,7 @@ impl OpenCADStudio {
         true
     }
 
+    #[cfg(feature = "electrical-project")]
     pub(in crate::app) fn adopt_confirmed_replacement(&mut self, i: usize, path: &Path) -> bool {
         // PRECONDITION: caller validated the captured identity before replacing
         // the document and installed the version actually written, not current C.
@@ -407,6 +409,7 @@ impl OpenCADStudio {
     /// A project writer published a new image, rather than the captured
     /// resident image. Until that image is installed, no reachable history
     /// point is known to equal the new persisted content.
+    #[cfg(feature = "electrical-project")]
     pub(in crate::app) fn confirm_persisted_replacement(
         &mut self,
         before: &ContentVersion,
@@ -432,6 +435,7 @@ impl OpenCADStudio {
 
     /// A completion observed that its published file is no longer current.
     /// Forget the saved point without pretending the resident content changed.
+    #[cfg(feature = "electrical-project")]
     pub(in crate::app) fn invalidate_persisted_content(&mut self, i: usize) {
         let tab = &mut self.tabs[i];
         tab.saved_content.initialized = true;

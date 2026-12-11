@@ -1,5 +1,4 @@
 //! Independent CAD-copy oracles: real DWG/DXF codecs, no app/GPU/window.
-#![cfg(not(target_arch = "wasm32"))]
 use super::*;
 use crate::app::electrical::drawing;
 use document::{entities::Text, tables::BlockRecord, types::Vector3, EntityType};

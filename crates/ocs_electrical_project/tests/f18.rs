@@ -1,4 +1,3 @@
-#![cfg(not(target_arch = "wasm32"))]
 use ocs_electrical_project::{
     db, guid, hash,
     updates::{FileChange, Update},

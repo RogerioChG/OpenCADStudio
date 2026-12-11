@@ -11,15 +11,14 @@ pub(super) struct SavedIdentity {
 }
 #[derive(Clone)]
 pub(super) struct Snapshot {pub sheet:db::Guid,pub doc:Document,pub identity:SavedIdentity,pub dirty:bool,
- #[cfg(not(target_arch="wasm32"))] pub fingerprint:Option<crate::io::edit_lock::FileFingerprint>,
- #[cfg(not(target_arch="wasm32"))] pub io_exclusion:Option<Arc<crate::io::edit_lock::IoExclusionGuard>>,
+ pub fingerprint:Option<crate::io::edit_lock::FileFingerprint>,
+ pub io_exclusion:Option<Arc<crate::io::edit_lock::IoExclusionGuard>>,
  pub base_hash:Option<String>}
 pub(super) struct SheetDocument {pub sheet:project::Sheet,pub doc:Document,pub source_bytes:Vec<u8>,pub open:Option<SavedIdentity>,pub dirty:bool,
- #[cfg(not(target_arch="wasm32"))] _io_exclusion:Option<Arc<crate::io::edit_lock::IoExclusionGuard>>,
+ _io_exclusion:Option<Arc<crate::io::edit_lock::IoExclusionGuard>>,
 }
 pub(super) async fn parse(name:&str,bytes:Vec<u8>)->Result<Document,String>{
- #[cfg(not(target_arch="wasm32"))] {crate::io::load_bytes(name,bytes)}
- #[cfg(target_arch="wasm32")] {crate::io::web_worker::parse_document(name,&bytes,false,"").await.map(|(outcome,_)|outcome.document).map_err(|e|e.message)}
+ crate::io::load_bytes(name,bytes)
 }
 
 pub(super) fn representation_display(doc:&Document,representation:&db::Guid)->Result<(String,String),String>{
@@ -43,13 +42,11 @@ pub(super) async fn function_display(session:&Session,functions:&[db::Function])
 }
 
 pub(super) fn source(session:&Session,sheet:&project::Sheet)->String {
- #[cfg(not(target_arch="wasm32"))] {session.repo.root().join(&sheet.path).to_string_lossy().into_owned()}
- #[cfg(target_arch="wasm32")] {format!("{}/{}",session.repo.manifest.rsplit_once('/').map(|(root,_)|root).unwrap_or(""),sheet.path)}
+ session.repo.root().join(&sheet.path).to_string_lossy().into_owned()
 }
 
 /// Observe the fingerprint and complete expected bytes through the same FD.
 /// A path-only capture after a separate read could adopt a different image.
-#[cfg(not(target_arch="wasm32"))]
 pub(super) fn publication_fingerprint(path:&std::path::Path,expected:&[u8])->Result<crate::io::edit_lock::FileFingerprint,String>{
  use std::io::{Read,Seek,SeekFrom};
  use crate::io::edit_lock::FileFingerprint;
@@ -97,21 +94,16 @@ pub(super) fn fresh_copy(doc:&mut Document)->Result<(),String>{
 pub(super) async fn load(session:&Session,snapshots:Vec<Snapshot>)->Result<Vec<SheetDocument>,String>{
  let mut snapshots:HashMap<_,_>=snapshots.into_iter().map(|s|(s.sheet.clone(),s)).collect();let mut out=vec![];
  for sheet in &session.manifest.sheets{
-  #[cfg(not(target_arch="wasm32"))]
   if let Some(snapshot)=snapshots.get(&sheet.id){let current=crate::io::edit_lock::FileFingerprint::capture(&session.repo.root().join(&sheet.path)).map_err(|e|e.to_string())?;if snapshot.fingerprint.as_ref()!=Some(&current){return Err(crate::tf!("{} changed since this tab was loaded; reload or preserve the local draft with Save As",sheet.number).into_owned());}}
   let bytes=session.repo.read(&sheet.path).await?;
-  #[cfg(not(target_arch="wasm32"))]
   if let Some(snapshot)=snapshots.get(&sheet.id){if crate::io::edit_lock::FileFingerprint::capture(&session.repo.root().join(&sheet.path)).ok().as_ref()!=snapshot.fingerprint.as_ref(){return Err(crate::t!("Project source changed while it was being read").into_owned());}}
   if let Some(snapshot)=snapshots.get(&sheet.id){if snapshot.base_hash.as_ref().is_some_and(|base|*base!=project::hash(&bytes)){return Err(crate::tf!("{} changed since this tab was loaded",sheet.number).into_owned());}
-   #[cfg(target_arch="wasm32")]
-   if snapshot.base_hash.is_none(){return Err(crate::t!("Project drawing has no confirmed persisted base; reopen it from the Project Manager").into_owned());}
   }
    let snapshot=snapshots.remove(&sheet.id);
-   #[cfg(not(target_arch="wasm32"))]
    let io_exclusion=snapshot.as_ref().and_then(|snapshot|snapshot.io_exclusion.clone());
    let (doc,open,dirty)=if let Some(snapshot)=snapshot{(snapshot.doc,Some(snapshot.identity),snapshot.dirty)}else{(parse(&sheet.path,bytes.clone()).await?,None,false)};
    out.push(SheetDocument{sheet:sheet.clone(),doc,source_bytes:bytes,open,dirty,
-    #[cfg(not(target_arch="wasm32"))] _io_exclusion:io_exclusion,
+    _io_exclusion:io_exclusion,
    });
  }Ok(out)
 }
@@ -185,10 +177,10 @@ impl OpenCADStudio {
    let base=self.palettes.electrical.project.document_bases.get(&(tab.id,tab.document_generation)).filter(|base|base.path==path);
    // Revision guards stale continuations; it is not persisted-content identity.
    let mut dirty=tab.dirty;
-   #[cfg(not(target_arch="wasm32"))] {dirty|=tab.recovery_save_as_required;}
+   dirty|=tab.recovery_save_as_required;
    Some(Snapshot{sheet:sheet.id.clone(),doc:tab.scene.session.document.clone(),identity:SavedIdentity{tab:tab.id,generation:tab.document_generation,revision:tab.edit_revision,geometry:tab.scene.epochs.geometry_epoch,camera:tab.scene.epochs.camera_generation,path:tab.current_path.clone(),content:None},dirty,
-    #[cfg(not(target_arch="wasm32"))] fingerprint:tab.disk_fingerprint.clone(),
-     #[cfg(not(target_arch="wasm32"))] io_exclusion:None,
+    fingerprint:tab.disk_fingerprint.clone(),
+     io_exclusion:None,
     base_hash:base.map(|base|base.hash.clone())})
   }).collect()
  }
@@ -240,7 +232,6 @@ impl OpenCADStudio {
  }
  fn project_save_all_with_close(&mut self,save_close:Option<SaveClose>)->Task<Message>{
   let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};
-  #[cfg(not(target_arch="wasm32"))]
   {
    // A project writer publishes directly, without the native queue. Complete
    // an active block definition in the SAME resident image before capturing B,
@@ -261,7 +252,6 @@ impl OpenCADStudio {
    }
   }
   let snapshots=match self.project_capture_snapshots(&session){Ok(snapshots)=>snapshots,Err(error)=>{self.el_error(error);return Task::none();}};
-  #[cfg(not(target_arch="wasm32"))]
   if snapshots.iter().any(|s|self.tabs.iter().any(|tab|tab.id==s.identity.tab&&(tab.edit_lock_conflict||tab.recovery_save_as_required))){self.el_error(crate::t!("A project drawing requires Save As or is locked by another editor").into_owned());return Task::none();}
   self.project_task(async move{
    let mut saved=vec![];let mut bases=vec![];let mut source_key=None;let result:Result<String,String>=async{
@@ -271,8 +261,8 @@ impl OpenCADStudio {
       let mut bytes=source.source_bytes.clone();
       if source.dirty {bytes=ocs_save::serialize_document(&source.doc,if source.sheet.path.ends_with(".dxf"){"dxf"}else{"dwg"})?;session.repo.write(&source.sheet.path,&bytes,Some(&project::hash(&source.source_bytes)),false).await?;}
       if let Some(identity)=source.open{if session.repo.read(&source.sheet.path).await?!=bytes{return Err(crate::t!("Project source changed after saving; the local draft was preserved").into_owned());}
-       #[cfg(not(target_arch="wasm32"))] let fingerprint=publication_fingerprint(&session.repo.root().join(&source.sheet.path),&bytes)?;
-       if source.dirty{saved.push(identity.clone());}bases.push(SavedBase{identity,path:super::drawings::source(&session,&source.sheet),hash:project::hash(&bytes),#[cfg(not(target_arch="wasm32"))] fingerprint});
+       let fingerprint=publication_fingerprint(&session.repo.root().join(&source.sheet.path),&bytes)?;
+       if source.dirty{saved.push(identity.clone());}bases.push(SavedBase{identity,path:super::drawings::source(&session,&source.sheet),hash:project::hash(&bytes),fingerprint});
       }
       let index=index_sheet(&source.sheet,&source.doc,project::hash(&bytes))?;
       session.repo.database(json!({"op":"index","path":session.manifest.index,"owner":session.manifest.id,"command":{"op":"replace_sheet","sheet":index}})).await?;

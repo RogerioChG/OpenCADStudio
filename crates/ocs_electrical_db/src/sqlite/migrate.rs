@@ -68,10 +68,7 @@ impl From<rusqlite::Error> for StoreError {
 }
 
 fn configure(conn: &Connection) -> Result<()> {
-    #[cfg(not(target_arch = "wasm32"))]
     conn.busy_timeout(Duration::from_secs(5))?;
-    #[cfg(target_arch = "wasm32")]
-    conn.busy_timeout(Duration::ZERO)?;
     conn.execute_batch("PRAGMA foreign_keys = ON;")?;
     Ok(())
 }
@@ -88,13 +85,7 @@ fn connect(path: &Path, create: bool) -> Result<Connection> {
 
 fn connection(path: &Path, flags: OpenFlags) -> Result<Connection> {
     files::validate_database_path(path)?;
-    #[cfg(not(target_arch = "wasm32"))]
     let conn = Connection::open_with_flags(path, flags)?;
-    #[cfg(target_arch = "wasm32")]
-    let conn = {
-        crate::web::ensure_ready()?;
-        Connection::open_with_flags_and_vfs(path, flags, crate::web::VFS_NAME)?
-    };
     Ok(conn)
 }
 
@@ -146,7 +137,6 @@ fn open_existing(path: &Path, kind: DbKind) -> Result<(Connection, u32)> {
     if !files::exists(path)? {
         return Err(StoreError::Missing(path.to_owned()));
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if files::len(path)? == 0 {
         return Err(StoreError::Corrupt(format!("{} is empty", path.display())));
     }
@@ -182,7 +172,6 @@ pub(crate) fn verify_image(path: &Path, kind: DbKind) -> Result<()> {
 /// Native raw-file export holds a SQLite read transaction, so rollback-mode
 /// writers cannot replace pages during the read. A WAL main file alone is
 /// not a snapshot: require a VACUUM backup rather than silently omit commits.
-#[cfg(not(target_arch="wasm32"))]
 pub(crate) fn export_image(path:&Path,kind:DbKind)->Result<Vec<u8>> {
     verify_image(path,kind)?;
     let (mut conn,_)=open_existing(path,kind)?;
@@ -196,18 +185,6 @@ pub(crate) fn export_image(path:&Path,kind:DbKind)->Result<Vec<u8>> {
     if mode.eq_ignore_ascii_case("wal"){return Err(StoreError::Backend("Direct export of a WAL database is refused; create a consistent VACUUM backup and export that snapshot".into()));}
     let bytes=files::export(path)?;
     tx.commit()?;conn.close().map_err(|(_,error)|StoreError::from(error))?;Ok(bytes)
-}
-
-#[cfg(target_arch="wasm32")]
-pub(crate) fn export_image(path:&Path,kind:DbKind)->Result<Vec<u8>> {
-    // The dedicated worker serializes requests; the pool refuses exports of
-    // open files and files with journal/WAL sidecars needing recovery.
-    verify_image(path,kind)?;
-    let (conn,_)=open_existing(path,kind)?;
-    let mode:std::result::Result<String,_>=conn.query_row("PRAGMA journal_mode",[],|row|row.get(0));
-    conn.close().map_err(|(_,error)|StoreError::from(error))?;
-    if mode?.eq_ignore_ascii_case("wal"){return Err(StoreError::Backend("Direct export of a WAL database is refused; create a consistent VACUUM backup and export that snapshot".into()));}
-    files::export(path)
 }
 
 /// Runs every step above `from` in one transaction. The error carries
@@ -474,7 +451,7 @@ pub(crate) fn discard_derived(path: &Path, kind: DbKind) -> Result<()> {
     remove_journal_files(path)
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::sqlite::schema_sql::LOGICAL_MIGRATIONS;

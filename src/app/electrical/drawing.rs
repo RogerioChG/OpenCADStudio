@@ -332,14 +332,6 @@ pub(super) fn stamp_id(e: &mut EntityType, kind: &str) {
     }
 }
 
-/// [`stamp_id`] for an entity an electrical command made, its kind told by
-/// what it is (see [`electrical_kind`]); other entities are left alone.
-pub(super) fn stamp_new(e: &mut EntityType, settings: &Settings) {
-    if let Some(kind) = electrical_kind(e, settings) {
-        stamp_id(e, kind);
-    }
-}
-
 /// [`stamp_id`] for what an electrical command adds: a line is a wire, a
 /// block reference whatever [`electrical_kind`] takes it for (the wire
 /// layers do not matter there).
@@ -401,12 +393,6 @@ pub(super) fn id_slots_checked(doc: &document::Document, settings: &Settings) ->
         kept_handles.push(h);
     }
     (kept_slots, kept_handles, undecided)
-}
-
-/// [`id_slots_checked`] without the list of undecided ladder parts.
-pub(super) fn id_slots(doc: &document::Document, settings: &Settings) -> (Vec<el::record::IdSlot>, Vec<Handle>) {
-    let (slots, handles, _) = id_slots_checked(doc, settings);
-    (slots, handles)
 }
 
 /// A block reference as a component, when it is one.

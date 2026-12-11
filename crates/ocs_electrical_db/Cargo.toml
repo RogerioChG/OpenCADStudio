@@ -3,7 +3,7 @@ name = "ocs_electrical_db"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Electrical project storage: SQLite on desktop and WebAssembly with OPFS in a dedicated worker."
+description = "Electrical project storage: SQLite."
 publish = false
 
 [lints]
@@ -12,14 +12,7 @@ workspace = true
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-# Browser dependencies are isolated in web/sqlite-worker/Cargo.toml because
-# iced pins an older web-sys family. That package compiles these same sources
-# into SQLite/WASM + OPFS; it is built by scripts/build-sqlite-worker.sh.
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "cache"] }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+[dev-dependencies]
 tempfile = "3.27"
-# File-level tests inspect headers and fake older index versions directly.
-rusqlite = { version = "0.43", default-features = false, features = ["bundled", "cache"] }

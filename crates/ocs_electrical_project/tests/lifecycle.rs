@@ -1,4 +1,3 @@
-#![cfg(not(target_arch="wasm32"))]
 use ocs_electrical_project::{db,Manifest,Repository};
 use std::{future::Future,pin::pin,task::{Context,Poll,Waker}};
 fn run<F:Future>(future:F)->F::Output{let mut future=pin!(future);let mut cx=Context::from_waker(Waker::noop());match future.as_mut().poll(&mut cx){Poll::Ready(value)=>value,Poll::Pending=>panic!("native repository must not require a browser executor")}}

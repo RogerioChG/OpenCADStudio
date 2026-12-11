@@ -4,11 +4,9 @@ mod wdp_import;
 mod drawings;
 mod mutations;
 mod renumber;
-mod browser;
 mod copy;
 mod freshness;
 mod checkpoint;
-#[cfg(target_arch="wasm32")] mod browser_sources;
 #[cfg(test)] mod tests;
 
 use std::{collections::BTreeMap,sync::{Arc,Mutex}};
@@ -16,9 +14,7 @@ use iced::{Element,Task};
 use serde_json::json;
 use ocs_electrical_project::{self as project,db,Session};
 use crate::app::{Message,OpenCADStudio};
-use crate::ui::{dock::{PanelId,ElectricalPanelKind,Chrome},window::electrical_project::{self as ui,ProjectMsg}};
-
-pub(in crate::app) const PANEL:PanelId=PanelId::Electrical(ElectricalPanelKind::Project);
+use crate::ui::{dock::{ElectricalPanelKind,Chrome},window::electrical_project::{self as ui,ProjectMsg}};
 
 #[derive(Default,Debug)]
 pub(in crate::app) struct Host {
@@ -33,8 +29,6 @@ pub(in crate::app) struct Host {
  function_display:BTreeMap<db::Guid,(String,String)>,
  browser_projects:Vec<(String,String)>,
  source_key:Option<String>,source_poll:Option<iced::time::Instant>,
- #[cfg(target_arch="wasm32")] web_namespace:Option<String>,
- #[cfg(target_arch="wasm32")] web_open:Option<(u64,Arc<std::sync::atomic::AtomicBool>)>,
 }
 #[derive(Debug)]
 struct SaveClose{identity:drawings::SavedIdentity,pending:crate::app::PendingClose}
@@ -45,11 +39,11 @@ struct Completion {session:Option<Session>,functions:Vec<db::Function>,status:St
  saved:Vec<drawings::SavedIdentity>,replacements:Vec<Replacement>,bases:Vec<SavedBase>,
  update:Option<(i8,project::updates::Update)>,prepared:Option<(Session,project::updates::Update,String,Vec<drawings::SavedIdentity>)>,surf:Option<(String,String)>,preview:Option<(String,ui::Preview)>,clear_form:bool,surf_position:Option<(String,usize)>,maintenance:bool,function_display:BTreeMap<db::Guid,(String,String)>,browser_projects:Option<Vec<(String,String)>>,removed_recent:Option<String>}
 #[derive(Debug)]
-struct Replacement{identity:drawings::SavedIdentity,path:String,document:document::Document,hash:String,#[cfg(not(target_arch="wasm32"))] fingerprint:crate::io::edit_lock::FileFingerprint}
+struct Replacement{identity:drawings::SavedIdentity,path:String,document:document::Document,hash:String,fingerprint:crate::io::edit_lock::FileFingerprint}
 #[derive(Debug)]
-struct SavedBase{identity:drawings::SavedIdentity,path:String,hash:String,#[cfg(not(target_arch="wasm32"))] fingerprint:crate::io::edit_lock::FileFingerprint}
+struct SavedBase{identity:drawings::SavedIdentity,path:String,hash:String,fingerprint:crate::io::edit_lock::FileFingerprint}
 #[derive(Debug)]
-struct DocumentBase{path:String,hash:String,revision:u64}
+struct DocumentBase{path:String,hash:String}
 
 impl Completion {
  async fn session(mut session:Session,result:Result<String,String>)->Self {
@@ -131,13 +125,11 @@ impl OpenCADStudio {
         if !done.maintenance||!done.status.is_empty(){host.status=done.status;}
         if !done.maintenance||host.error.is_none()||done.error.is_some(){host.error=done.error;}
         if done.close{
-         #[cfg(target_arch="wasm32")] if let Some(namespace)=host.web_namespace.take(){if let Err(error)=crate::io::xref::project_sources::clear_project_sources(&namespace){host.error.get_or_insert(error);}}
          host.session=None;host.functions.clear();host.state=Default::default();host.undo.clear();host.redo.clear();host.surf=None;
         }
         if let Some(path)=done.removed_recent{host.recents.retain(|entry|entry!=&path);host.browser_projects.retain(|(entry,_)|entry!=&path);}
         if let Some(session)=done.session {
           if host.session.as_ref().is_none_or(|old|old.repo!=session.repo){
-           #[cfg(target_arch="wasm32")] if let Some(namespace)=host.web_namespace.take(){if let Err(error)=crate::io::xref::project_sources::clear_project_sources(&namespace){host.error.get_or_insert(error);}}
            host.undo.clear();host.redo.clear();host.source_key=None;host.source_poll=None;
           }
           let path=session.repo.manifest.clone();host.recents.retain(|p|p!=&path);host.recents.insert(0,path);host.recents.truncate(20);
@@ -160,8 +152,7 @@ impl OpenCADStudio {
           // the saved bytes over an unsaved Surfer destination.
           if let Some(index)=self.tabs.iter().position(|tab|tab.current_path.as_ref().is_some_and(|p|p.to_string_lossy()==path)) {return self.update(Message::Tab(crate::ui::messages::TabMsg::Switch(index)));}
           self.palettes.electrical.project.bases.insert(path.clone(),project::hash(&bytes));
-          #[cfg(not(target_arch="wasm32"))] {let _=bytes;return self.update(Message::FileOpen(crate::ui::messages::FileOpenMsg::OpenRecent(path.into())));}
-          #[cfg(target_arch="wasm32")] {return self.open_project_web_bytes(path,bytes);}
+          {let _=bytes;return self.update(Message::FileOpen(crate::ui::messages::FileOpenMsg::OpenRecent(path.into())));}
         }
         if let Some(close)=save_close{return self.finish_project_save_close(close,save_success);}
       }
@@ -263,7 +254,7 @@ impl OpenCADStudio {
  }
  pub(in crate::app) fn project_adopt_opened_base(&mut self,index:usize,path:&std::path::Path,confirmed:Option<String>){
   let path=path.to_string_lossy().into_owned();let host=&mut self.palettes.electrical.project;
-  let pending=host.bases.remove(&path);if let Some(hash)=confirmed.or(pending){let tab=&self.tabs[index];host.document_bases.insert((tab.id,tab.document_generation),DocumentBase{path,hash,revision:tab.edit_revision});}
+  let pending=host.bases.remove(&path);if let Some(hash)=confirmed.or(pending){let tab=&self.tabs[index];host.document_bases.insert((tab.id,tab.document_generation),DocumentBase{path,hash});}
  }
  pub(in crate::app::electrical) fn project_references(&mut self)->Option<Task<Message>>{
   self.palettes.electrical.project.session.as_ref()?;
@@ -275,10 +266,6 @@ impl OpenCADStudio {
  }
  pub(in crate::app) fn project_observe(&mut self)->Task<Message>{
   let host=&mut self.palettes.electrical.project;
-  #[cfg(target_arch="wasm32")]
-  if host.web_open.as_ref().is_some_and(|(id,_)|self.file_jobs.opening.as_ref().is_none_or(|open|open.id!=*id)){
-   if let Some((_,valid))=host.web_open.take(){valid.store(false,std::sync::atomic::Ordering::Release);}host.busy=false;
-  }
   host.document_bases.retain(|(id,generation),_|self.tabs.iter().any(|t|t.id==*id&&t.document_generation==*generation));
   // The core derives dirty from the content actually confirmed on disk.
   // Undo/Redo may restore that content at a newer monotonic revision. Keep

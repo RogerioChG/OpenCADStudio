@@ -103,7 +103,7 @@ impl DocQueue {
     }
 
     /// Queue a signal request and return the result that runs it.
-    pub(super) fn push_signal(&self, r: signals::SigRequest) -> crate::command::CmdResult {
+    fn push_signal(&self, r: signals::SigRequest) -> crate::command::CmdResult {
         self.put(Job::Signal(r), false);
         crate::command::CmdResult::Dispatch("_AESIGAPPLY".into())
     }

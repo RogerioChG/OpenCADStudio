@@ -1,5 +1,5 @@
 use super::*;
-use iced_test::selector::{Bounded, Candidate};
+use iced_test::selector::Candidate;
 use iced_test::simulator::Simulator;
 use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
 

@@ -16,10 +16,7 @@ pub(super) struct WdpSelection {
     pub sources: SourceSet,
 }
 enum Backend {
-    #[cfg(not(target_arch = "wasm32"))]
     Native(std::path::PathBuf),
-    #[cfg(target_arch = "wasm32")]
-    Browser(String),
     #[cfg(test)]
     Memory(BTreeMap<String, Vec<u8>>),
 }
@@ -90,15 +87,13 @@ fn extension(path: &str) -> Result<&str, String> {
     }
     Ok(ext)
 }
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 thread_local! {static SOURCE_OPEN_ATTEMPTS: std::cell::Cell<usize> = const {std::cell::Cell::new(0)};}
 
-#[cfg(not(target_arch = "wasm32"))]
 fn native_file(root: &std::path::Path, source: &str, max: usize) -> Result<Vec<u8>, String> {
     native_file_if_present(root, source, max)?
         .ok_or_else(|| crate::tf!("Authorized WDP source is missing: {source}").into_owned())
 }
-#[cfg(not(target_arch = "wasm32"))]
 fn native_file_if_present(
     root: &std::path::Path,
     source: &str,
@@ -162,7 +157,6 @@ fn native_file_if_present(
     }
     Ok(Some(bytes))
 }
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn acquire_native(wdp_path: &std::path::Path) -> Result<WdpSelection, String> {
     let root = std::fs::canonicalize(wdp_path.parent().ok_or(crate::t!("Missing WDP directory").into_owned())?)
         .map_err(|e| e.to_string())?;
@@ -181,80 +175,7 @@ pub(super) fn acquire_native(wdp_path: &std::path::Path) -> Result<WdpSelection,
     })
 }
 
-#[cfg(target_arch = "wasm32")]
-mod browser {
-    use wasm_bindgen::prelude::*;
-    #[wasm_bindgen(module = "/web/ocs-wdp-import.js")]
-    extern "C" {
-        #[wasm_bindgen(catch,js_name=pickWdpSources)]
-        pub async fn pick() -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(catch,js_name=readWdpSource)]
-        pub async fn read(token: &str, path: &str, max: usize) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(js_name=releaseWdpSources)]
-        pub fn release(token: &str);
-    }
-    pub fn error(value: JsValue) -> String {
-        let error = js_sys::Reflect::get(&value, &JsValue::from_str("message"))
-            .ok()
-            .and_then(|v| v.as_string())
-            .or_else(|| value.as_string())
-            .unwrap_or_else(|| crate::t!("WDP source acquisition failed").into_owned());
-        crate::tf!("Could not acquire WDP sources: {error}").into_owned()
-    }
-    pub fn missing(value: &JsValue) -> bool {
-        js_sys::Reflect::get(value, &JsValue::from_str("code"))
-            .ok()
-            .and_then(|v| v.as_string())
-            .as_deref()
-            == Some("wdp_source_missing")
-    }
-    pub fn decode<T: serde::de::DeserializeOwned>(value: &JsValue) -> Result<T, String> {
-        let text = js_sys::JSON::stringify(value)
-            .map_err(error)?
-            .as_string()
-            .ok_or(crate::t!("Invalid WDP source response").into_owned())?;
-        serde_json::from_str(&text).map_err(|e| e.to_string())
-    }
-}
-#[cfg(target_arch = "wasm32")]
-pub(super) async fn acquire_browser() -> Result<Option<WdpSelection>, String> {
-    let value = browser::pick().await.map_err(browser::error)?;
-    if value.is_null() {
-        return Ok(None);
-    }
-    let token = js_sys::Reflect::get(&value, &wasm_bindgen::JsValue::from_str("token"))
-        .map_err(browser::error)?
-        .as_string()
-        .ok_or(crate::t!("Missing WDP source token").into_owned())?;
-    #[derive(serde::Deserialize)]
-    struct Selection {
-        name: String,
-        bytes: Vec<u8>,
-    }
-    let selected: Selection = match browser::decode(&value) {
-        Ok(v) => v,
-        Err(error) => {
-            browser::release(&token);
-            return Err(error);
-        }
-    };
-    if selected.bytes.len() > WDP_LIMIT {
-        browser::release(&token);
-        return Err(crate::t!("WDP exceeds 512 KiB").into_owned());
-    }
-    Ok(Some(WdpSelection {
-        name: selected.name,
-        sources: SourceSet {
-            backend: Backend::Browser(token),
-            captured: BTreeMap::new(),
-            total: selected.bytes.len(),
-            released: false,
-        },
-        bytes: selected.bytes,
-    }))
-}
 impl SourceSet {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn native_root(root: &std::path::Path, wdp_bytes: usize) -> Result<Self, String> {
         if wdp_bytes > WDP_LIMIT {
             return Err(crate::t!("WDP exceeds 512 KiB").into_owned());
@@ -311,14 +232,7 @@ impl SourceSet {
     }
     async fn read_raw(&self, source: &str, remaining: usize) -> Result<Option<Vec<u8>>, String> {
         Ok(match &self.backend {
-            #[cfg(not(target_arch = "wasm32"))]
             Backend::Native(root) => native_file_if_present(root, source, remaining)?,
-            #[cfg(target_arch = "wasm32")]
-            Backend::Browser(token) => match browser::read(token, source, remaining).await {
-                Ok(value) => Some(browser::decode::<Vec<u8>>(&value)?),
-                Err(error) if browser::missing(&error) => None,
-                Err(error) => return Err(browser::error(error)),
-            },
             #[cfg(test)]
             Backend::Memory(files) => files.get(source).cloned(),
         })
@@ -339,10 +253,6 @@ impl SourceSet {
     fn release(&mut self) {
         if self.released {
             return;
-        }
-        #[cfg(target_arch = "wasm32")]
-        if let Backend::Browser(token) = &self.backend {
-            browser::release(token);
         }
         self.captured.clear();
         self.released = true;
@@ -602,7 +512,7 @@ pub(super) async fn import_merge(
     Ok(session)
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::app::electrical::drawing;

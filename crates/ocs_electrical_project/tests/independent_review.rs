@@ -1,4 +1,3 @@
-#![cfg(not(target_arch="wasm32"))]
 use ocs_electrical_project::{db, Manifest, Repository, Session, Sheet, guid, hash};
 use ocs_electrical_project::updates::{Update, FileChange};
 use serde_json::json;

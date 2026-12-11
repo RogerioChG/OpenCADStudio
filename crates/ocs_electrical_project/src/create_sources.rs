@@ -36,7 +36,6 @@ impl Repository {
         // All pure validation precedes even the native lock-file creation.
         let manifest_bytes = manifest.bytes()?;
         let filename = self.filename()?.to_string();
-        #[cfg(not(target_arch = "wasm32"))]
         let lease = self.acquire()?;
         self.preflight_new(&manifest).await?;
         let context = format!(
@@ -70,7 +69,6 @@ impl Repository {
             #[cfg(test)]
             checkpoint("after_manifest")?;
             self.load(
-                #[cfg(not(target_arch = "wasm32"))]
                 lease,
             )
             .await
@@ -95,7 +93,7 @@ fn checkpoint(phase: &'static str) -> Result<()> {
     })
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
     fn run<F: std::future::Future>(f: F) -> F::Output {

@@ -1,6 +1,5 @@
 //! Host regressions use real CAD serialization and the same task/message path
 //! as the panel; they do not certify a graphical browser or desktop session.
-#![cfg(not(target_arch="wasm32"))]
 use super::*;
 use super::super::{drawing,Request};
 use project::{Manifest,Repository,Sheet};

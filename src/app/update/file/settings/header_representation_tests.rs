@@ -1,6 +1,5 @@
 use super::*;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod candidate_probes;
 
 fn loaded(stored: i32) -> OpenCADStudio {

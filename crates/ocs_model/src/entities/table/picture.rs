@@ -11,8 +11,8 @@ use document::entities::{MText, Table};
 use document::{Document, EntityType, Handle};
 
 use super::{
-    cell_content_alignment, cell_role_kind, cell_text_height, cell_text_style_or_standard,
-    resolved_header_suppressed, resolved_table_margins, resolved_title_suppressed, side_margin,
+    cell_content_alignment, cell_text_height, cell_text_style_or_standard,
+    resolved_header_suppressed, resolved_title_suppressed, side_margin,
     style_for_property,
 };
 
@@ -104,9 +104,6 @@ fn prepared_source(table: &Table, document: &Document) -> Table {
     // The native builder does not resolve an omitted TABLESTYLE reference.
     // Bind only the temporary image to the already-existing effective style.
     if table.table_style_handle.is_none() { prepared.table_style_handle = table_style.map(|style| style.handle); }
-    let title_suppressed = resolved_title_suppressed(table, table_style);
-    let header_suppressed = resolved_header_suppressed(table, table_style);
-    let (horizontal_margin, vertical_margin) = resolved_table_margins(table, table_style);
     for (ri, row) in table.rows.iter().enumerate() {
         for (ci, cell) in row.cells.iter().enumerate() {
             let projected_role = effective::row_style(table, document, ri, ci);

@@ -4983,14 +4983,11 @@ name = "ocs_electrical_project"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.4.3",
- "js-sys",
  "ocs_electrical_db",
  "serde",
  "serde_json",
  "sha2 0.11.1",
  "tempfile",
- "wasm-bindgen",
- "wasm-bindgen-futures",
  "zip",
 ]
 
@@ -5334,21 +5331,6 @@ dependencies = [
  "tempfile",
  "web-sys",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "ocs_web_worker"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "console_error_panic_hook",
- "getrandom 0.4.3",
- "js-sys",
- "ocs_save",
- "opencaddocument",
- "serde",
- "sha2 0.11.1",
- "wasm-bindgen",
 ]
 
 [[package]]

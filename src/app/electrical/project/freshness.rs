@@ -22,13 +22,12 @@ async fn key_inner(session:&Session,drawings:bool)->Result<String,String>{
  if drawings{for sheet in &session.manifest.sheets{sources.insert(format!("drawing:{}",sheet.id),json!(session.repo.content_hash(&sheet.path).await?));}}
  for catalog in &session.manifest.catalogs{
   let info=if catalog.external{
-   #[cfg(not(target_arch="wasm32"))] {
+   {
     use db::CatalogStore;
     let path=std::path::Path::new(&catalog.path);let path=if path.is_absolute(){path.to_path_buf()}else{session.repo.root().join(path)};
     let store=db::SqliteCatalogStore::open(&path).map_err(|e|crate::tf!("External catalog {} is unavailable: {e}",catalog.path).into_owned())?;
     let info=store.catalog_info().map_err(|e|e.to_string());let closed=store.close().map_err(|e|e.to_string());let info=info?;closed?;serde_json::to_value(info).map_err(|e|e.to_string())?
    }
-   #[cfg(target_arch="wasm32")] {return Err(crate::tf!("External catalog {} is unavailable in this browser; import a local project catalog before rebuilding",catalog.path).into_owned());}
   }else{session.repo.database(json!({"op":"catalog","path":catalog.path,"command":{"op":"info"}})).await?};
   if info["catalog_id"]!=json!(catalog.id){return Err(crate::tf!("Catalog identity changed: {}",catalog.path).into_owned());}
   sources.insert(format!("catalog:{}",catalog.id),info);

@@ -24,7 +24,6 @@ pub(crate) fn validate_database_path(path: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn exists(path: &Path) -> Result<bool> {
     match std::fs::metadata(path) {
         Ok(_) => Ok(true),
@@ -33,12 +32,10 @@ pub(crate) fn exists(path: &Path) -> Result<bool> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn len(path: &Path) -> Result<u64> {
     Ok(std::fs::metadata(path)?.len())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn remove(path: &Path) -> Result<()> {
     match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
@@ -47,24 +44,15 @@ pub(crate) fn remove(path: &Path) -> Result<()> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn restore(backup: &Path, path: &Path) -> Result<()> {
     std::fs::copy(backup, path)?;
     Ok(())
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(crate) use crate::web::files::{exists, remove, restore};
-
-#[cfg(target_arch = "wasm32")]
-pub(crate) use crate::web::files::{export, import};
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn export(path: &Path) -> Result<Vec<u8>> {
     Ok(std::fs::read(path)?)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn import(path: &Path, bytes: &[u8]) -> Result<()> {
     use std::io::Write;
     let mut file = std::fs::OpenOptions::new()
