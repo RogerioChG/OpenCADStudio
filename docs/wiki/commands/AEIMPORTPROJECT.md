@@ -1,21 +1,20 @@
 ---
 summary: Restaura um pacote ZIP nativo em um destino de projeto livre.
 related: AEZIPPROJECT, AECOPYPROJECT, AEOPENPROJECT
-web: Em desenvolvimento; exige electrical-project e SQLite/OPFS, sem aceite F1 integrado no navegador.
 ---
 
 > **Em desenvolvimento (F1).** Disponível somente em compilações com a feature opt-in `electrical-project`. A descrição segue as rotas presentes no código; não declara validação integrada, F1 concluída ou liberação de AppImage.
 
 ## Uso
 
-Digite AEIMPORTPROJECT, escolha um ZIP criado por AEZIPPROJECT e selecione o destino .ocep no desktop.
+Digite AEIMPORTPROJECT, escolha um ZIP criado por AEZIPPROJECT e selecione o destino .ocep.
 
 ## Parâmetros
 
 | Campo | Uso |
 | --- | --- |
 | **Pacote** | ZIP com project.ocep e todas as fontes internas declaradas. |
-| **Destino** | Projeto novo, sem substituir manifesto ou arquivos já existentes; no navegador é criado um destino OPFS. |
+| **Destino** | Projeto novo, sem substituir manifesto ou arquivos já existentes. |
 
 ## Resultado
 

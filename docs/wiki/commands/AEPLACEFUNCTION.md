@@ -1,7 +1,6 @@
 ---
 summary: Solicita colocar a função planejada selecionada em uma folha.
 related: AEPLANFUNCTION, AEUNPLACEFUNCTION, AEPROJECTUNDO
-web: Em desenvolvimento; exige electrical-project e SQLite/OPFS, sem aceite F1 integrado no navegador.
 ---
 
 > **Em desenvolvimento (F1).** Disponível somente em compilações com a feature opt-in `electrical-project`. A descrição segue as rotas presentes no código; não declara validação integrada, F1 concluída ou liberação de AppImage.

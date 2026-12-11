@@ -1,14 +1,13 @@
 ---
 summary: Exporta a estrutura compatível do projeto para WDP Unicode.
 related: AEIMPORTWDP, AEZIPPROJECT
-web: Em desenvolvimento; exige electrical-project e SQLite/OPFS, sem aceite F1 integrado no navegador.
 ---
 
 > **Em desenvolvimento (F1).** Disponível somente em compilações com a feature opt-in `electrical-project`. A descrição segue as rotas presentes no código; não declara validação integrada, F1 concluída ou liberação de AppImage.
 
 ## Uso
 
-Digite AEEXPORTWDP e escolha o destino no desktop, ou receba o download no navegador.
+Digite AEEXPORTWDP e escolha o destino.
 
 ## Parâmetros
 

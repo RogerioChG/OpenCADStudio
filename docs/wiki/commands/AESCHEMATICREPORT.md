@@ -2,7 +2,6 @@
 summary: Shows a schematic report of the drawing (bill of materials, components, wire from/to, terminals or missing catalog data) and can save it as CSV.
 related: AEMISSINGCATREPORT, AEAUDIT, AEEDITCOMPONENT
 ribbon: Electrical tab › Reports panel (Schematic Reports)
-web: In the web app the report is shown, but it cannot be saved as a CSV file.
 ---
 
 ## Usage
