@@ -1,4 +1,4 @@
-//! Document-bound F1 input collection. No document writes happen until Dispatch.
+//! Coleta de entrada da F1 ligada ao documento. Nenhuma gravação no documento acontece até o Dispatch.
 use crate::command::{CadCommand, CmdOption, CmdResult, InputKind, SelectionGathering};
 use document::{EntityType, Handle};
 use glam::DVec3;
@@ -294,7 +294,7 @@ impl crate::command::PreviewExtras for MechanicalCommand {
         if let Some(anchor) = self.apply.anchor {
             vec![line(DVec3::from_array(anchor), point)]
         } else {
-            // Placement footprint only; the session derives the styled TABLE.
+            // Só a área de inserção; a sessão deriva a TABLE com estilo.
             let a = point;
             let b = a + DVec3::new(160., 0., 0.);
             let c = b + DVec3::new(0., -20., 0.);

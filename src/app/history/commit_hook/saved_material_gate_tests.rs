@@ -1,12 +1,12 @@
-//! Material and session controls for the isolated saved-token proposal.
-//! No candidate here is corrected in advance of its own characterization.
+//! Controles de material e de sessão para a proposta isolada de token salvo.
+//! Nenhum candidato aqui é corrigido antes da sua própria caracterização.
 use super::*;
 use serde_json::{json, Value};
 
-// Canonicalize both sides through the same real DWG codec. Compare the complete
-// entity/object/block/table material, including attributes, action objects,
-// anonymous representations, handles and flags. Header clocks, previews and
-// source-file bookkeeping are excluded; header-specific probes are separate.
+// Canoniza os dois lados pelo mesmo codec DWG real. Compara todo o material de
+// entidades/objetos/blocos/tabelas, incluindo atributos, objetos de ação,
+// representações anônimas, handles e sinalizadores. Relógios do cabeçalho, prévias e
+// a contabilidade do arquivo de origem ficam de fora; sondas específicas do cabeçalho são à parte.
 fn material(doc: &document::Document) -> Value {
     let bytes = crate::io::save_to_bytes(doc, "dwg", doc.version).unwrap();
     let d = crate::io::load_bytes("material.dwg", bytes).unwrap();
@@ -115,7 +115,7 @@ fn image_session_roundtrip(prior_header_edit: bool) {
         f.app.tabs[i].dirty = true;
         f.app.finish_all_pending_history();
         save_file(&mut f.app);
-        // Open the real publication to remove authored/read representation noise.
+        // Abre a publicação real para remover o ruído de representação de autoria/leitura.
         let opened = f
             .app
             .automation_op(&json!({"op":"open","path":f.path}).to_string());
@@ -297,8 +297,8 @@ fn bsaveas_then_native_save_then_bclose_preserves_complete_published_material_an
     });
 }
 
-// This view does not pass through a codec: it guards against accepting a
-// publication merely because the codec omitted the same authoring data twice.
+// Esta visão não passa por um codec: ela evita aceitar uma
+// publicação só porque o codec omitiu os mesmos dados de autoria duas vezes.
 fn dynamic_semantics(doc: &document::Document, definition: Handle, reference: Handle) -> Value {
     use crate::scene::block_actions as actions;
     let parameters=actions::all_parameters(doc,definition).into_iter().map(|p|json!({
@@ -312,8 +312,8 @@ fn dynamic_semantics(doc: &document::Document, definition: Handle, reference: Ha
     let mut attributes=doc.entities().filter_map(|entity|match entity {
         EntityType::AttributeDefinition(attribute)=>{
             let mut payload=serde_json::to_value(attribute).unwrap();
-            // Typed authoring fields are compared directly; decoded common
-            // display properties are also covered by the complete material view.
+            // Os campos de autoria tipados são comparados diretamente; as propriedades
+            // comuns de exibição decodificadas também são cobertas pela visão completa do material.
             payload.as_object_mut().unwrap().remove("common");
             Some(json!({"handle":attribute.common.handle.value(),"owner":attribute.common.owner_handle.value(),"layer":attribute.common.layer,"payload":payload}))
         },_=>None}).collect::<Vec<_>>();
@@ -721,8 +721,8 @@ fn file_saveas_rebase_and_xref_path_replay_cannot_certify_a_different_reference_
         for name in ["ref-a.dwg", "ref-b.dwg"] {
             std::fs::write(old.join(name), &source_bytes).unwrap();
         }
-        // A shadow target makes the changed resolved destination observable,
-        // rather than relying only on a missing-file status after bad replay.
+        // Um destino-sombra torna observável a mudança do destino resolvido,
+        // em vez de depender só de um status de arquivo ausente após um replay ruim.
         let mut shadow = source.clone();
         shadow
             .add_entity(EntityType::Line(Line::from_points(
@@ -785,7 +785,7 @@ fn file_saveas_rebase_and_xref_path_replay_cannot_certify_a_different_reference_
         );
         f.app.finish_all_pending_history();
         save_file(&mut f.app);
-        // Give the initial snapshot a real relative path under its real base.
+        // Dá ao instantâneo inicial um caminho relativo real sob a sua base real.
         let old_path = f.app.tabs[i]
             .scene
             .session

@@ -62,9 +62,9 @@ fn assert_framed(session: &Session, handle: Handle, label: &str) {
             );
         }
     }
-    // Independent display-model geometry, not the native Text::bounding_box
-    // which ignores justification. This also checks the helper against all
-    // stroke/fill vertices rather than only its four bounding corners.
+    // Geometria independente do modelo de exibição, não o Text::bounding_box nativo,
+    // que ignora a justificação. Isto também confere o auxiliar contra todos os
+    // vértices de traço/preenchimento, e não só os seus quatro cantos limite.
     use ocs_model::display::render_entity::RenderObject;
     use ocs_model::entities::traits::RenderConvertible;
     let rendered = text.to_render(&session.document).unwrap();
@@ -156,7 +156,7 @@ fn larger_or_smaller_sufficient_custom_radius_never_shrinks_or_resets_to_profile
     mechanical::set_item_number(&mut session, &occurrence, Some(1)).unwrap();
     assert_framed(&session, handle, "1");
     assert_eq!(frame(&session, handle).1, &custom);
-    // A tight but sufficient user frame below the creation default stays so.
+    // Um quadro do usuário justo mas suficiente, abaixo do padrão de criação, continua assim.
     let (text, circle, _) = frame(&session, handle);
     let (min, max) = balloon_text_bounds(&session.document, text).unwrap();
     let radius = [min[0], max[0]]

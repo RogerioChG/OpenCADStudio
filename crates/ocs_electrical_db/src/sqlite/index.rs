@@ -1,4 +1,4 @@
-//! Derived project index on SQLite.
+//! Índice derivado do projeto em SQLite.
 
 use std::path::{Path, PathBuf};
 
@@ -49,17 +49,17 @@ fn insert_sheet(tx: &Transaction<'_>, sheet: &SheetIndex) -> Result<()> {
     Ok(())
 }
 
-/// Derived, rebuildable project index (`<project>.ocep.db`).
+/// Índice de projeto derivado e reconstruível (`<project>.ocep.db`).
 pub struct SqliteIndexStore {
     conn: Connection,
     path: PathBuf,
 }
 
 impl SqliteIndexStore {
-    /// Opens the index of `project_id`, creating it when absent and
-    /// resetting it to empty when its schema version differs. An index of
-    /// another project is refused with [`StoreError::ProjectMismatch`]; the
-    /// caller may [`SqliteIndexStore::discard`] it and open again.
+    /// Abre o índice de `project_id`, criando-o quando ausente e
+    /// zerando-o quando a versão do esquema difere. Um índice de
+    /// outro projeto é recusado com [`StoreError::ProjectMismatch`]; quem
+    /// chama pode descartá-lo com [`SqliteIndexStore::discard`] e abrir de novo.
     pub fn open(path: impl AsRef<Path>, project_id: &Guid) -> Result<Self> {
         let path = path.as_ref();
         let init = |conn: &Connection| -> Result<()> {
@@ -69,10 +69,10 @@ impl SqliteIndexStore {
             )?;
             Ok(())
         };
-        // Runs before any reset: the owner recorded by any schema version that
-        // has `index_state.project_id` is compared first. A file without a
-        // readable owner (an unknown older layout) has no owner to protect and
-        // is reset for this project.
+        // Roda antes de qualquer reset: o dono registrado por qualquer versão de esquema que
+        // tenha `index_state.project_id` é comparado primeiro. Um arquivo sem um
+        // dono legível (um layout antigo desconhecido) não tem dono a proteger e
+        // é zerado para este projeto.
         let check_owner = |conn: &Connection| -> Result<()> {
             let recorded: Option<String> = conn
                 .query_row(
@@ -107,8 +107,8 @@ impl SqliteIndexStore {
         Ok(store)
     }
 
-    /// Deletes the index file at `path` (derived data only). A file that
-    /// belongs to a permanent database is refused.
+    /// Apaga o arquivo de índice em `path` (só dados derivados). Um arquivo que
+    /// pertence a um banco de dados permanente é recusado.
     pub fn discard(path: impl AsRef<Path>) -> Result<()> {
         migrate::discard_derived(path.as_ref(), DbKind::Index)
     }

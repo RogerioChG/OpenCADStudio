@@ -6,7 +6,7 @@ pub const DICTIONARY: &str = "OCS_MECHANICAL";
 const STATE: &str = "STATE";
 const MAX_PAYLOAD: usize = 4 * 1024 * 1024;
 
-/// Unknown schemas are retained verbatim. No operation may interpret or rewrite them.
+/// Esquemas desconhecidos são mantidos literalmente. Nenhuma operação pode interpretá-los ou reescrevê-los.
 #[derive(Clone, Debug, PartialEq)]
 pub enum LoadedDocument {
     Absent,
@@ -42,7 +42,7 @@ fn unique_entry(
 
 pub(crate) fn record_handle(doc: &Document) -> Result<Option<Handle>, MechanicalError> {
     if doc.named_objects_dictionary().is_none() {
-        // A completely absent root is legal only on a new drawing.
+        // Uma raiz completamente ausente só é válida num desenho novo.
         if doc.header.named_objects_dict_handle.is_null() {
             return Ok(None);
         }
@@ -62,9 +62,10 @@ pub(crate) fn record_handle(doc: &Document) -> Result<Option<Handle>, Mechanical
     Ok(state)
 }
 
-// Only field/element structure is compared. Numeric values are deliberately
-// not compared: valid f64 JSON spellings such as 2 and 2.0 are equivalent to
-// serde, and reading must neither reject nor normalize their original bytes.
+// Só a estrutura de campos/elementos é comparada. Valores numéricos
+// propositalmente não são comparados: grafias JSON válidas de f64 como 2 e 2.0
+// são equivalentes para o serde, e a leitura não deve rejeitar nem normalizar
+// seus bytes originais.
 fn uninterpreted_field(input: &serde_json::Value, model: &serde_json::Value, path: &str) -> Option<String> {
     match (input, model) {
         (serde_json::Value::Object(input), serde_json::Value::Object(model)) => {
@@ -167,7 +168,7 @@ pub(crate) fn validate(model: &MechanicalDocument) -> Result<(), MechanicalError
     Ok(())
 }
 
-/// Validates both old and new payload before changing any persistent object.
+/// Valida o payload antigo e o novo antes de alterar qualquer objeto persistente.
 pub fn store_document(
     doc: &mut Document,
     model: &MechanicalDocument,

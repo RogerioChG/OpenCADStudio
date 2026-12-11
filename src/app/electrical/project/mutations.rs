@@ -9,13 +9,13 @@ fn change(doc:&mut Document,key:u64,values:&[(&str,String)]) {
  if let Some(EntityType::Insert(insert))=doc.get_entity_mut(Handle::new(key)){drawing::set_attributes(insert,values);}
 }
 fn update_documents(session:&Session,docs:&mut [drawings::SheetDocument],tags:bool,wires:bool,xref:bool,title:bool,start:u32,functions:&[db::Function],ladders:Option<(u32,u32)>,inherit_modes:bool)->Result<(),String>{
- // Resolve current inheritance before expanding tags or any references.
+ // Resolve a herança atual antes de expandir tags ou quaisquer referências.
  for source in docs.iter_mut(){drawings::apply_settings(&mut source.doc,&session.manifest.effective(&source.sheet));}
  if let Some((first,increment))=ladders{renumber::ladders(docs,first,increment)?;}
  let mut taken:HashSet<String>=functions.iter().filter(|f|matches!(f.placement,db::Placement::Unplaced)).filter_map(|f|f.properties.get("TAG1").or_else(||f.properties.get("TAG2"))).map(|s|s.to_ascii_uppercase()).collect();
- // Fixed placed parents are reservations before any normal parent allocates.
- // Keep their authored text; Unplaced functions and genuine duplicates remain
- // preflight conflicts, independent of manifest/CAD iteration order.
+ // Pais fixos posicionados são reservas antes que qualquer pai normal aloque.
+ // Mantém seu texto do autor; funções não posicionadas e duplicatas genuínas continuam
+ // conflitos da verificação prévia, independentes da ordem de iteração do manifesto/CAD.
  if tags {
   let mut fixed_reservations=HashSet::new();
   for source in docs.iter(){let snapshot=drawing::read(&source.doc);
@@ -33,15 +33,15 @@ fn update_documents(session:&Session,docs:&mut [drawings::SheetDocument],tags:bo
    if inherit_modes{tag=renumber::tag(&snapshot.schematic.settings,&c.family,snapshot.schematic.component_ref(c),&taken,start,&mut family_counters)?;}
    else{loop{tag=snapshot.schematic.settings.expand(&snapshot.schematic.settings.tag_format,&c.family,&number.to_string());number=number.checked_add(1).ok_or(crate::t!("Component numbering overflow").into_owned())?;if !taken.contains(&tag.to_ascii_uppercase()){break;}}}
   }
-  // Its own reservation is already valid; every other parent must claim a
-  // free tag. Duplicate authored parents are still rejected by renames above.
+  // Sua própria reserva já é válida; todo outro pai precisa reivindicar uma
+  // tag livre. Pais duplicados do autor continuam rejeitados pelas renomeações acima.
   let reserved_fixed=tags&&snapshot.fixed_tags.get(&c.key).copied().unwrap_or(false);
   if !reserved_fixed&&!taken.insert(tag.to_ascii_uppercase()){return Err(crate::tf!("Tag conflicts with a planned function: {tag}").into_owned());}renames.insert(old,tag);
  }}}
  for source in docs.iter_mut(){let snapshot=drawing::read(&source.doc);
   if tags {for c in &snapshot.schematic.components{if let Some(tag)=renames.get(&c.tag.to_ascii_uppercase()){change(&mut source.doc,c.key,&[(if c.role==Role::Child{"TAG2"}else{"TAG1"},tag.clone())]);}}}
  }
- // Resolve references from all sheets, using each sheet's own location.
+ // Resolve referências de todas as folhas, usando a localização de cada folha.
  let snapshots:Vec<_>=docs.iter().map(|d|drawing::read(&d.doc)).collect();
  let mut parents=HashMap::<String,(String,String)>::new();let mut children=HashMap::<String,Vec<(Option<Contact>,String)>>::new();
  for (i,snapshot) in snapshots.iter().enumerate(){for c in &snapshot.schematic.components{
@@ -95,8 +95,8 @@ async fn published_replacements(session:&Session,update:&Update,snapshots:&[draw
   replacements.push(Replacement{identity:snapshot.identity.clone(),path:published_path,document:drawings::parse(&file.path,file.after.clone()).await?,hash:project::hash(&file.after),#[cfg(not(target_arch="wasm32"))] fingerprint});}}}Ok(replacements)
 }
 
-/// Publish a CAD-portable recovery package before removing this manifest.
-/// The domain's raw archive API remains available to codec-free callers.
+/// Publica um pacote de recuperação portável para CAD antes de remover este manifesto.
+/// A API de arquivo bruto do domínio continua disponível para chamadores sem codec.
 pub(super) async fn archive_portable(session:&Session)->Result<(String,Vec<String>),String>{
  let before=freshness::key(session).await?;
  let (bytes,warnings)=copy::capture(session,"").await?;
@@ -127,15 +127,15 @@ impl OpenCADStudio {
    #[cfg(not(target_arch="wasm32"))]
    let _leases:Vec<_>=update.files.iter().filter(|f|!snapshots.iter().any(|s|s.sheet==f.sheet)).map(|f|crate::io::edit_lock::EditLease::acquire(&session.repo.root().join(&f.path)).map_err(|e|e.to_string())).collect::<Result<_,_>>()?;
    let result=async{let id=session.queue_update(&kind,update.clone()).await?;session.recover_update(&id).await?;Ok(crate::t!("Project operation applied").into_owned())}.await;
-   // Even when SQLite completion failed, reflect every file actually
-   // published; the durable task retains the rest for explicit recovery.
+   // Mesmo quando a conclusão no SQLite falhou, reflete todo arquivo realmente
+   // publicado; a tarefa durável guarda o resto para recuperação explícita.
    let replacements=published_replacements(&session,&update,&snapshots).await?;
    let success=result.is_ok();let mut done=Completion::session(session,result).await;done.replacements=replacements;if success{done.update=Some((mode,update));}Ok(done)
   })
  }
  pub(super) fn project_update_drawings(&mut self,tags:bool,wires:bool,xref:bool,title:bool,start:u32)->Task<Message>{
-  // Legacy internal operations explicitly request sequential numbering.
-  // This wrapper is not the public AEPROJUPDATE form's inherited-mode path.
+  // Operações internas legadas pedem explicitamente numeração sequencial.
+  // Este invólucro não é o caminho de modo herdado do formulário público AEPROJUPDATE.
   self.project_update_drawings_plan(tags,wires,xref,title,start,None,false)
  }
  pub(super) fn project_update_drawings_options(&mut self,tags:bool,wires:bool,xref:bool,title:bool,start:u32,ladders:Option<(u32,u32)>)->Task<Message>{
@@ -148,8 +148,8 @@ impl OpenCADStudio {
    let mut docs=drawings::load(&session,snapshots.clone()).await?;update_documents(&session,&mut docs,tags,wires,xref,title,start,&functions,ladders,inherit_modes)?;
    let mut update=Update{files:vec![],forward:vec![],reverse:vec![]};
    for source in docs {let after=ocs_save::serialize_document(&source.doc,if source.sheet.path.ends_with(".dxf"){"dxf"}else{"dwg"})?;update.files.push(FileChange{sheet:source.sheet.id,path:source.sheet.path,before:source.source_bytes,after});}
-   // Preparation and publication are separate messages: the main thread
-   // rechecks every open revision before executing the durable write.
+   // Preparação e publicação são mensagens separadas: a thread principal
+   // confere de novo cada revisão aberta antes de executar a gravação durável.
    Ok(Completion{prepared:Some((session,update,"project_update".into(),captured)),..Default::default()})
   })
  }

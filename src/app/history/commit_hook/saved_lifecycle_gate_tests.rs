@@ -1,4 +1,4 @@
-//! Public-save diagnostics and real lifecycle producers. No production fix.
+//! Diagnóstico do salvamento público e produtores reais de ciclo de vida. Sem correção de produção.
 use super::*;
 use crate::ui::messages::{SaveWarningMsg, UnsavedDialogMsg};
 use iced::futures::StreamExt;
@@ -33,9 +33,9 @@ pub(super) fn save_state(app: &OpenCADStudio) -> Value {
         "command_tail":app.command_line.history.iter().rev().take(16).map(|line|line.text.clone()).collect::<Vec<_>>()})
 }
 
-/// Follow the actual public message/Task flow, retaining Finished before update.
-/// Known loss consent is answered only for an own existing DWG destination and
-/// the exact pending save. Published semantic material must still be verified.
+/// Segue o fluxo público real de mensagem/Task, guardando Finished antes do update.
+/// O consentimento de perda conhecida só é respondido para um destino DWG próprio existente e
+/// o salvamento pendente exato. O material semântico publicado ainda precisa ser verificado.
 pub(super) fn hold_public_save(app: &mut OpenCADStudio, name: &str, consent: bool) -> Message {
     let owner = app.tabs[app.active_tab].id;
     let path = app.tabs[app.active_tab].current_path.clone();
@@ -74,7 +74,7 @@ pub(super) fn hold_public_save(app: &mut OpenCADStudio, name: &str, consent: boo
                 &format!("{name}-header-panic"),
                 &json!({"before":header_before,"after":header_after,"diff":diff,"state":save_state(app)}),
             );
-            // Diagnostic only: preserve the original guard failure and unwind.
+            // Só diagnóstico: preserva a falha original da guarda e faz o unwind.
             std::panic::resume_unwind(payload);
         }
     };
@@ -128,8 +128,8 @@ pub(super) fn hold_public_save(app: &mut OpenCADStudio, name: &str, consent: boo
                 .extension()
                 .is_some_and(|p| p.eq_ignore_ascii_case("dwg")));
             assert!(!app.save_warnings.conversion_losses.is_empty());
-            // The scenario owns this scratch drawing. Answer the same UI
-            // message as Save anyway; do not set allow/guard/expected flags.
+            // O cenário é dono deste desenho de rascunho. Responda à mesma mensagem
+            // de UI que o Save mesmo assim; não defina flags allow/guard/expected.
             let task = app.update(app.conversion_loss_proceed_message());
             if let Some(stream) = iced_runtime::task::into_stream(task) {
                 streams.push(stream);
@@ -144,8 +144,8 @@ pub(super) fn hold_public_save(app: &mut OpenCADStudio, name: &str, consent: boo
     panic!("public Save did not reach a writer after bounded message continuations");
 }
 
-// Prospective observation only: never used to adopt a baseline or grant a
-// lease. Record real descriptor/path identities while this run still owns them.
+// Só observação prospectiva: nunca usada para adotar uma linha de base nem conceder uma
+// concessão (lease). Registra as identidades reais de descritor/caminho enquanto esta execução ainda é dona delas.
 fn observed_native_authority(app: &OpenCADStudio) -> Value {
     use std::io::{Seek, SeekFrom};
     fn reader_state(mut file: std::fs::File) -> Value {
@@ -638,8 +638,8 @@ fn deferred_manual_across_installation(mode: &str, close_intent: bool) {
             &json!({"requested_b":requested_b,"installed_c":c,"actual":actual_file,"actual_is_c":actual_file==c,"state":save_state(&f.app)}),
         );
         publication(&format!("deferred-{mode}-old-destination"), &f.path);
-        // A deferred B can be canceled, or a captured B can be published. It
-        // must never publish the unrelated C installed in a new generation.
+        // Um B adiado pode ser cancelado, ou um B capturado pode ser publicado. Ele
+        // nunca pode publicar o C sem relação instalado numa nova geração.
         assert!(
             actual_file == file_a || actual_file == requested_b,
             "old destination must retain A or the requested B, never installed C"

@@ -1,4 +1,4 @@
-//! Management of closed SQLite images in the OPFS VFS namespace.
+//! Gerenciamento de imagens SQLite fechadas no namespace do VFS OPFS.
 
 use super::{backend, pool};
 use crate::{Result, StoreError};
@@ -32,8 +32,8 @@ pub(crate) fn import(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 pub(crate) fn restore(backup: &Path, path: &Path) -> Result<()> {
-    // Both connections are closed. Preserve the verified backup even if the
-    // destination cannot be restored (quota/I/O), so recovery stays possible.
+    // As duas conexões estão fechadas. Preserva o backup verificado mesmo que o
+    // destino não possa ser restaurado (cota/E/S), para que a recuperação continue possível.
     let bytes = export(backup)?;
     remove(path)?;
     #[cfg(feature = "browser-tests")]
@@ -41,7 +41,7 @@ pub(crate) fn restore(backup: &Path, path: &Path) -> Result<()> {
     import(path, &bytes)
 }
 
-// Diagnostic restore boundary, compiled only in the isolated test worker.
+// Limite de restauração de diagnóstico, compilado só no worker de teste isolado.
 #[cfg(feature = "browser-tests")]
 thread_local! {
     static RESTORE_TEST_FAULT: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
@@ -80,13 +80,13 @@ fn restore_test_checkpoint(backup: &Path, path: &Path) -> Result<()> {
         .dyn_into().map_err(|_| backend("worker postMessage unavailable"))?;
     post.call1(&global, &notice).map_err(|error| backend(format!("{error:?}")))?;
     if mode == 1 {
-        // Consume this inside import(), after the real remove() returned.
+        // Consome isto dentro de import(), depois que o remove() real retornou.
         IMPORT_TEST_FAILURE.with(|flag| flag.set(true));
         Ok(())
     } else {
-        // Merely posting/closing is insufficient: the synchronous caller could
-        // continue to import before the parent receives the event. A trap
-        // prevents any import; the parent then terminates this test worker.
+        // Só postar/fechar não basta: o chamador síncrono poderia
+        // seguir para o import antes de o pai receber o evento. Uma trap
+        // impede qualquer import; o pai então encerra este worker de teste.
         core::arch::wasm32::unreachable()
     }
 }

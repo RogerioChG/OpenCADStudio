@@ -1,5 +1,5 @@
-//! Typed worker requests, executed against the same SQL stores on both targets.
-//! Each request owns at most one connection per file and closes it before reply.
+//! Requisições tipadas ao worker, executadas sobre os mesmos armazenamentos SQL nos dois alvos.
+//! Cada requisição tem no máximo uma conexão por arquivo e a fecha antes de responder.
 
 use crate::{
     CatalogOp, CatalogStore, DbKind, Guid, IndexStore, LogicalOp, LogicalStore, PartQuery, Result,
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Request {
     Exists {path:PathBuf},
-    /// Remove only a private, GUID-named SQL capture image and its sidecars.
+    /// Remove só uma imagem de captura SQL privada, nomeada por GUID, e seus arquivos auxiliares.
     RemoveCapture {path:PathBuf},
     Reidentify {path:PathBuf,expected:Guid,owner:Guid},
     CreateLogical {
@@ -103,8 +103,8 @@ pub enum IndexCommand {
     ObjectsWithTag { tag: String },
 }
 
-/// Reject aliases and SQLite magic filenames at the worker boundary. File
-/// names are single components on both targets (no traversal, URIs or RAM DBs).
+/// Rejeita apelidos e nomes de arquivo mágicos do SQLite na fronteira do worker. Os nomes
+/// de arquivo são componentes únicos nos dois alvos (sem travessia, URIs nem bancos em RAM).
 fn validate_path(path: &Path) -> Result<()> {
     let name = path
         .to_str()
@@ -158,8 +158,8 @@ pub fn execute(request: Request) -> Result<Value> {
     execute_validated(request)
 }
 
-/// Native project adapter: validate worker-style filenames before resolving
-/// them within a caller-owned project directory. Never changes process cwd.
+/// Adaptador nativo de projeto: valida nomes de arquivo no estilo do worker antes de resolvê-los
+/// dentro de uma pasta de projeto de quem chama. Nunca muda o cwd do processo.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn execute_at(root: &Path, mut request: Request) -> Result<Value> {
     request.validate_paths()?;
@@ -178,7 +178,7 @@ fn execute_validated(request: Request) -> Result<Value> {
     match request {
         Request::RemoveCapture {path} => {
             let name=path.file_name().and_then(|n|n.to_str()).unwrap_or("");
-            // Browser filenames have the project's 32-hex namespace prefix.
+            // Nomes de arquivo do navegador têm o prefixo de namespace de 32 hex do projeto.
             let (prefix,tail)=name.rsplit_once("ocs-capture-").ok_or_else(||StoreError::Invalid("Not a private capture image".into()))?;
             let valid_prefix=prefix.is_empty()||prefix.as_bytes().strip_suffix(b"-").is_some_and(|p|p.len()==32&&p.iter().all(u8::is_ascii_hexdigit));
             let id=tail.strip_suffix(".bak").ok_or_else(||StoreError::Invalid("Not a private capture image".into()))?;
@@ -301,8 +301,8 @@ fn execute_validated(request: Request) -> Result<Value> {
             if crate::sqlite::files::exists(&path)? {
                 return Err(StoreError::AlreadyExists(path));
             }
-            // Reject empty/foreign input before publishing a file. Full SQLite
-            // quick_check and application/schema checks follow the transfer.
+            // Rejeita entrada vazia/estranha antes de publicar um arquivo. O quick_check
+            // completo do SQLite e as checagens de aplicação/esquema vêm depois da transferência.
             if bytes.len() < 512 || !bytes.starts_with(b"SQLite format 3\0") {
                 return Err(StoreError::Corrupt("invalid SQLite image".into()));
             }

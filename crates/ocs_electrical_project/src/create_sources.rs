@@ -1,5 +1,5 @@
-//! Publish a new project from an already validated, complete source set.
-//! No CAD/UI dependency: the host decodes and stages every source first.
+//! Publica um projeto novo a partir de um conjunto de fontes completo e já validado.
+//! Sem dependência de CAD/interface: o hospedeiro decodifica e prepara toda fonte antes.
 use crate::{Manifest, Repository, Result, Session};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -33,7 +33,7 @@ impl Repository {
                 ));
             }
         }
-        // All pure validation precedes even the native lock-file creation.
+        // Toda validação pura vem antes até da criação do arquivo de trava nativo.
         let manifest_bytes = manifest.bytes()?;
         let filename = self.filename()?.to_string();
         #[cfg(not(target_arch = "wasm32"))]
@@ -80,7 +80,7 @@ impl Repository {
     }
 }
 
-// Unit-test-only interruption oracle. No hook or export in production builds.
+// Oráculo de interrupção só para testes unitários. Sem gancho nem exportação em builds de produção.
 #[cfg(test)]
 thread_local! {static STOP: std::cell::Cell<Option<&'static str>> = const {std::cell::Cell::new(None)};}
 #[cfg(test)]

@@ -1,8 +1,8 @@
-//! Canonical authoring inputs for a derived TABLE picture.
+//! Entradas canônicas de autoria para uma imagem (picture) derivada de TABLE.
 //!
-//! The native picture builder does not resolve the full table style chain.
-//! Give it an ephemeral TABLE image with resolved text attributes, then restore
-//! the authoring image. Never flatten these values into the persisted cells.
+//! O construtor nativo da imagem não resolve a cadeia completa de estilos da tabela.
+//! Entregue a ele uma imagem efêmera da TABLE com os atributos de texto resolvidos e
+//! depois restaure a imagem de autoria. Nunca achate esses valores nas células persistidas.
 
 use std::sync::Arc;
 
@@ -24,9 +24,9 @@ pub use placement::{stage_table_placement, preserved_cell_anchor, resolved_table
 
 const GENERATED_TEXT_APP: &str = "OCS_TABLE_PICTURE_TEXT";
 
-/// Only texts stamped by this adapter opt into TABLE's word-wrap policy.
-/// Imported or user-authored MTEXT, including texts in anonymous blocks, keep
-/// their normal policy. Block names are never used as a provenance heuristic.
+/// Só textos carimbados por este adaptador aderem à política de quebra de palavras da TABLE.
+/// MTEXT importado ou criado pelo usuário, inclusive textos em blocos anônimos, mantém
+/// sua política normal. Nomes de bloco nunca são usados como heurística de procedência.
 pub fn is_generated_picture_text(text: &MText, document: &Document) -> bool {
     let Some(record) = text.common.extended_data.get_record(GENERATED_TEXT_APP) else {
         return false;
@@ -55,9 +55,10 @@ fn picture_fill_color(color: document::Color) -> document::Color {
     }
 }
 
-// Mirrors the direct TABLE fill selection, including named cell/column/row
-// styles before the legacy role fallback. A disabled selected override wins;
-// absence of BACKGROUND_COLOR is different from an explicit disabled fill.
+// Espelha a seleção direta de preenchimento da TABLE, incluindo estilos nomeados de
+// célula/coluna/linha antes do recurso de papel legado. Uma substituição selecionada
+// desativada vence; a ausência de BACKGROUND_COLOR é diferente de um preenchimento
+// explicitamente desativado.
 fn effective_background(
     table: &Table,
     table_style: Option<&document::objects::TableStyle>,
@@ -101,8 +102,8 @@ fn prepared_source(table: &Table, document: &Document) -> Table {
     let mut prepared = table.clone();
     let anchor_shifts = super::fitted_text_anchor_shifts(table, document);
     let table_style = super::effective_table_style(table, document);
-    // The native builder does not resolve an omitted TABLESTYLE reference.
-    // Bind only the temporary image to the already-existing effective style.
+    // O construtor nativo não resolve uma referência TABLESTYLE omitida.
+    // Vincule só a imagem temporária ao estilo efetivo já existente.
     if table.table_style_handle.is_none() { prepared.table_style_handle = table_style.map(|style| style.handle); }
     let title_suppressed = resolved_title_suppressed(table, table_style);
     let header_suppressed = resolved_header_suppressed(table, table_style);
@@ -112,9 +113,9 @@ fn prepared_source(table: &Table, document: &Document) -> Table {
             let projected_role = effective::row_style(table, document, ri, ci);
             let role = projected_role.as_ref();
             let (horizontal_margin, vertical_margin) = effective::margins(table, document, ri);
-            // Normalize legacy flag encoding only in this temporary copy,
-            // before installing effective content overrides. Otherwise the
-            // native builder's binary_layout() could overwrite them again.
+            // Normaliza a codificação legada de flags só nesta cópia temporária,
+            // antes de instalar as substituições efetivas de conteúdo. Caso contrário,
+            // o binary_layout() do construtor nativo poderia sobrescrevê-las de novo.
             let mut staged = cell.binary_layout().into_owned();
             let alignment = cell_content_alignment(
                 table,
@@ -128,12 +129,12 @@ fn prepared_source(table: &Table, document: &Document) -> Table {
             let (fill_enabled, fill_color) = effective_background(table, table_style, ri, ci);
             staged_style.property_flags |= P::BACKGROUND_COLOR;
             staged_style.fill_enabled = fill_enabled;
-            // Direct TABLE fills resolve both inheritance modes against the
-            // TABLE's entity colour. Its picture INSERT copies that common
-            // context, whereas layer-0 ByLayer would take only its layer colour.
-            // ByBlock preserves the direct meaning even for an explicitly
-            // coloured TABLE on a differently coloured layer. Authoring stays
-            // untouched: this is only the temporary native-builder image.
+            // Preenchimentos diretos da TABLE resolvem os dois modos de herança contra a
+            // cor da entidade TABLE. O INSERT da sua imagem copia esse contexto comum,
+            // enquanto PorCamada na camada 0 pegaria só a cor da sua camada.
+            // PorBloco preserva o significado direto mesmo para uma TABLE colorida
+            // explicitamente numa camada de outra cor. A autoria fica intocada:
+            // esta é só a imagem temporária do construtor nativo.
             staged_style.background_color = picture_fill_color(fill_color);
             staged_style.property_flags |= P::ALIGNMENT;
             staged_style.alignment = alignment;
@@ -166,8 +167,8 @@ fn prepared_source(table: &Table, document: &Document) -> Table {
                     _ => staged_style.margin_bottom = margin,
                 }
             }
-            // Native MTEXT and direct cells share the atlas-aware fallback
-            // anchor; only this temporary image receives the derived offset.
+            // MTEXT nativo e células diretas compartilham a âncora de recurso que
+            // considera o atlas; só esta imagem temporária recebe o deslocamento derivado.
             if let Some(shift)=anchor_shifts.get(&(ri,ci)) {
                 let vertical=(alignment-1).div_euclid(3);
                 if vertical==0 {staged_style.margin_top+=shift;}
@@ -223,8 +224,8 @@ fn prepared_source(table: &Table, document: &Document) -> Table {
     prepared
 }
 
-/// Restores the exact authoring image on every exit, including unwinding.
-/// Only a successfully rebuilt picture may contribute new derived references.
+/// Restaura a imagem de autoria exata em toda saída, inclusive no desempilhamento (unwinding).
+/// Só uma imagem reconstruída com sucesso pode contribuir com novas referências derivadas.
 struct AuthoringImage<'a> {
     document: &'a mut Document,
     handle: Handle,
@@ -292,9 +293,9 @@ fn rebuild_with(
     changed
 }
 
-// Additional compatibility predicate, never a provenance certificate. Called
-// alongside the integral known proof: old 7766 proofs can truthfully describe
-// their own members while missing an inherited fill that 7766 never generated.
+// Predicado adicional de compatibilidade, nunca um certificado de procedência. Chamado
+// junto com a prova íntegra conhecida: provas antigas 7766 podem descrever com verdade
+// seus próprios membros e mesmo assim faltar um preenchimento herdado que 7766 nunca gerou.
 fn picture_background_matches(document: &Document, handle: Handle) -> bool {
     use document::types::Vector3;
     let Some(EntityType::Table(table)) = document.get_entity(handle) else { return false; };
@@ -320,9 +321,9 @@ fn picture_background_matches(document: &Document, handle: Handle) -> bool {
     actual == expected
 }
 
-/// A caller must own an unpublished candidate or an already open complete
-/// entity+structure history capture. Neither this enum nor preserve_cells
-/// authenticates that obligation. Routine refresh never uses these intents.
+/// O chamador precisa ser dono de um candidato não publicado ou de uma captura de
+/// histórico completa de entidade+estrutura já aberta. Nem este enum nem preserve_cells
+/// autenticam essa obrigação. A atualização rotineira nunca usa estas intenções.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CapturedTableIntent { GenerateAuthored, RenewKnownEffects, RepairKnownBackground }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -331,10 +332,10 @@ impl CapturedTableChange {
     pub fn changed(&self) -> bool {matches!(self,Self::Rebuilt|Self::ProofRenewed)}
 }
 
-/// Compatibility path for existing TABLE authoring callers. Fresh generation
-/// and a genuinely changed authoring recipe retain their existing writers.
-/// Same-recipe owned pictures (including stale font effects or missing legacy
-/// BG) and unproved members return before RAII/native/GEN/NOD/allocator writes.
+/// Caminho de compatibilidade para chamadores existentes de autoria de TABLE. A geração
+/// nova e uma receita de autoria realmente alterada mantêm seus gravadores existentes.
+/// Imagens próprias com a mesma receita (inclusive efeitos de fonte desatualizados ou BG
+/// legado ausente) e membros não provados retornam antes das gravações RAII/nativas/GEN/NOD/alocador.
 pub fn refresh_table_picture(document:&mut Document,handle:Handle,preserve_cells:bool)->bool {
     if invalid_explicit_style(document,handle) || placement::uses_legacy_projection(document,handle) { return false; }
     let mut context=placement::context_for(document,handle);
@@ -348,8 +349,8 @@ pub fn refresh_table_picture(document:&mut Document,handle:Handle,preserve_cells
     }
 }
 
-/// Fallible writing API for the captured/unpublished candidate only. All
-/// mechanical callers validate the finished candidate BEFORE live commit.
+/// API de gravação falível só para o candidato capturado/não publicado. Todos os
+/// chamadores mecânicos validam o candidato pronto ANTES do commit ao vivo.
 pub fn refresh_table_picture_in_candidate(
     document:&mut Document,handle:Handle,preserve_cells:bool,intent:CapturedTableIntent,
 )->Result<CapturedTableChange,TablePlacementError> {
@@ -360,9 +361,9 @@ pub fn refresh_table_picture_in_candidate(
     }
     if placement::migrate_projection_in_candidate(document,handle)? {
         let context=placement::context_for(document,handle);
-        // A3-to4 changes interpretation identity. Force the native public
-        // builder under capture, never infer exact parity from its rounded
-        // refresh keys/None and never just rehash the old picture as4.
+        // A3-para-4 muda a identidade de interpretação. Força o construtor público
+        // nativo sob captura, nunca infere paridade exata das suas chaves de atualização
+        // arredondadas/None e nunca apenas refaz o hash da imagem antiga como as4.
         return regenerate_picture(document,handle,preserve_cells,context,true,true);
     }
     let mut context=placement::context_for(document,handle);
@@ -407,8 +408,8 @@ fn regenerate_picture(
     if !rebuild_with(document,handle,preserve_cells,|doc,h| {
         if force {doc.build_table_block(h,Vec::new()).is_some()} else {doc.refresh_table_block(h)}
     }) {
-        // A native None is not an integral equivalence or a repair certificate.
-        // No proof renewal is allowed in this generation-only fallback.
+        // Um None nativo não é uma equivalência íntegra nem um certificado de reparo.
+        // Nenhuma renovação de prova é permitida neste recurso só de geração.
         if validate_output && !picture_background_matches(document,handle) {
             return Err(TablePlacementError(format!("TABLE {handle}: native builder did not repair background; candidate discarded")));
         }

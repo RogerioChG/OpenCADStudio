@@ -1,5 +1,5 @@
-//! Public synthetic DWG reproduction: replay must preserve authored TABLE
-//! presentation and the resolved picture, not merely its BOM strings.
+//! Reprodução pública com DWG sintético: a reprodução do histórico precisa preservar
+//! a apresentação de TABLE criada pelo autor e a imagem resolvida, não só as strings da BOM.
 use super::*;
 use document::{entities::Table, objects::ObjectType, Document};
 use serde::Serialize;
@@ -31,7 +31,7 @@ struct Picture {
     runs: Vec<TextRun>,
     glyph_bounds: Option<[[f64; 3]; 2]>,
     glyph_vertices: usize,
-    /// World positions only: atlas UVs/depth/cache identity are not appearance data.
+    /// Só posições globais: UVs/profundidade do atlas/identidade do cache não são dados de aparência.
     glyph_positions: Vec<[f64; 3]>,
 }
 
@@ -94,8 +94,8 @@ fn baked_picture(doc: &Document, handle: Handle) -> Option<Picture> {
         return None;
     }
     let record = picture_record(doc, table(doc, handle))?.handle;
-    // Exercise the baked renderer on a whole-document clone, preserving
-    // provenance/owner/membership. The live drawing stays in authored cells mode.
+    // Exercita o renderizador pré-calculado num clone do documento inteiro, preservando
+    // proveniência/dono/pertencimento. O desenho vivo fica no modo de células do autor.
     let mut clone = doc.clone();
     let Some(EntityType::Table(table)) = clone.get_entity_mut(handle) else {
         return None;
@@ -104,8 +104,8 @@ fn baked_picture(doc: &Document, handle: Handle) -> Option<Picture> {
     Some(picture(&clone, handle))
 }
 
-/// Only picture identity/raw backing are derived. Row heights, all styles,
-/// widths, positions and cell content remain exact author data in this oracle.
+/// Só a identidade da imagem e o suporte bruto são derivados. Alturas de linha, todos os estilos,
+/// larguras, posições e conteúdo das células continuam dados exatos do autor neste oráculo.
 fn author(table: &Table) -> Value {
     let mut value = serde_json::to_value(table).unwrap();
     let object = value.as_object_mut().unwrap();
@@ -119,8 +119,8 @@ fn author(table: &Table) -> Value {
 }
 
 fn picture(doc: &Document, handle: Handle) -> Picture {
-    // This is the actual entity renderer, including the TablePicture block
-    // fast path. Calling tessellate_table directly would conceal the defect.
+    // Este é o renderizador de entidades de verdade, incluindo o atalho do bloco
+    // TablePicture. Chamar tessellate_table diretamente esconderia o defeito.
     let wires = crate::scene::convert::tess::tessellate_entity(
         doc,
         &Default::default(),
@@ -295,8 +295,8 @@ fn frame_document(doc: &Document, handle: Handle, stage: &str) -> Frame {
 }
 
 fn compare_runs(a: &[TextRun], b: &[TextRun]) -> bool {
-    // Numeric layout tolerance only; author fields are compared exactly.
-    // In particular this cannot accept height2.5 becoming6 or header+0.5.
+    // Tolerância numérica só para o leiaute; os campos do autor são comparados exatamente.
+    // Em particular, isto não pode aceitar height2.5 virando6 ou header+0.5.
     let near = |a: f64, b: f64| a.is_finite() && b.is_finite() && (a - b).abs() <= 1e-4;
     a.len() == b.len()
         && a.iter().zip(b).all(|(a, b)| {
@@ -329,9 +329,9 @@ fn compare_picture(a: &Picture, b: &Picture) -> bool {
 }
 
 fn compare_unchanged_bom_text(a: &Picture, b: &Picture, initial: &Table) -> bool {
-    // Only the item12 cell changes to12345 in this fixture. Run metrics also
-    // cover unchanged first-column texts; geometry outside that column covers
-    // all remaining cells without guessing glyph-to-run UV/atlas ranges.
+    // Só a célula item12 muda para12345 nesta fixture. As métricas de trechos de texto
+    // também cobrem os textos inalterados da primeira coluna; a geometria fora dessa coluna
+    // cobre todas as demais células sem adivinhar faixas de UV/atlas de glifo para trecho.
     let keep = |run: &&TextRun| run.text != "12" && run.text != "12345";
     let ar: Vec<_> = a.runs.iter().filter(keep).cloned().collect();
     let br: Vec<_> = b.runs.iter().filter(keep).cloned().collect();
@@ -407,9 +407,9 @@ fn mechanical_legacy_table_update_replay_preserves_authored_presentation() {
                 .collect();
             assert_eq!(indices.len(), 1);
             expected_after.set_cell_text(indices[0], 0, "12345");
-            // Diagnostic control: preserve the complete opened Document,
-            // resources, picture guard and placement caches. Only project the
-            // one expected value; do not run Session, invalidation or refresh.
+            // Controle de diagnóstico: preserva o Document aberto completo,
+            // os recursos, a guarda da imagem e os caches de posicionamento. Só projeta o
+            // único valor esperado; não roda Session, invalidação nem atualização.
             let mut expected_document = app.tabs[app.active_tab].scene.session.document.clone();
             let Some(EntityType::Table(expected_table)) = expected_document.get_entity_mut(handle)
             else {
@@ -435,8 +435,8 @@ fn mechanical_legacy_table_update_replay_preserves_authored_presentation() {
         app.redo_active_tab();
         let redone = frame(&app, handle, &format!("{label}-04-redone"));
         if let Some(expected) = &expected_projection {
-            // Evidence only. Existing assertions and their tolerance remain
-            // unchanged, so this cannot turn the previous red test green.
+            // Só evidência. As asserções existentes e sua tolerância permanecem
+            // inalteradas, então isto não pode transformar o teste vermelho anterior em verde.
             let comparison = json!({
                 "stage": "renumber-expected-projection-comparison",
                 "initial_expected_unchanged_bom_text": compare_unchanged_bom_text(
@@ -554,7 +554,7 @@ fn width_property_case(failures: &mut Vec<String>) {
     let mut app = OpenCADStudio::new_for_test();
     let opened = app.automation_op(&json!({"op":"open","path":path}).to_string());
     assert_eq!(opened["ok"], true, "{opened}");
-    // The public GUI reproduction first edited this existing physical part.
+    // A reprodução pública pela GUI primeiro editou esta peça física existente.
     select(&mut app, Handle::new(0x8a));
     let _ = app.dispatch_command("OCMPARTEDIT");
     enter(&mut app);
@@ -597,8 +597,8 @@ fn width_property_case(failures: &mut Vec<String>) {
         );
     }
 
-    // Normal property editing may legitimately auto-fit row heights. Replay
-    // must restore each exact authored state, including those resulting heights.
+    // A edição normal de propriedades pode legitimamente ajustar a altura das linhas.
+    // A reprodução precisa restaurar cada estado exato do autor, incluindo essas alturas resultantes.
     for (name, a, b) in [("undo", &before, &undone), ("redo", &applied, &redone)] {
         if a.author != b.author {
             failures.push(format!("width: {name} changed authored data"));
@@ -615,8 +615,8 @@ fn width_property_case(failures: &mut Vec<String>) {
             failures.push(format!("{}: external TableStyle changed", state.stage));
         }
     }
-    // Width changes can rewrap/reposition runs, but cannot silently replace the
-    // effective typeface/height with tiny fallback text. Match by unchanged text.
+    // Mudanças de largura podem requebrar/reposicionar trechos, mas não podem trocar em silêncio a
+    // fonte/altura efetiva por texto substituto minúsculo. Associa pelo texto inalterado.
     for state in [&applied, &redone] {
         for run in &state.picture.runs {
             let matches: Vec<_> = before
@@ -755,7 +755,7 @@ fn mechanical_legacy_placement_supports_real_dwg_dxf_reopen_and_repeated_public_
             &initial_table
         ));
         capture_mechanical_transport_diagnostic(&app,"legacy",format,"pre-save",&saved);
-        // Re-save current public state before opening an independent app.
+        // Salva de novo o estado público atual antes de abrir uma aplicação independente.
         assert_eq!(
             app.automation_op(&json!({"op":"save","path":saved}).to_string())["ok"],
             true
@@ -804,8 +804,8 @@ fn mechanical_legacy_placement_supports_real_dwg_dxf_reopen_and_repeated_public_
             )
             .clone();
             let mut expected = before.clone();
-            // Locate the changed item by the persisted physical occurrence instead
-            // of assuming its row index; all other cell strings/metadata stay exact.
+            // Localiza o item alterado pela ocorrência física persistida em vez
+            // de supor o índice da linha; todas as outras strings/metadados das células ficam exatos.
             let mechanical::LoadedDocument::Known(m) = mechanical::load_document(
                 &reopened.tabs[reopened.active_tab].scene.session.document,
             )

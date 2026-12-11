@@ -1,4 +1,4 @@
-//! Human-facing error categories; technical adapter details remain in the log.
+//! Categorias de erro voltadas ao usuário; detalhes técnicos do adaptador ficam no log.
 pub(super) fn text(error: &str) -> String {
     log::warn!("Mechanical command: {error}");
     #[cfg(test)]

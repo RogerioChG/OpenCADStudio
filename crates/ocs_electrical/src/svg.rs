@@ -1,11 +1,11 @@
-//! Primitives rendered as SVG: symbol previews in the icon menu and the
-//! Electrical tab's ribbon icons are drawn from the library geometry itself.
+//! Primitivas renderizadas como SVG: as prévias de símbolos no menu de ícones e os
+//! ícones da faixa de opções da guia Elétrica são desenhados a partir da própria geometria da biblioteca.
 
 use std::fmt::Write as _;
 
 use crate::geom::{HAlign, Prim};
 
-/// Bounds of `prims` as `(min_x, min_y, max_x, max_y)`.
+/// Limites de `prims` como `(min_x, min_y, max_x, max_y)`.
 pub fn bounds(prims: &[Prim]) -> Option<(f64, f64, f64, f64)> {
     let mut b: Option<(f64, f64, f64, f64)> = None;
     let mut add = |x: f64, y: f64| {
@@ -35,32 +35,32 @@ pub fn bounds(prims: &[Prim]) -> Option<(f64, f64, f64, f64)> {
     b
 }
 
-/// Style of a rendering.
+/// Estilo de uma renderização.
 #[derive(Debug, Clone)]
 pub struct Style {
-    /// Output size in pixels (square).
+    /// Tamanho de saída em pixels (quadrado).
     pub size: f64,
     pub stroke: String,
     pub stroke_width: f64,
-    /// Rounded tile behind the drawing, if any.
+    /// Ladrilho arredondado atrás do desenho, se houver.
     pub background: Option<String>,
-    /// Fraction of the size kept free round the drawing.
+    /// Fração do tamanho mantida livre em volta do desenho.
     pub margin: f64,
 }
 
 impl Style {
-    /// A white tile with black strokes, readable on any theme (icon menu).
+    /// Um ladrilho branco com traços pretos, legível em qualquer tema (menu de ícones).
     pub fn tile(size: f64) -> Style {
         Style { size, stroke: "#111111".into(), stroke_width: 1.6, background: Some("#ffffff".into()), margin: 0.12 }
     }
-    /// The ribbon's 16 px icon style.
+    /// O estilo de ícone de 16 px da faixa de opções.
     pub fn ribbon() -> Style {
         Style { size: 16.0, stroke: "#ffffff".into(), stroke_width: 1.0, background: None, margin: 0.06 }
     }
 }
 
-/// `prims` as a complete SVG document, fitted into a square of `style.size`.
-/// `accent` primitives (drawn after) take `accent_color`.
+/// `prims` como um documento SVG completo, ajustado num quadrado de `style.size`.
+/// As primitivas `accent` (desenhadas depois) recebem `accent_color`.
 pub fn render(prims: &[Prim], accent: &[Prim], accent_color: &str, style: &Style) -> String {
     let all: Vec<Prim> = prims.iter().chain(accent.iter()).cloned().collect();
     let (x0, y0, x1, y1) = bounds(&all).unwrap_or((0.0, 0.0, 1.0, 1.0));
@@ -69,7 +69,7 @@ pub fn render(prims: &[Prim], accent: &[Prim], accent_color: &str, style: &Style
     let k = inner / w.max(h);
     let ox = (style.size - w * k) / 2.0;
     let oy = (style.size - h * k) / 2.0;
-    // SVG y grows downwards.
+    // No SVG, y cresce para baixo.
     let tx = |x: f64| ox + (x - x0) * k;
     let ty = |y: f64| oy + (y1 - y) * k;
     let s = style.size;
@@ -79,8 +79,8 @@ pub fn render(prims: &[Prim], accent: &[Prim], accent_color: &str, style: &Style
     if let Some(bg) = &style.background {
         let _ = write!(out, r##"<rect x="0.5" y="0.5" width="{}" height="{}" rx="{}" fill="{bg}" stroke="#c8c8c8"/>"##, s - 1.0, s - 1.0, s * 0.08);
     }
-    // Every shape is a <path>: the app's icon fitting (pixel snapping at
-    // every screen scale) only reads paths.
+    // Toda forma é um <path>: o ajuste de ícones do app (encaixe nos pixels em
+    // cada escala de tela) só lê paths.
     let sw = style.stroke_width;
     let draw = |out: &mut String, list: &[Prim], color: &str| {
         for q in list {
@@ -104,7 +104,7 @@ pub fn render(prims: &[Prim], accent: &[Prim], accent_color: &str, style: &Style
                     let (ex, ey) = (c.x + r * ea.cos(), c.y + r * ea.sin());
                     let sweep = (end - start).rem_euclid(360.0);
                     let large = if sweep > 180.0 { 1 } else { 0 };
-                    // Counter-clockwise in drawing space is clockwise on screen (sweep-flag 0).
+                    // Anti-horário no espaço do desenho é horário na tela (sweep-flag 0).
                     let _ = write!(
                         out,
                         r#"<path d="M{:.2} {:.2}A{:.2} {:.2} 0 {large} 0 {:.2} {:.2}" fill="none" stroke="{color}" stroke-width="{sw}"/>"#,
@@ -124,7 +124,7 @@ pub fn render(prims: &[Prim], accent: &[Prim], accent_color: &str, style: &Style
                         let _ = write!(out, r#"<path d="{}Z" fill="none" stroke="{color}" stroke-width="{sw}"/>"#, d.join(""));
                     }
                 }
-                // Text only on tiles (the icon menu): icons hold paths alone.
+                // Texto só nos ladrilhos (o menu de ícones): os ícones só contêm paths.
                 Prim::Text { at, h, text, align, .. } if style.background.is_some() => {
                     let anchor = match align {
                         HAlign::Left => "start",
@@ -140,7 +140,7 @@ pub fn render(prims: &[Prim], accent: &[Prim], accent_color: &str, style: &Style
                         h * k * 1.3
                     );
                 }
-                // Icons draw text as strokes of a small built-in font.
+                // Os ícones desenham texto como traços de uma pequena fonte embutida.
                 Prim::Text { at, h, text, align, .. } => {
                     let adv = h * 0.85;
                     let width = adv * text.chars().count() as f64 - h * 0.25;
@@ -171,8 +171,8 @@ pub fn render(prims: &[Prim], accent: &[Prim], accent_color: &str, style: &Style
     out
 }
 
-/// Strokes of a character on a 4 × 6 grid (y up, baseline 0): the small
-/// font icons draw their text with. Unknown characters draw nothing.
+/// Traços de um caractere numa grade de 4 × 6 (y para cima, linha de base 0): a pequena
+/// fonte com que os ícones desenham seu texto. Caracteres desconhecidos não desenham nada.
 fn glyph(c: char) -> &'static [&'static [(f64, f64)]] {
     match c.to_ascii_uppercase() {
         '0' => &[&[(0.0, 0.0), (4.0, 0.0), (4.0, 6.0), (0.0, 6.0), (0.0, 0.0)]],

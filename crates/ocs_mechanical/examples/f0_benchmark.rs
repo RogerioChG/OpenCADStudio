@@ -1,5 +1,5 @@
-//! Reproducible flat BOM baseline; see F0_BENCHMARK.md in the workspace docs (outside this repository).
-//! No IO/UI/codec dependencies and no performance pass/fail threshold.
+//! Linha de base reproduzível da BOM plana; veja F0_BENCHMARK.md na documentação do workspace (fora deste repositório).
+//! Sem dependências de IO/UI/codec e sem limite de aprovação/reprovação de desempenho.
 use ocs_mechanical::{
     BomItemNumber, BomKey, BomRow, DefinitionId, MechanicalDocument, OccurrenceId, PartDefinition,
     PartOccurrence, PartProperties, PartView, ViewId,
@@ -20,8 +20,8 @@ fn properties(index: usize) -> PartProperties {
     }
 }
 
-/// Direct DTO construction, equivalent to loading an already numbered dataset.
-/// This deliberately does not benchmark 10,000 interactive insertion commands.
+/// Construção direta de DTOs, equivalente a carregar um conjunto de dados já numerado.
+/// Propositalmente, isto não mede 10.000 comandos interativos de inserção.
 fn dataset() -> MechanicalDocument {
     let mut doc = MechanicalDocument::default();
     doc.definitions.reserve(DEFINITIONS);
@@ -60,8 +60,8 @@ fn dataset() -> MechanicalDocument {
     doc
 }
 
-/// FNV-1a over explicit little-endian integers and length-prefixed UTF-8.
-/// Stable across runs/architectures; used to consume all query output.
+/// FNV-1a sobre inteiros little-endian explícitos e UTF-8 prefixado pelo comprimento.
+/// Estável entre execuções/arquiteturas; usado para consumir toda a saída das consultas.
 fn checksum(rows: &[BomRow]) -> u64 {
     fn feed(hash: &mut u64, bytes: &[u8]) {
         for byte in bytes {
@@ -118,7 +118,7 @@ fn validate(rows: &[BomRow]) {
 fn percentile(samples: &[u128], percentile: usize) -> u128 {
     let mut sorted = samples.to_vec();
     sorted.sort_unstable();
-    // Nearest rank: ceil(p * N / 100), with ranks starting at one.
+    // Posição mais próxima: ceil(p * N / 100), com posições começando em um.
     sorted[(percentile * sorted.len()).div_ceil(100) - 1]
 }
 
@@ -176,7 +176,7 @@ fn main() {
         let built = black_box(dataset());
         let elapsed = start.elapsed().as_nanos();
         construction.push(elapsed);
-        // Validation, checksum, output and destruction are outside the interval.
+        // Validação, checksum, saída e destruição ficam fora do intervalo.
         assert_eq!(built.occurrences.len(), OCCURRENCES);
         let rows = black_box(black_box(&built).try_bom().expect("valid benchmark BOM"));
         validate(&rows);

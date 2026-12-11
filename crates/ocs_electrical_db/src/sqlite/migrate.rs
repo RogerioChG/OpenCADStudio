@@ -1,25 +1,25 @@
-//! Opening, creating and migrating SQLite database files.
+//! Abertura, criação e migração de arquivos de banco de dados SQLite.
 //!
-//! Permanent databases (logical, catalog) migrate like this:
+//! Bancos de dados permanentes (lógico, catálogo) migram assim:
 //!
-//! 1. **Backup first.** `VACUUM INTO` writes a consistent copy next to the
-//!    database (`<file>.v<from>.bak`), which is reopened and checked
-//!    (`quick_check`, kind, version) before anything changes.
-//! 2. **One transaction.** Every pending step runs inside a single
-//!    `BEGIN IMMEDIATE` transaction together with the `user_version` bump and
-//!    a foreign-key check; any failure drops the transaction, which rolls it
-//!    back.
-//! 3. **Verify, else restore.** After a failure the database must still be at
-//!    the old version with the old schema, and the step must not have ended
-//!    the transaction on its own. If any of that does not hold, the
-//!    connection is closed, leftover journal files are removed and the
-//!    backup is copied back over the database.
+//! 1. **Cópia de segurança primeiro.** `VACUUM INTO` grava uma cópia consistente ao lado do
+//!    banco (`<file>.v<from>.bak`), que é reaberta e conferida
+//!    (`quick_check`, tipo, versão) antes de qualquer mudança.
+//! 2. **Uma transação.** Cada etapa pendente roda dentro de uma única
+//!    transação `BEGIN IMMEDIATE`, junto com o incremento de `user_version` e
+//!    uma checagem de chaves estrangeiras; qualquer falha descarta a transação,
+//!    o que a reverte.
+//! 3. **Verificar, senão restaurar.** Depois de uma falha, o banco ainda precisa estar na
+//!    versão antiga com o esquema antigo, e a etapa não pode ter encerrado
+//!    a transação por conta própria. Se algo disso não se confirmar, a
+//!    conexão é fechada, os arquivos de journal restantes são removidos e a
+//!    cópia de segurança é copiada de volta sobre o banco.
 //!
-//! The backup is kept in both outcomes; the [`MigrationReport`] or the
-//! [`StoreError::Migration`] error names it.
+//! A cópia de segurança é mantida nos dois desfechos; o [`MigrationReport`] ou o
+//! erro [`StoreError::Migration`] indica qual é.
 //!
-//! Derived databases (the index) skip all of this: an index at another
-//! version is emptied and recreated, then rebuilt from the sources.
+//! Bancos de dados derivados (o índice) pulam tudo isso: um índice em outra
+//! versão é esvaziado e recriado, e depois reconstruído a partir das fontes.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -30,22 +30,22 @@ use super::files;
 use crate::error::{Result, StoreError};
 use crate::store::DbKind;
 
-/// One schema step.
+/// Uma etapa de esquema.
 #[derive(Clone, Copy)]
 pub(crate) struct Migration {
     pub to_version: u32,
-    #[allow(dead_code)] // documentation for readers of the step lists
+    #[allow(dead_code)] // documentação para quem lê as listas de etapas
     pub description: &'static str,
     pub apply: fn(&Connection) -> rusqlite::Result<()>,
 }
 
-/// What a successful migration of a permanent database did.
+/// O que uma migração bem-sucedida de um banco de dados permanente fez.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MigrationReport {
     pub kind: DbKind,
     pub from: u32,
     pub to: u32,
-    /// Consistent copy of the database taken before the migration.
+    /// Cópia consistente do banco de dados tirada antes da migração.
     pub backup: PathBuf,
 }
 
@@ -98,7 +98,7 @@ fn connection(path: &Path, flags: OpenFlags) -> Result<Connection> {
     Ok(conn)
 }
 
-/// `(application_id, user_version)` of an open database.
+/// `(application_id, user_version)` de um banco de dados aberto.
 fn header(conn: &Connection) -> Result<(i32, u32)> {
     let application_id: i32 = conn.query_row("PRAGMA application_id", [], |row| row.get(0))?;
     let user_version: u32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -130,7 +130,7 @@ fn path_text(path: &Path) -> Result<&str> {
         .ok_or_else(|| StoreError::Invalid(format!("path is not valid UTF-8: {}", path.display())))
 }
 
-/// Writes a consistent copy of the open database to `dest` (`VACUUM INTO`).
+/// Grava uma cópia consistente do banco de dados aberto em `dest` (`VACUUM INTO`).
 pub(crate) fn backup_into(conn: &Connection, dest: &Path) -> Result<()> {
     files::validate_database_path(dest)?;
     if files::exists(dest)? {
@@ -140,8 +140,8 @@ pub(crate) fn backup_into(conn: &Connection, dest: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Opens an existing database of `kind` and returns it with its schema
-/// version. Never creates the file.
+/// Abre um banco de dados existente de `kind` e o devolve com a versão do
+/// esquema. Nunca cria o arquivo.
 fn open_existing(path: &Path, kind: DbKind) -> Result<(Connection, u32)> {
     if !files::exists(path)? {
         return Err(StoreError::Missing(path.to_owned()));
@@ -161,8 +161,8 @@ fn open_existing(path: &Path, kind: DbKind) -> Result<(Connection, u32)> {
     Ok((conn, version))
 }
 
-/// Validates a closed imported/exported image, recovering SQLite journals
-/// through the VFS before a byte transfer. Never creates a missing database.
+/// Valida uma imagem importada/exportada fechada, recuperando os journals do SQLite
+/// pelo VFS antes de uma transferência de bytes. Nunca cria um banco de dados ausente.
 pub(crate) fn verify_image(path: &Path, kind: DbKind) -> Result<()> {
     let (conn, version) = open_existing(path, kind)?;
     let check: String = conn.query_row("PRAGMA quick_check", [], |row| row.get(0))?;
@@ -179,9 +179,10 @@ pub(crate) fn verify_image(path: &Path, kind: DbKind) -> Result<()> {
     conn.close().map_err(|(_, error)| StoreError::from(error))
 }
 
-/// Native raw-file export holds a SQLite read transaction, so rollback-mode
-/// writers cannot replace pages during the read. A WAL main file alone is
-/// not a snapshot: require a VACUUM backup rather than silently omit commits.
+/// A exportação nativa do arquivo bruto mantém uma transação de leitura do SQLite, para que
+/// escritores em modo rollback não substituam páginas durante a leitura. Um arquivo
+/// principal WAL sozinho não é um instantâneo: exija uma cópia via VACUUM em vez de omitir
+/// commits em silêncio.
 #[cfg(not(target_arch="wasm32"))]
 pub(crate) fn export_image(path:&Path,kind:DbKind)->Result<Vec<u8>> {
     verify_image(path,kind)?;
@@ -200,8 +201,8 @@ pub(crate) fn export_image(path:&Path,kind:DbKind)->Result<Vec<u8>> {
 
 #[cfg(target_arch="wasm32")]
 pub(crate) fn export_image(path:&Path,kind:DbKind)->Result<Vec<u8>> {
-    // The dedicated worker serializes requests; the pool refuses exports of
-    // open files and files with journal/WAL sidecars needing recovery.
+    // O worker dedicado serializa as requisições; o pool recusa exportar
+    // arquivos abertos e arquivos com journal/WAL auxiliares que precisam de recuperação.
     verify_image(path,kind)?;
     let (conn,_)=open_existing(path,kind)?;
     let mode:std::result::Result<String,_>=conn.query_row("PRAGMA journal_mode",[],|row|row.get(0));
@@ -210,8 +211,8 @@ pub(crate) fn export_image(path:&Path,kind:DbKind)->Result<Vec<u8>> {
     files::export(path)
 }
 
-/// Runs every step above `from` in one transaction. The error carries
-/// whether the transaction guarantee was lost (a step ended it).
+/// Roda cada etapa acima de `from` numa só transação. O erro informa
+/// se a garantia transacional se perdeu (uma etapa a encerrou).
 fn run_steps(conn: &mut Connection, from: u32, steps: &[Migration]) -> Result<(), (String, bool)> {
     let fail = |error: rusqlite::Error| (error.to_string(), false);
     let tx = conn
@@ -251,8 +252,8 @@ fn run_steps(conn: &mut Connection, from: u32, steps: &[Migration]) -> Result<()
     tx.commit().map_err(fail)
 }
 
-/// Text of every schema object, to tell whether a rolled-back migration left
-/// anything behind.
+/// Texto de cada objeto do esquema, para saber se uma migração revertida deixou
+/// algo para trás.
 fn schema_fingerprint(conn: &Connection) -> Result<String> {
     Ok(conn.query_row(
         "SELECT coalesce(group_concat(entry, char(10)), '') FROM (
@@ -297,8 +298,8 @@ fn verify_backup(backup: &Path, kind: DbKind, version: u32) -> Result<()> {
     Ok(())
 }
 
-/// Opens an existing permanent database and migrates it to the last step
-/// of `steps` (backup, transaction, rollback/restore; see the module docs).
+/// Abre um banco de dados permanente existente e o migra até a última etapa
+/// de `steps` (cópia de segurança, transação, reversão/restauração; veja a documentação do módulo).
 pub(crate) fn open_permanent(
     path: &Path,
     kind: DbKind,
@@ -370,9 +371,9 @@ pub(crate) fn open_permanent(
     })
 }
 
-/// Creates a new database of `kind` at the last step of `steps`, stamping
-/// the application id and running `init` (identity rows) in the same
-/// transaction. A failure removes the half-created file.
+/// Cria um banco de dados novo de `kind` na última etapa de `steps`, gravando
+/// o application id e rodando `init` (linhas de identidade) na mesma
+/// transação. Uma falha remove o arquivo criado pela metade.
 pub(crate) fn create_new(
     path: &Path,
     kind: DbKind,
@@ -406,12 +407,12 @@ pub(crate) fn create_new(
     }
 }
 
-/// Opens (or creates) a derived database. When it is at another schema
-/// version it is emptied and recreated through `init`; the boolean tells
-/// whether that happened. Files of other kinds and unreadable files are
-/// refused, never overwritten. `check_owner` runs on an existing file before
-/// anything is changed, at whatever version it is, so a file that belongs
-/// to someone else is refused intact instead of being reset.
+/// Abre (ou cria) um banco de dados derivado. Quando está em outra versão de
+/// esquema, ele é esvaziado e recriado via `init`; o booleano informa
+/// se isso aconteceu. Arquivos de outros tipos e arquivos ilegíveis são
+/// recusados, nunca sobrescritos. `check_owner` roda num arquivo existente antes
+/// de qualquer mudança, seja qual for a versão, para que um arquivo que pertence
+/// a outro seja recusado intacto em vez de ser zerado.
 pub(crate) fn open_derived(
     path: &Path,
     kind: DbKind,
@@ -458,9 +459,9 @@ pub(crate) fn open_derived(
     Ok((conn, true))
 }
 
-/// Deletes a derived database file and its journals. Refuses a file that
-/// carries another kind's application id, so a permanent database given by
-/// mistake is never removed; an unreadable file at the index path is removed.
+/// Apaga um arquivo de banco de dados derivado e seus journals. Recusa um arquivo que
+/// tenha o application id de outro tipo, para que um banco permanente passado por
+/// engano nunca seja removido; um arquivo ilegível no caminho do índice é removido.
 pub(crate) fn discard_derived(path: &Path, kind: DbKind) -> Result<()> {
     files::validate_database_path(path)?;
     match open_existing(path, kind) {
@@ -498,7 +499,7 @@ mod tests {
         )
     }
 
-    /// Writes, then fails: the transaction must undo the writes.
+    /// Grava e depois falha: a transação precisa desfazer as gravações.
     fn v2_fails(conn: &Connection) -> rusqlite::Result<()> {
         conn.execute_batch(
             "CREATE TABLE half_done (x INTEGER);
@@ -508,8 +509,8 @@ mod tests {
         conn.execute_batch("SELECT * FROM no_such_table;")
     }
 
-    /// Commits behind the runner's back, then fails: only the file backup
-    /// can undo this.
+    /// Faz commit pelas costas do executor e depois falha: só a cópia de segurança em
+    /// arquivo pode desfazer isso.
     fn v2_commits_then_fails(conn: &Connection) -> rusqlite::Result<()> {
         conn.execute_batch(
             "CREATE TABLE half_done (x INTEGER);
@@ -537,7 +538,7 @@ mod tests {
     }
 
     fn assert_intact_v1(path: &Path) {
-        // Reopens through the production path at the production version.
+        // Reabre pelo caminho de produção, na versão de produção.
         let (conn, report) = open_permanent(path, DbKind::Logical, LOGICAL_MIGRATIONS).unwrap();
         assert!(report.is_none());
         assert_eq!(

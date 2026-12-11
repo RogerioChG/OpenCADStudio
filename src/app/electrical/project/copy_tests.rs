@@ -1,4 +1,4 @@
-//! Independent CAD-copy oracles: real DWG/DXF codecs, no app/GPU/window.
+//! Oráculos independentes de cópia CAD: codecs DWG/DXF reais, sem aplicação/GPU/janela.
 #![cfg(not(target_arch = "wasm32"))]
 use super::*;
 use crate::app::electrical::drawing;
@@ -250,7 +250,7 @@ fn real_codec_renames_sheets_and_nested_dependencies_without_changing_sources_or
     );
     assert_eq!(files(s), before);
     assert_eq!(run(s.repo.read("refs/nested.dwg")).unwrap(), nested_before);
-    // Verify the copy resolves without the source directory.
+    // Verifica que a cópia se resolve sem a pasta de origem.
     drop(fx);
     let doc = parse("a.dwg", &run(copy.repo.read("copied/001-E1.dwg")).unwrap());
     assert!(dest
@@ -372,7 +372,7 @@ fn renamed_pending_update_restores_and_recovers_with_consistent_codec_versions()
     run(s
         .repo
         .write(&sheet.path, &after, Some(&project::hash(&before)), false))
-    .unwrap(); // partial publication
+    .unwrap(); // publicação parcial
     let source = files(s);
     let (zip, _) = run(capture(s, "moved/{index}")).unwrap();
     retain_zip("pending-update", &zip);
@@ -629,8 +629,8 @@ fn opaque_future_update_is_preserved_without_parsing_its_images_and_warns_explic
     )
     .unwrap();
     assert_eq!(actual, task);
-    // The ordinary package/archive contract stays byte-preserving for unknown
-    // payloads even though the CAD copy API now always rewrites known images.
+    // O contrato comum de pacote/arquivo continua preservando os bytes de payloads
+    // desconhecidos, embora a API de cópia CAD agora sempre regrave as imagens conhecidas.
     let ordinary = run(s.package()).unwrap();
     let archive_dir = tempfile::tempdir().unwrap();
     let archived = run(Repository::new(

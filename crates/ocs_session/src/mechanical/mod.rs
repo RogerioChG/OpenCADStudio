@@ -1,7 +1,7 @@
-//! Mechanical document adapter. The document's named dictionary is authoritative.
-//! Call mutations inside the host's full snapshot history scope (entities AND
-//! structure). Each operation stages changes, then replays entity images through
-//! Document APIs so the host's first-touch recorder sees them.
+//! Adaptador do documento mecânico. O dicionário nomeado do documento é a autoridade.
+//! Chame as mutações dentro do escopo de histórico de instantâneo completo do host
+//! (entidades E estrutura). Cada operação prepara as mudanças e depois reaplica as imagens
+//! das entidades pelas APIs de Document, para que o registrador de primeiro toque do host as veja.
 
 mod balloon;
 mod copy;
@@ -65,8 +65,8 @@ pub struct Diagnostic {
     pub handles: Vec<Handle>,
 }
 
-/// Replay through the live document: replacing the whole document would bypass
-/// the host recorder and lose newly added entities on undo.
+/// Reaplica pelo documento ao vivo: substituir o documento inteiro contornaria
+/// o registrador do host e perderia as entidades recém-adicionadas no desfazer.
 pub(crate) fn commit_document(session: &mut Session, mut staged: Document) {
     let removed: Vec<_> = session
         .document
@@ -133,8 +133,8 @@ fn transaction_with_policy<T>(
     captured_transaction(session,policy,f).map(|(value,_)|value)
 }
 
-/// All generation/renewal is completed on this single candidate before
-/// publication. The host must already own an entity+structure history capture.
+/// Toda geração/renovação é concluída neste único candidato antes da
+/// publicação. O host já precisa ter uma captura de histórico de entidades+estrutura.
 fn captured_transaction<T>(
     session:&mut Session,policy:RepresentationPolicy,
     f:impl FnOnce(&mut Document,&mut MechanicalDocument,&str)->Result<T,MechanicalError>,
@@ -150,13 +150,13 @@ fn captured_transaction<T>(
     let work=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||{
         let value=f(&mut staged,&mut model,&session.current_layout)?;
         let report=finish_captured_representations(&mut staged,&model,&tables_before,policy)?;
-        // A representation-only repair must not normalize STATE/chunk bytes.
+        // Um reparo só de representação não pode normalizar bytes de STATE/blocos.
         let domain_changed=model!=before_model;
         if domain_changed {store_document(&mut staged,&model)?;}
         Ok::<_,MechanicalError>((value,RepresentationReport{domain_changed,..report}))
     }));
     let (value,report)=work.map_err(|_|MechanicalError::message("Mechanical candidate generation unwound; live drawing and history preserved"))??;
-    // No-op/NotApplicable never touches the live recorder or Session dirty flags.
+    // No-op/NotApplicable nunca toca o registrador ao vivo nem os sinalizadores de sujo da Session.
     if staged!=session.document {commit_document(session,staged);}
     Ok((value,report))
 }
@@ -186,8 +186,8 @@ fn finish_captured_representations(
     Ok(report)
 }
 
-/// Explicit public APPLY route. Absent stays Absent; the original update API
-/// remains unchanged. Only a real candidate difference can reach commit.
+/// Rota pública explícita de APPLY. Absent continua Absent; a API de atualização original
+/// continua inalterada. Só uma diferença real do candidato pode chegar ao commit.
 pub fn update_captured(session:&mut Session)->Result<RepresentationReport,MechanicalError> {
     if matches!(load_document(&session.document)?,LoadedDocument::Absent) {
         return Ok(RepresentationReport::default());
@@ -272,9 +272,9 @@ fn checked_handles(
     Ok(ids.into_iter().collect())
 }
 
-/// A tiny entity marker travels with ordinary COPY/clipboard extension graphs.
-/// Its ID deliberately remains stable: unregistered copies are audited rather
-/// than silently counted as physical occurrences.
+/// Um pequeno marcador de entidade viaja com os grafos de extensão comuns de COPY/área
+/// de transferência. Seu ID permanece estável de propósito: cópias não registradas são
+/// auditadas em vez de contadas em silêncio como ocorrências físicas.
 pub(crate) fn stamp(
     doc: &mut Document,
     handle: Handle,
@@ -562,18 +562,18 @@ const HEADERS: [&str; 7] = [
     "Variant",
     "Quantity",
 ];
-/// Returns the indices of newly allocated data rows, whose initial height may
-/// be fitted to their content. Rows inherited from an occurrence keep theirs.
+/// Devolve os índices das linhas de dados recém-alocadas, cuja altura inicial pode
+/// ser ajustada ao conteúdo. Linhas herdadas de uma ocorrência mantêm a sua.
 struct TableProjection {
     fresh: Vec<usize>,
-    // Target row -> physical-contributor source row, including header identity.
+    // Linha de destino -> linha de origem do contribuinte físico, incluindo a identidade do cabeçalho.
     origins: Vec<Option<usize>>,
 }
 fn write_table(table: &mut Table, rows: &[DomainBomRow], previous: &[DomainBomRow]) -> TableProjection {
-    // Presentation follows physical identity, even when a grouping key changes.
-    // A split retains the old row on the group containing its lowest surviving
-    // occurrence ID. A merge uses the row of the lowest contributor. Each old
-    // row is assigned at most once; genuinely new groups get a fresh row.
+    // A apresentação segue a identidade física, mesmo quando uma chave de agrupamento muda.
+    // Uma divisão mantém a linha antiga no grupo que contém o menor ID de ocorrência
+    // sobrevivente. Uma fusão usa a linha do menor contribuinte. Cada linha antiga
+    // é atribuída no máximo uma vez; grupos realmente novos recebem uma linha nova.
     let old = table.rows.clone();
     let mut fresh = Vec::new();
     let mut origins = vec![(!old.is_empty()).then_some(0)];
@@ -621,9 +621,9 @@ fn write_table(table: &mut Table, rows: &[DomainBomRow], previous: &[DomainBomRo
             }
         }
     }
-    // Imported pictures and cell metadata remain authoritative when the BOM
-    // projection did not change. Regenerating an unchanged table can choose a
-    // different style resolver and must not be a side effect of OCMUPDATE.
+    // Imagens importadas e metadados de célula continuam com autoridade quando a projeção
+    // da BOM não mudou. Regenerar uma tabela inalterada pode escolher um
+    // resolvedor de estilo diferente e não pode ser efeito colateral do OCMUPDATE.
     if table.rows != old {
         table.common.raw_record = None;
         table.block_record_handle = None;
@@ -651,8 +651,8 @@ pub fn create_parts_list(
 ) -> Result<Handle, MechanicalError> {
     create_parts_list_with_headers(session, position, HEADERS.map(str::to_owned))
 }
-/// The host supplies translated labels once; subsequent updates retain the
-/// drawing's headers, including deliberate user edits.
+/// O host fornece os rótulos traduzidos uma vez; as atualizações seguintes mantêm os
+/// cabeçalhos do desenho, inclusive edições intencionais do usuário.
 pub fn create_parts_list_with_headers(
     session: &mut Session,
     position: [f64; 3],
@@ -793,8 +793,8 @@ pub(crate) fn sync_derived(
                     next.block_name.clear();
                 }
                 if next != *table {
-                    // All failure paths are still inside transaction/copy staging.
-                    // The live recorder/history sees nothing until commit_document.
+                    // Todos os caminhos de falha ainda estão dentro da preparação da transação/cópia.
+                    // O registrador ao vivo/histórico não vê nada até commit_document.
                     ocs_model::entities::table::picture::stage_table_placement(
                         doc, &before, &next, &projection.origins,
                     ).map_err(MechanicalError::from_error)?;
@@ -803,7 +803,7 @@ pub(crate) fn sync_derived(
                     }
                 }
             }
-            None => continue, // preserve orphan evidence for audit; never invent a replacement handle
+            None => continue, // preserva a evidência órfã para auditoria; nunca inventa um handle substituto
             _ => {
                 return Err(MechanicalError::message(
                     "Mechanical parts list has incompatible CAD type/columns",
@@ -950,7 +950,7 @@ pub fn audit(session: &Session) -> Result<Vec<Diagnostic>, MechanicalError> {
         let handle = Handle::new(handle);
         if doc.get_entity(handle).is_none() {
             continue;
-        } // already diagnosed by domain audit
+        } // já diagnosticado pela auditoria do domínio
         let valid = marker_matches(doc, handle, role, id);
         if !valid {
             result.push(Diagnostic { code: "MEC_ORPHAN_REFERENCE".into(), message: "Mechanical entity marker is missing or differs from its authoritative record; explicit reassociation required".into(), handles: vec![handle] });

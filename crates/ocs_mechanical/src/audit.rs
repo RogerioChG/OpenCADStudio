@@ -55,7 +55,7 @@ impl MechanicalDocument {
                 );
             }
         }
-        // IDs are scoped by type; DefinitionId(1) and OccurrenceId(1) are valid.
+        // Os IDs têm escopo por tipo; DefinitionId(1) e OccurrenceId(1) são válidos.
         let groups: [(&str, Vec<(u64, Vec<EntityId>)>); 5] = [
             (
                 "definition",
@@ -90,10 +90,10 @@ impl MechanicalDocument {
                     .collect(),
             ),
         ];
-        // A CAD entity has exactly one mechanical owner. Keep the first owner
-        // in document order so every later conflict points back to it. Record
-        // indices distinguish corrupt duplicate-ID records; duplicate handles
-        // inside a single record do not represent distinct owners.
+        // Uma entidade de CAD tem exatamente um dono mecânico. Mantém o primeiro dono
+        // na ordem do documento, para que todo conflito posterior aponte para ele. Os
+        // índices de registro distinguem registros corrompidos com ID duplicado; handles
+        // duplicados dentro de um único registro não representam donos distintos.
         let mut bindings = BTreeMap::<EntityId, (&str, u64, usize)>::new();
         for (kind, entries) in groups {
             let mut seen = BTreeSet::new();

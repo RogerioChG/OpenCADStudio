@@ -47,8 +47,8 @@ pub(super) fn source(session:&Session,sheet:&project::Sheet)->String {
  #[cfg(target_arch="wasm32")] {format!("{}/{}",session.repo.manifest.rsplit_once('/').map(|(root,_)|root).unwrap_or(""),sheet.path)}
 }
 
-/// Observe the fingerprint and complete expected bytes through the same FD.
-/// A path-only capture after a separate read could adopt a different image.
+/// Observa a impressão digital e os bytes esperados completos pelo mesmo FD.
+/// Uma captura só pelo caminho após uma leitura separada poderia adotar outra imagem.
 #[cfg(not(target_arch="wasm32"))]
 pub(super) fn publication_fingerprint(path:&std::path::Path,expected:&[u8])->Result<crate::io::edit_lock::FileFingerprint,String>{
  use std::io::{Read,Seek,SeekFrom};
@@ -86,8 +86,8 @@ pub(super) fn ensure_ids(doc:&mut Document)->Result<(),String>{
  for change in changes{if let Some(entity)=doc.get_entity_mut(handles[change.index]){drawing::set_record(entity,&change.record);}}
  Ok(())
 }
-/// A new sheet is a new set of representations. Existing project links
-/// require a complete project copy, where the permanent data travels too.
+/// Uma folha nova é um novo conjunto de representações. Ligações de projeto existentes
+/// exigem uma cópia completa do projeto, para a qual os dados permanentes também vão.
 pub(super) fn fresh_copy(doc:&mut Document)->Result<(),String>{
  if doc.entities().any(|entity|drawing::record_of(entity).is_some_and(|record|record.get("FUNCTION").is_some())){return Err(crate::t!("This drawing contains logical function links; import or copy the complete project package").into_owned());}
  ensure_ids(doc)?;let mut ids=HashMap::<String,String>::new();let handles:Vec<_>=doc.entities().map(|e|e.common().handle).collect();
@@ -149,8 +149,8 @@ impl OpenCADStudio {
  pub(in crate::app) fn save_active_project(&mut self)->Option<Task<Message>> {
   self.save_project_tab(self.active_tab,false)
  }
- /// The browser save-before-close path must commit the OPFS source, just
- /// like Save, and continue only for the exact revision that was captured.
+ /// O caminho de salvar-antes-de-fechar do navegador precisa fazer commit da origem OPFS,
+ /// assim como Salvar, e continuar só para a revisão exata que foi capturada.
  pub(in crate::app) fn save_project_before_close(&mut self,index:usize)->Option<Task<Message>> {
   self.save_project_tab(index,true)
  }
@@ -183,7 +183,7 @@ impl OpenCADStudio {
   session.manifest.sheets.iter().filter_map(|sheet|{
    let path=source(session,sheet);let tab=self.tabs.iter().find(|tab|tab.current_path.as_ref().is_some_and(|p|p.to_string_lossy()==path))?;
    let base=self.palettes.electrical.project.document_bases.get(&(tab.id,tab.document_generation)).filter(|base|base.path==path);
-   // Revision guards stale continuations; it is not persisted-content identity.
+   // A revisão protege contra continuações obsoletas; não é identidade do conteúdo persistido.
    let mut dirty=tab.dirty;
    #[cfg(not(target_arch="wasm32"))] {dirty|=tab.recovery_save_as_required;}
    Some(Snapshot{sheet:sheet.id.clone(),doc:tab.scene.session.document.clone(),identity:SavedIdentity{tab:tab.id,generation:tab.document_generation,revision:tab.edit_revision,geometry:tab.scene.epochs.geometry_epoch,camera:tab.scene.epochs.camera_generation,path:tab.current_path.clone(),content:None},dirty,
@@ -242,9 +242,9 @@ impl OpenCADStudio {
   let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};
   #[cfg(not(target_arch="wasm32"))]
   {
-   // A project writer publishes directly, without the native queue. Complete
-   // an active block definition in the SAME resident image before capturing B,
-   // just as the native writer does, while keeping unrelated tabs untouched.
+   // Um gravador de projeto publica diretamente, sem a fila nativa. Conclui
+   // uma definição de bloco ativa na MESMA imagem residente antes de capturar B,
+   // assim como faz o gravador nativo, mantendo intocadas as guias não relacionadas.
    let editing:Vec<_>=self.tabs.iter().enumerate().filter_map(|(i,tab)|{
     (tab.active_block_edit_session().is_some()&&tab.current_path.as_ref().is_some_and(|path|
       session.manifest.sheets.iter().any(|sheet|source(&session,sheet)==path.to_string_lossy()))).then_some(i)

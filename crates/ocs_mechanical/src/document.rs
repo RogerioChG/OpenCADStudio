@@ -20,7 +20,7 @@ impl MechanicalDocument {
         self.profile = Some(MechanicalProfile::metric());
     }
 
-    /// Each operation that can fail prepares a candidate before replacing self.
+    /// Cada operação que pode falhar prepara um candidato antes de substituir self.
     pub fn create_part(
         &mut self,
         properties: PartProperties,
@@ -126,14 +126,14 @@ impl MechanicalDocument {
         Ok(())
     }
 
-    /// Flat physical count. Views, lists and balloons never contribute.
-    /// Corrupt duplicate occurrence IDs count once; audit reports corruption.
+    /// Contagem física plana. Vistas, listas e balões nunca contribuem.
+    /// IDs de ocorrência duplicados por corrupção contam uma vez; a auditoria relata a corrupção.
     pub fn bom(&self) -> Result<Vec<BomRow>, MechanicalError> {
         self.try_bom()
     }
 
-    /// Query the authoritative BOM without fabricating rows on invalid numbering.
-    /// Callers must retain their last valid representation if this returns Err.
+    /// Consulta a BOM com autoridade sem fabricar linhas quando a numeração é inválida.
+    /// Quem chama precisa manter sua última representação válida se isto devolver Err.
     pub fn try_bom(&self) -> Result<Vec<BomRow>, MechanicalError> {
         self.computed_bom()
     }
@@ -186,7 +186,7 @@ impl MechanicalDocument {
         let mut grouped = self.grouped_rows();
         let mut used = BTreeSet::new();
         let mut assigned = BTreeMap::new();
-        // Fixed numbers take priority and collisions are never repaired silently.
+        // Números fixos têm prioridade e colisões nunca são reparadas em silêncio.
         for binding in self.bom.item_numbers.iter().filter(|b| b.fixed) {
             if binding.item_number == 0 {
                 return Err(MechanicalError::InvalidItemNumber);
@@ -196,7 +196,7 @@ impl MechanicalDocument {
             }
             assigned.insert(binding.key.clone(), binding.item_number);
         }
-        // Retain inactive numbers, so later additions do not reuse them silently.
+        // Mantém números inativos, para que adições posteriores não os reutilizem em silêncio.
         for binding in self.bom.item_numbers.iter().filter(|b| !b.fixed) {
             if binding.item_number > 0
                 && !assigned.contains_key(&binding.key)
@@ -211,7 +211,7 @@ impl MechanicalDocument {
                 row.item_number = *number;
                 continue;
             }
-            // At MAX, use a free gap rather than wrapping or panicking.
+            // No MAX, usa uma lacuna livre em vez de dar a volta ou entrar em pânico.
             let number = if let Some(number) = next {
                 number
             } else {
@@ -232,8 +232,8 @@ impl MechanicalDocument {
         Ok(rows)
     }
 
-    /// Preserve assigned item numbers and follow each balloon's physical anchor.
-    /// List snapshots deliberately remain unchanged until explicitly updated.
+    /// Preserva os números de item atribuídos e segue a âncora física de cada balão.
+    /// Os instantâneos de lista ficam inalterados de propósito até serem atualizados explicitamente.
     pub fn refresh_bom(&mut self) -> Result<(), MechanicalError> {
         let rows = self.try_bom()?;
         for row in &rows {
@@ -262,8 +262,8 @@ impl MechanicalDocument {
         Ok(())
     }
 
-    /// Set a number explicitly, rejecting collisions with active or reserved items.
-    /// The adapter must update rendered annotations in the same transaction.
+    /// Define um número explicitamente, rejeitando colisões com itens ativos ou reservados.
+    /// O adaptador precisa atualizar as anotações renderizadas na mesma transação.
     pub fn set_item_number(
         &mut self,
         key: BomKey,
@@ -305,9 +305,9 @@ impl MechanicalDocument {
         self.set_item_number(key, item_number, true)
     }
 
-    /// Renumber the active flat BOM, its balloons and its list snapshots.
-    /// Fixed numbers remain reserved; automatic numbers skip them.
-    /// An adapter must update rendered annotations in the same CAD transaction.
+    /// Renumera a BOM plana ativa, seus balões e seus instantâneos de lista.
+    /// Números fixos continuam reservados; números automáticos os pulam.
+    /// Um adaptador precisa atualizar as anotações renderizadas na mesma transação CAD.
     pub fn renumber(&mut self, start: u32) -> Result<(), MechanicalError> {
         if start == 0 {
             return Err(MechanicalError::InvalidItemNumber);
@@ -352,7 +352,7 @@ impl MechanicalDocument {
                 fixed: false,
             });
         }
-        // Inactive fixed numbers stay reserved for a returning group.
+        // Números fixos inativos continuam reservados para um grupo que volte.
         bindings.extend(pinned.into_iter().map(|(key, item_number)| BomItemNumber {
             key,
             item_number,
@@ -381,7 +381,7 @@ impl MechanicalDocument {
         Ok(id)
     }
 
-    /// Compute before mutating any snapshot; failure preserves every list.
+    /// Calcula antes de alterar qualquer instantâneo; uma falha preserva todas as listas.
     pub fn update_parts_lists(&mut self) -> Result<(), MechanicalError> {
         let rows = self.try_bom()?;
         for list in &mut self.parts_lists {

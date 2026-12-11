@@ -1,4 +1,4 @@
-//! Read-only discovery for the browser's project chooser.
+//! Descoberta somente leitura para o seletor de projetos do navegador.
 #[cfg(target_arch = "wasm32")]
 use super::*;
 
@@ -12,8 +12,8 @@ impl OpenCADStudio {
                     crate::t!("Could not list stored projects: %{error}", error = error)
                         .into_owned()
                 })?;
-            // No Session::refresh, Completion::session or database access:
-            // the active project's SQLite lifecycle belongs to open/close.
+            // Sem Session::refresh, Completion::session nem acesso ao banco:
+            // o ciclo de vida SQLite do projeto ativo pertence a abrir/fechar.
             Ok(Completion {
                 browser_projects: Some(projects),
                 ..Default::default()

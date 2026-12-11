@@ -1,9 +1,9 @@
-// The Electrical tab: control schematics in the manner of AutoCAD
-// Electrical — ladders, the icon menu of schematic symbols, wires and wire
-// numbers, component tags and cross-references, reports and the audit. The
-// commands keep AutoCAD Electrical's names (AELADDER, AECOMPONENT, AEWIRE,
-// ...) and are carried out by `app::electrical`; the rules live in the
-// `ocs_electrical` engine crate.
+// A guia Elétrica: esquemas de comando à maneira do AutoCAD
+// Electrical — escadas, o menu de ícones de símbolos esquemáticos, fios e números
+// de fio, tags de componente e referências cruzadas, relatórios e a auditoria. Os
+// comandos mantêm os nomes do AutoCAD Electrical (AELADDER, AECOMPONENT, AEWIRE,
+// ...) e são executados por `app::electrical`; as regras ficam no crate do motor
+// `ocs_electrical`.
 
 use std::sync::OnceLock;
 
@@ -21,7 +21,7 @@ fn def(id: &'static str, label: &'static str, icon: IconKind) -> ToolDef {
     ToolDef { id, label, icon, event: ModuleEvent::Command(id.to_string()) }
 }
 
-/// Every command of the tab, for the command line's completion and help.
+/// Todos os comandos da guia, para o autocompletar e a ajuda da linha de comando.
 pub const COMMANDS: &[&str] = &[
     "AEPROJECT","AENEWPROJECT","AEOPENPROJECT","AECLOSEPROJECT","AEPROJECTPROPERTIES",
     "AEADDDRAWINGS","AEADDCURRENT","AENEWSHEET","AESHEETPROPERTIES","AEMOVESHEETUP","AEMOVESHEETDOWN","AEREMOVESHEET","AEPREV","AENEXT",
@@ -58,7 +58,7 @@ pub const COMMANDS: &[&str] = &[
     "AESCHEMATICREPORT",
     "AEMISSINGCATREPORT",
     "AEAUDIT",
-    // Internal (no ribbon button): give every electrical object a stable id.
+    // Interno (sem botão na faixa de opções): dá a todo objeto elétrico um ID estável.
     "AEASSIGNIDS",
 ];
 

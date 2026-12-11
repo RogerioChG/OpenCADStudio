@@ -1,5 +1,5 @@
-//! Writes the Electrical tab's ribbon icons to `assets/icons/electrical/`.
-//! Run from the workspace root: `cargo run -p ocs_electrical --example ribbon_icons`.
+//! Grava os ícones da faixa de opções da guia Elétrica em `assets/icons/electrical/`.
+//! Rode a partir da raiz do workspace: `cargo run -p ocs_electrical --example ribbon_icons`.
 
 use ocs_electrical::geom::{p, HAlign, Prim};
 use ocs_electrical::svg::{render, Style};

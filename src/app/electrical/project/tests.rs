@@ -1,5 +1,5 @@
-//! Host regressions use real CAD serialization and the same task/message path
-//! as the panel; they do not certify a graphical browser or desktop session.
+//! As regressões do hospedeiro usam serialização real de CAD e o mesmo caminho de tarefa/mensagem
+//! que o painel; elas não certificam um navegador gráfico nem uma sessão de desktop.
 #![cfg(not(target_arch="wasm32"))]
 use super::*;
 use super::super::{drawing,Request};
@@ -114,8 +114,8 @@ fn f1_twenty_real_cad_sheets_update_cross_references_and_rebuild_consistently(){
 #[test]
 fn f1_index_maintenance_preserves_unsubmitted_form_page_and_values(){
  let (_dir,mut app)=fixture(1);let task=app.project_command("AEPROJECTPROPERTIES","");drive(&mut app,task);let form=app.palettes.electrical.project.state.form.as_mut().unwrap();form.page=3;form.fields[0].value="Unsubmitted Unicode \u{e9}".into();let before:Vec<_>=form.fields.iter().map(|f|(f.key.clone(),f.value.clone(),f.page)).collect();
- // A changed observed set represents the close/discard boundary even if
- // no project tab remains. Maintenance must not dismiss another form.
+ // Um conjunto observado alterado representa a fronteira de fechar/descartar mesmo que
+ // não reste nenhuma aba de projeto. A manutenção não pode dispensar outro formulário.
  app.palettes.electrical.project.observed=vec![(999,1,1,1,true)];let task=app.project_observe();drive(&mut app,task);let form=app.palettes.electrical.project.state.form.as_ref().unwrap();assert_eq!(form.page,3);assert_eq!(form.fields.iter().map(|f|(f.key.clone(),f.value.clone(),f.page)).collect::<Vec<_>>(),before);
 }
 
@@ -272,8 +272,8 @@ fn f1_representation_identity_and_function_link_survive_dwg_dxf_with_mixed_guid_
  }
 }
 
-// These oracles run against unchanged baseline producers first. They exercise
-// real CAD files and the existing update task/message path, not a new stub API.
+// Estes oráculos rodam primeiro contra os produtores da linha de base inalterados. Eles exercitam
+// arquivos de CAD reais e o caminho existente de tarefa/mensagem de update, não uma nova API stub.
 
 #[test]
 fn f16_ladder_references_and_cross_sheet_consumers_follow_full_project_update() {
@@ -385,8 +385,8 @@ fn f16_repeat_and_project_undo_redo_preserve_numbered_records_and_real_index() {
         .filter(|r|r.kind=="LADDER").map(|r|r.id).collect::<std::collections::BTreeSet<_>>()).collect();
     let task=app.project_update_drawings_options(false,true,true,false,1,Some((500,2)));drive(&mut app,task);
     assert!(app.palettes.electrical.project.error.is_none(),"{:?}",app.palettes.electrical.project.error);
-    // Durable updates invalidate the derived index; they do not rebuild it.
-    // Never query an empty/stale projection as if it were a Fresh index.
+    // Atualizações duráveis invalidam o índice derivado; elas não o reconstroem.
+    // Nunca consulte uma projeção vazia/desatualizada como se fosse um índice Fresh.
     assert_eq!(index_state(&app),"stale");
     let task=app.project_rebuild();drive(&mut app,task);
     assert!(app.palettes.electrical.project.error.is_none(),"{:?}",app.palettes.electrical.project.error);

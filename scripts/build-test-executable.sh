@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds a local OpenCAD executable for manual testing, without packaging
-# it as an AppImage. The binary runs on this machine with the system's
-# graphics libraries; it is not a release artifact.
+# Gera um executável local do OpenCAD para testes manuais, sem empacotá-lo
+# como AppImage. O binário roda nesta máquina com as bibliotecas gráficas do
+# sistema; não é um artefato de release.
 #
-# Usage: scripts/build-test-executable.sh [output-dir]
-# Default output: ../dist next to the repository.
+# Uso: scripts/build-test-executable.sh [pasta-de-saida]
+# Saída padrão: ../dist, ao lado do repositório.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"

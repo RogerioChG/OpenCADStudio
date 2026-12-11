@@ -1,10 +1,10 @@
-//! The Electrical tab carried out on the drawing (AutoCAD Electrical's
-//! schematic tools): the `AE*` commands of the ribbon's Electrical tab.
+//! A guia Elétrica executada sobre o desenho (as ferramentas esquemáticas do
+//! AutoCAD Electrical): os comandos `AE*` da guia Elétrica da faixa de opções.
 //!
-//! The interactive steps (dialogs, point and object picks) live in
-//! [`commands`]; what they decide becomes a [`Request`] queued here and run
-//! by the hidden `_AEAPPLY` command, which has the whole application at
-//! hand (undo, blocks, layers, the scene).
+//! Os passos interativos (caixas de diálogo, seleção de pontos e objetos) ficam
+//! em [`commands`]; o que eles decidem vira um [`Request`] enfileirado aqui e
+//! executado pelo comando oculto `_AEAPPLY`, que tem a aplicação inteira à
+//! mão (desfazer, blocos, camadas, a cena).
 
 mod commands;
 mod drawing;
@@ -29,20 +29,20 @@ use el::geom::{p, P2};
 
 use crate::app::{Message, OpenCADStudio};
 
-/// What an electrical command asks of the drawing.
+/// O que um comando elétrico pede ao desenho.
 #[derive(Debug, Clone)]
 pub(super) enum Request {
-    /// Write the project settings into the `WD_M` block.
+    /// Gravar as configurações do projeto no bloco `WD_M`.
     Settings(el::settings::Settings),
     InsertLadder(el::ladder::Ladder),
-    /// Open the Insert Component dialog for `symbol` dropped at `at`.
+    /// Abrir a caixa de diálogo Inserir componente para `symbol` solto em `at`.
     ComponentDialog { symbol: String, at: P2 },
     InsertComponent { symbol: String, at: P2, values: Vec<(String, String)> },
-    /// Open the Edit Component dialog.
+    /// Abrir a caixa de diálogo Editar componente.
     EditDialog(u64),
     EditComponent { key: u64, values: Vec<(String, String)> },
     EraseComponents(Vec<u64>),
-    /// Retag every component whose tag is not fixed.
+    /// Refazer a tag de todo componente cuja tag não é fixa.
     Retag,
     ToggleNoNc(u64),
     FixTag(u64),
@@ -59,7 +59,7 @@ pub(super) enum Request {
     ZoomTo(u64),
 }
 
-/// A request waiting in a document's [`DocQueue`].
+/// Um pedido aguardando na [`DocQueue`] de um documento.
 #[derive(Debug)]
 enum Job {
     Electrical(Request),
@@ -69,16 +69,16 @@ enum Job {
 #[derive(Debug)]
 struct Queued {
     job: Job,
-    /// The change continues the command that queued it (the dots of the
-    /// wires AEWIRE drew): it joins that command's undo step.
+    /// A alteração continua o comando que a enfileirou (os pontos dos
+    /// fios que o AEWIRE desenhou): ela entra no passo de desfazer desse comando.
     follows: bool,
 }
 
-/// The requests a document's electrical commands queued, waiting for the
-/// hidden `_AEAPPLY`/`_AESIGAPPLY`. Each document tab owns one; a command
-/// keeps a clone of the queue of the document it was started in, so what
-/// it asks is carried out on that document, whichever tab is current when
-/// the dispatch runs.
+/// Os pedidos que os comandos elétricos de um documento enfileiraram, à espera
+/// do `_AEAPPLY`/`_AESIGAPPLY` oculto. Cada guia de documento tem uma; um comando
+/// guarda um clone da fila do documento em que foi iniciado, de modo que o que
+/// ele pede é executado nesse documento, seja qual for a guia atual quando
+/// o despacho rodar.
 #[derive(Clone, Default)]
 pub(in crate::app) struct DocQueue(Arc<Mutex<VecDeque<Queued>>>);
 
@@ -89,20 +89,20 @@ impl DocQueue {
         }
     }
 
-    /// Queue `r` and return the result that runs it.
+    /// Enfileira `r` e devolve o resultado que o executa.
     pub(super) fn push(&self, r: Request) -> crate::command::CmdResult {
         self.put(Job::Electrical(r), false);
         crate::command::CmdResult::Dispatch("_AEAPPLY".into())
     }
 
-    /// [`Self::push`] for the last change of a command that already changed
-    /// the drawing: one UNDO takes both back.
+    /// [`Self::push`] para a última alteração de um comando que já alterou
+    /// o desenho: um só UNDO desfaz as duas.
     pub(super) fn push_following(&self, r: Request) -> crate::command::CmdResult {
         self.put(Job::Electrical(r), true);
         crate::command::CmdResult::Dispatch("_AEAPPLY".into())
     }
 
-    /// Queue a signal request and return the result that runs it.
+    /// Enfileira um pedido de sinal e devolve o resultado que o executa.
     pub(super) fn push_signal(&self, r: signals::SigRequest) -> crate::command::CmdResult {
         self.put(Job::Signal(r), false);
         crate::command::CmdResult::Dispatch("_AESIGAPPLY".into())
@@ -118,24 +118,24 @@ impl DocQueue {
     }
 }
 
-/// The Electrical tab's state of one document tab.
+/// O estado da guia Elétrica de uma guia de documento.
 #[derive(Default)]
 pub(in crate::app) struct TabState {
     queue: DocQueue,
-    /// Nesting depth of the request being carried out.
+    /// Profundidade de aninhamento do pedido em execução.
     depth: u32,
-    /// The request being carried out has opened its undo step.
+    /// O pedido em execução já abriu seu passo de desfazer.
     step_open: bool,
-    /// The Electrical Components pallet's state of this drawing.
+    /// O estado da paleta Componentes elétricos deste desenho.
     pub(in crate::app) panel: panel::PanelTab,
 }
 
-/// Carry out what every document queued, each on its own document: the tab
-/// the dispatch arrives on need not be the one that queued.
+/// Executa o que cada documento enfileirou, cada um no seu documento: a guia
+/// em que o despacho chega não precisa ser a que enfileirou.
 pub(super) fn apply_queued(app: &mut OpenCADStudio) {
     for j in 0..app.tabs.len() {
         for q in app.tabs[j].electrical.queue.take() {
-            // The run of the command's last change, still on top.
+            // A execução da última alteração do comando, ainda no topo.
             let run = if q.follows { app.tabs[j].history.undo_stack.top_run() } else { None };
             match q.job {
                 Job::Electrical(r) => app.electrical(j, r),
@@ -165,13 +165,13 @@ fn v3(q: P2) -> Vector3 {
 }
 
 impl OpenCADStudio {
-    /// The request queue of document tab `i`, for a command started there.
+    /// A fila de pedidos da guia de documento `i`, para um comando iniciado nela.
     pub(in crate::app::electrical) fn el_queue(&self, i: usize) -> DocQueue {
         self.tabs[i].electrical.queue.clone()
     }
 
-    /// Run `f` as one electrical request on tab `i`: however many changes it
-    /// makes, also through nested requests, they are one undo step.
+    /// Executa `f` como um só pedido elétrico na guia `i`: quantas alterações ele
+    /// fizer, também por pedidos aninhados, elas formam um só passo de desfazer.
     fn el_request(&mut self, i: usize, f: impl FnOnce(&mut Self)) {
         let outer = self.tabs[i].electrical.depth == 0;
         if outer {
@@ -179,7 +179,7 @@ impl OpenCADStudio {
         }
         self.tabs[i].electrical.depth += 1;
         f(self);
-        // `f` may have closed the tab.
+        // `f` pode ter fechado a guia.
         if let Some(tab) = self.tabs.get_mut(i) {
             tab.electrical.depth = tab.electrical.depth.saturating_sub(1);
             if outer {
@@ -188,8 +188,8 @@ impl OpenCADStudio {
         }
     }
 
-    /// Open the undo step of the request being carried out, named `label`,
-    /// unless an earlier change of the request already opened it.
+    /// Abre o passo de desfazer do pedido em execução, chamado `label`,
+    /// a menos que uma alteração anterior do pedido já o tenha aberto.
     pub(in crate::app::electrical) fn el_undo(&mut self, i: usize, label: &'static str) {
         if self.tabs[i].electrical.step_open && self.tabs[i].history.pending.is_some() {
             return;
@@ -202,7 +202,7 @@ impl OpenCADStudio {
         drawing::read(&self.tabs[i].scene.session.document)
     }
 
-    /// Make the electrical layers and annotation blocks the drawing lacks.
+    /// Cria as camadas elétricas e os blocos de anotação que faltam no desenho.
     fn electrical_prepare(&mut self, i: usize) {
         let text_h = self.electrical_snapshot(i).schematic.settings.text_height;
         if drawing::ensure_layers(&mut self.tabs[i].scene.session.document) {
@@ -215,7 +215,7 @@ impl OpenCADStudio {
         if entities.is_empty() {
             return Vec::new();
         }
-        // Every electrical object is born with its stable id (F0.2).
+        // Todo objeto elétrico nasce com seu ID estável (F0.2).
         entities.iter_mut().for_each(drawing::stamp_added);
         self.tabs[i].dirty = true;
         self.tabs[i].scene.add_entities(entities)
@@ -249,7 +249,7 @@ impl OpenCADStudio {
         self.command_line.push_error(text.as_ref());
     }
 
-    /// Carry out one request: one undo step.
+    /// Executa um pedido: um passo de desfazer.
     pub(super) fn electrical(&mut self, i: usize, r: Request) {
         self.el_request(i, |app| app.electrical_one(i, r));
     }
@@ -285,7 +285,7 @@ impl OpenCADStudio {
             Request::EditComponent { key, values } => {
                 let Some(mut ins) = self.el_insert(i, key) else { return };
                 self.el_undo(i, "AEEDITCOMPONENT");
-                // A fixed tag keeps its attribute name (TAG1F).
+                // Uma tag fixa mantém o nome do seu atributo (TAG1F).
                 let fixed = ins.attributes.iter().any(|a| a.tag.eq_ignore_ascii_case("TAG1F"));
                 let vals: Vec<(&str, String)> =
                     values.iter().map(|(k, v)| (if fixed && k == "TAG1" { "TAG1F" } else { k.as_str() }, v.clone())).collect();
@@ -317,7 +317,7 @@ impl OpenCADStudio {
             }
             Request::WireNumbers { all, fixed } => {
                 self.el_wire_numbers(i, all, fixed);
-                // Signal arrows show the wire number they carry.
+                // Setas de sinal mostram o número do fio que carregam.
                 self.signal(i, signals::SigRequest::Update { report: false });
             }
             Request::EditWireNumberDialog(key) => {
@@ -400,7 +400,7 @@ impl OpenCADStudio {
         }
         self.el_undo(i, "AELADDER");
         self.electrical_prepare(i);
-        // A GUID identifies the ladder; its short name is for people.
+        // Um GUID identifica a escada; o nome curto é para as pessoas.
         let id = el::record::next_id("L", snap.ladder_ids.iter().map(String::as_str));
         let rec = l.to_record(&drawing::new_guid().to_string()).with(el::record::NAME, id.clone());
         let text_h = snap.schematic.settings.text_height;
@@ -434,15 +434,15 @@ impl OpenCADStudio {
         self.el_undo(i, "AECOMPONENT");
         self.electrical_prepare(i);
         drawing::ensure_symbol_block(&mut self.tabs[i].scene, &o);
-        // Break the wire the symbol sits on.
+        // Quebra o fio sobre o qual o símbolo está.
         let p1 = at.add(o.pins[0].scale(scale));
         let p2 = at.add(o.pins[1].scale(scale));
-        // A wire number between the pins would sit on the symbol.
+        // Um número de fio entre os pinos ficaria sobre o símbolo.
         let covered: Vec<Handle> =
             snap.wire_numbers.iter().filter(|n| !n.fixed && el::geom::on_segment(n.at, p1, p2, 0.05)).map(|n| n.handle).collect();
         self.el_erase(i, &covered);
         if let Some((key, pieces, layer)) = drawing::break_wire(&snap.schematic, p1, p2) {
-            // The first piece keeps the broken wire's identity.
+            // O primeiro pedaço mantém a identidade do fio quebrado.
             let mut rec = self.tabs[i].scene.session.document.get_entity(h(key)).and_then(drawing::record_of);
             self.el_erase(i, &[h(key)]);
             let lines: Vec<EntityType> = pieces
@@ -476,16 +476,16 @@ impl OpenCADStudio {
         }
         self.el_undo(i, "AEERASECOMP");
         let mut erase: Vec<Handle> = comps.iter().map(|c| h(c.key)).collect();
-        // Healed wires not yet in the drawing, under stand-in keys above
-        // every handle: the next component of the same run heals onto them,
-        // so a series of erased components leaves one continuous wire.
+        // Fios reparados ainda não presentes no desenho, sob chaves substitutas acima
+        // de todo handle: o próximo componente da mesma sequência se repara sobre eles,
+        // de modo que uma série de componentes apagados deixa um só fio contínuo.
         let mut add: Vec<(u64, EntityType)> = Vec::new();
         let mut next_pending = u64::MAX;
-        // Heal the wire each removed component broke.
+        // Repara o fio que cada componente removido quebrou.
         let mut s = snap.schematic.clone();
         for c in &comps {
             if let Some((w1, w2, line)) = drawing::heal_wire(&s, &c.pins) {
-                // The healed wire keeps the first piece's identity.
+                // O fio reparado mantém a identidade do primeiro pedaço.
                 let record = match add.iter().find(|(k, _)| *k == w1) {
                     Some((_, pending)) => drawing::record_of(pending),
                     None => self.tabs[i].scene.session.document.get_entity(h(w1)).and_then(drawing::record_of),
@@ -522,7 +522,7 @@ impl OpenCADStudio {
         let s = &snap.schematic;
         let iec = s.settings.standard == el::settings::Standard::Iec;
         let _ = iec;
-        // Fixed tags stay and are taken first.
+        // Tags fixas ficam e são reservadas primeiro.
         let mut taken = el::tags::taken(
             s.components
                 .iter()
@@ -553,7 +553,7 @@ impl OpenCADStudio {
                 drawing::set_attributes(&mut ins, &[("TAG1", new.clone())]);
                 self.el_update(i, EntityType::Insert(ins));
             }
-            // Children follow their parent's new tag.
+            // Os filhos acompanham a nova tag do pai.
             for c in s.components.iter().filter(|c| c.role == el::symbols::Role::Child && !old.is_empty() && c.tag.eq_ignore_ascii_case(old)) {
                 if let Some(mut ins) = self.el_insert(i, c.key) {
                     drawing::set_attributes(&mut ins, &[("TAG2", new.clone())]);
@@ -597,8 +597,8 @@ impl OpenCADStudio {
         self.el_update_xrefs(i);
     }
 
-    /// Write every component's cross-reference attributes. Returns how many
-    /// components changed.
+    /// Grava os atributos de referência cruzada de todo componente. Devolve
+    /// quantos componentes mudaram.
     fn el_update_xrefs(&mut self, i: usize) -> usize {
         let snap = self.electrical_snapshot(i);
         let texts = el::xref::compute(&snap.schematic);
@@ -626,11 +626,11 @@ impl OpenCADStudio {
         let snap = self.electrical_snapshot(i);
         let s = &snap.schematic;
         let nets = s.networks();
-        // Renumbering everything gives fresh numbers; new-only numbering
-        // keeps every number already drawn and never hands one of them to
-        // another network.
+        // Renumerar tudo dá números novos; numerar só os novos
+        // mantém todo número já desenhado e nunca entrega um deles a
+        // outra rede.
         let numbers = if all { s.wire_numbers(&nets) } else { s.current_wire_numbers(&nets) };
-        // Networks that already carry a number keep it unless `all`.
+        // Redes que já têm um número o mantêm, a menos que `all`.
         let numbered = |net: &el::model::Network| -> Vec<Handle> {
             snap.wire_numbers
                 .iter()
@@ -638,16 +638,16 @@ impl OpenCADStudio {
                 .map(|n| n.handle)
                 .collect()
         };
-        // Renumbering everything first clears every number that is not
-        // fixed, so none is left behind on a wire that has since moved.
+        // Renumerar tudo primeiro apaga todo número que não é
+        // fixo, para que nenhum fique para trás num fio que entretanto se moveu.
         let mut erase: Vec<Handle> = if all { snap.wire_numbers.iter().filter(|n| !n.fixed).map(|n| n.handle).collect() } else { Vec::new() };
         let mut add = Vec::new();
         let text_h = s.settings.text_height;
-        // The engine decides which networks take a number
-        // (`Schematic::numbered`): not rails nor empty rungs, but a wire not
-        // yet connected to a component does. Every one of them is placed,
-        // so the drawing shows the numbers the reports list and the
-        // sequence has no gaps.
+        // O motor decide quais redes recebem número
+        // (`Schematic::numbered`): nem trilhos nem degraus vazios, mas um fio
+        // ainda não ligado a um componente recebe. Todas elas são numeradas,
+        // de modo que o desenho mostra os números que os relatórios listam e a
+        // sequência não tem lacunas.
         let mut numberable = 0;
         for (net, number) in nets.iter().zip(&numbers) {
             let Some(number) = number else { continue };
@@ -714,8 +714,8 @@ impl OpenCADStudio {
         self.el_say(crate::t!("Rung %{reference} drawn.", reference = l.rung_ref(r)));
     }
 
-    /// Put a dot on every tee that lacks one and remove dots that no
-    /// longer sit on a tee.
+    /// Põe um ponto em toda junção em T que não tem um e remove pontos que
+    /// já não estão sobre uma junção em T.
     pub(super) fn el_dot_tees(&mut self, i: usize, report: bool) {
         let snap = self.electrical_snapshot(i);
         let tees = snap.schematic.tee_points();

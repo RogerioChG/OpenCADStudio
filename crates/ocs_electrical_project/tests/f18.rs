@@ -118,7 +118,7 @@ fn renames_rewrite_all_drawings_and_pending_before_after_without_changing_source
     })]))
     .unwrap();
     let (id, u) = pending(&mut s);
-    // A genuine partial file transaction is captured in its mixed before/after state.
+    // Uma transação de arquivo parcial genuína é capturada no seu estado misto de antes/depois.
     run(s
         .repo
         .write(&u.files[0].path, &u.files[0].after, None, false))

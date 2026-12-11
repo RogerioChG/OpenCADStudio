@@ -1,6 +1,6 @@
-//! R14 has no native INSUNITS header slot. Carry the explicit source value in
-//! an owned, versioned XRecord, rather than guessing millimeters from a profile
-//! or MEASUREMENT. The pinned raw codec remains unchanged.
+//! O R14 não tem campo nativo de INSUNITS no cabeçalho. Leva o valor explícito
+//! da origem num XRecord próprio e versionado, em vez de adivinhar milímetros
+//! a partir de um perfil ou de MEASUREMENT. O codec bruto fixado continua inalterado.
 
 use document::objects::{ObjectType, XRecord, XRecordEntry, XRecordValue};
 use document::{Document, DxfVersion, Handle};
@@ -48,9 +48,9 @@ fn entries(units: i16) -> Vec<XRecordEntry> {
     ]
 }
 
-/// Call on a save snapshot before passing it to the raw DWG writer. Does not
-/// change units, geometry, MEASUREMENT, or any preexisting handles. Future or
-/// corrupt records are rejected before mutation, including before allocation.
+/// Chame num instantâneo de salvamento antes de passá-lo ao gravador DWG bruto.
+/// Não muda unidades, geometria, MEASUREMENT nem handles preexistentes. Registros
+/// futuros ou corrompidos são rejeitados antes da alteração, inclusive antes da alocação.
 pub fn prepare_legacy_dwg_units(doc: &mut Document) -> Result<(), String> {
     if doc.version != DxfVersion::AC1014 {
         return Ok(());
@@ -78,9 +78,9 @@ pub fn prepare_legacy_dwg_units(doc: &mut Document) -> Result<(), String> {
     Ok(())
 }
 
-/// Restore only an explicit value written by OpenCAD. An ordinary R14 drawing
-/// without this record retains the codec's unitless value. R2000+ native header
-/// values take precedence over any older compatibility record.
+/// Restaura só um valor explícito gravado pelo OpenCAD. Um desenho R14 comum
+/// sem este registro mantém o valor sem unidade do codec. Valores nativos do
+/// cabeçalho R2000+ têm precedência sobre qualquer registro de compatibilidade mais antigo.
 pub fn restore_legacy_dwg_units(doc: &mut Document) -> Result<(), String> {
     if doc.version != DxfVersion::AC1014 {
         return Ok(());

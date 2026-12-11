@@ -1,5 +1,5 @@
-//! Unicode WDP line prefixes. Unknown property entries are preserved verbatim
-//! in the manifest defaults (WDP:<prefix>); export reports native-only data.
+//! Prefixos de linha WDP em Unicode. Entradas de propriedade desconhecidas são preservadas
+//! literalmente nos padrões do manifesto (WDP:<prefix>); a exportação relata os dados só nativos.
 use std::collections::BTreeMap;
 use crate::{Manifest,Sheet,Result};
 

@@ -18,7 +18,7 @@ pub struct Session {
 }
 
 impl Repository {
-    /// Enumerate existing OPFS manifests without opening or querying SQLite.
+    /// Enumera os manifestos OPFS existentes sem abrir nem consultar o SQLite.
     #[cfg(target_arch="wasm32")]
     pub async fn stored_projects()->Result<Vec<(String,String)>> {
         serde_json::from_value(bridge(json!({"op":"list_projects"})).await?)
@@ -49,9 +49,10 @@ impl Repository {
         #[cfg(not(target_arch="wasm32"))] {std::fs::read(self.checked(path)?).map_err(|e|format!("{path}: {e}"))}
         #[cfg(target_arch="wasm32")] {let value=bridge(json!({"op":"read","manifest":self.manifest,"path":path})).await?;serde_json::from_value(value).map_err(|e|e.to_string())}
     }
-    /// Read a browser source within the caller's remaining raw-byte budget.
-    /// The check precedes allocation; a concurrent file growth is checked too.
-    /// This bounds source bytes, not the decoded CAD document's heap.
+    /// Lê uma fonte do navegador dentro do orçamento restante de bytes brutos
+    /// de quem chama. A verificação precede a alocação; um crescimento
+    /// concorrente do arquivo também é verificado. Isso limita os bytes da
+    /// fonte, não o heap do documento CAD decodificado.
     pub async fn read_limited(&self,path:&str,max_bytes:usize)->Result<Vec<u8>> {
         crate::manifest::relative(path)?;
         if max_bytes>64*1024*1024{return Err("Project source read limit exceeds 64 MiB".into());}
@@ -73,7 +74,7 @@ impl Repository {
         #[cfg(not(target_arch="wasm32"))] {match std::fs::symlink_metadata(self.checked(path)?){Ok(_)=>Ok(true),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(false),Err(e)=>Err(e.to_string())}}
         #[cfg(target_arch="wasm32")] {serde_json::from_value(bridge(json!({"op":"exists","manifest":self.manifest,"path":path})).await?).map_err(|e|e.to_string())}
     }
-    /// Hash a saved source without transferring the whole drawing out of OPFS.
+    /// Calcula o hash de uma fonte salva sem transferir o desenho inteiro para fora do OPFS.
     pub async fn content_hash(&self,path:&str)->Result<String> {
         crate::manifest::relative(path)?;
         #[cfg(not(target_arch="wasm32"))] {Ok(crate::hash(&self.read(path).await?))}
@@ -82,7 +83,7 @@ impl Repository {
             let hash=value.as_str().filter(|hash|hash.len()==64&&hash.bytes().all(|b|b.is_ascii_hexdigit())).ok_or("Invalid saved source digest")?;Ok(hash.to_ascii_lowercase())
         }
     }
-    /// Recheck a source without allocating bytes beyond its captured size.
+    /// Verifica de novo uma fonte sem alocar bytes além do tamanho capturado.
     pub async fn content_hash_limited(&self,path:&str,max_bytes:usize)->Result<String>{
         crate::manifest::relative(path)?;
         if max_bytes>64*1024*1024{return Err("Project source read limit exceeds 64 MiB".into());}
@@ -103,9 +104,10 @@ impl Repository {
         }
         Ok(())
     }
-    /// Remove only this repository's manifest at the expected content hash.
-    /// No drawing, SQLite file, catalog, directory or external path is removed.
-    /// Callers keep the session lease and serialize project edits until done.
+    /// Remove só o manifesto deste repositório, no hash de conteúdo esperado.
+    /// Nenhum desenho, arquivo SQLite, catálogo, pasta ou caminho externo é
+    /// removido. Quem chama mantém a concessão (lease) da sessão e serializa as
+    /// edições do projeto até o fim.
     pub async fn remove(&self,path:&str,expected:&str)->Result<()> {
         crate::manifest::relative(path)?;
         if !self.manifest.to_ascii_lowercase().ends_with(".ocep")||!path.to_ascii_lowercase().ends_with(".ocep")||path!=self.filename()?||expected.len()!=64||!expected.bytes().all(|b|b.is_ascii_hexdigit()) {
@@ -124,8 +126,8 @@ impl Repository {
             bridge(json!({"op":"remove","manifest":self.manifest,"path":path,"expected":expected})).await?;Ok(())
         }
     }
-    /// Atomic replacement on native files; OPFS writable.close commits a
-    /// complete replacement. Expected digest detects changes outside session.
+    /// Substituição atômica em arquivos nativos; no OPFS, writable.close confirma
+    /// uma substituição completa. O digest esperado detecta mudanças fora da sessão.
     pub async fn write(&self,path:&str,bytes:&[u8],expected:Option<&str>,create:bool)->Result<()> {
         crate::manifest::relative(path)?;
         #[cfg(not(target_arch="wasm32"))] {
@@ -141,7 +143,7 @@ impl Repository {
             let temp=parent.join(format!(".{}.tmp",crate::guid()?));
             let outcome=(||{let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|e|e.to_string())?;
                 file.write_all(bytes).and_then(|()|file.sync_all()).map_err(|e|e.to_string())?;
-                if create { // publish without replacing an existing destination
+                if create { // publica sem substituir um destino existente
                     std::fs::hard_link(&temp,&path).map_err(|e|e.to_string())?;
                     std::fs::remove_file(&temp).map_err(|e|e.to_string())?;
                 } else {std::fs::rename(&temp,&path).map_err(|e|e.to_string())?;}
@@ -171,8 +173,8 @@ impl Repository {
         #[cfg(not(target_arch="wasm32"))] let lease=self.acquire()?;
         self.preflight_new(&manifest).await?;
         self.database(json!({"op":"create_logical","path":manifest.logical,"owner":manifest.id})).await?;
-        // If interrupted after SQLite creation, never erase it or claim a
-        // successful empty project: the error names the retained data file.
+        // Se interrompido depois da criação do SQLite, nunca o apague nem declare
+        // um projeto vazio bem-sucedido: o erro cita o arquivo de dados mantido.
         let bytes=manifest.bytes()?;
         self.write(self.filename()?,&bytes,None,true).await.map_err(|e|format!("{e}; permanent database retained: {}",manifest.logical))?;
         let mut session=Session{repo:self,manifest,manifest_hash:crate::hash(&bytes),tasks:vec![],#[cfg(not(target_arch="wasm32"))] _lease:lease};
@@ -216,8 +218,8 @@ impl Session {
     pub async fn apply(&mut self,ops:Vec<LogicalOp>)->Result<()> {
         let changed=!ops.is_empty();
         self.repo.logical(&self.manifest,json!({"op":"apply","ops":ops})).await?;
-        // Invalidate before decoding the refreshed rows: external damage to
-        // a task must not keep an old Fresh index after a successful commit.
+        // Invalida antes de decodificar as linhas atualizadas: um dano externo a
+        // uma tarefa não pode manter um índice Fresh antigo após um commit bem-sucedido.
         let mut failures=Vec::new();
         if changed {
             if let Err(error)=self.invalidate_existing_index("Permanent project data changed; rebuild the derived index").await{failures.push(format!("derived index invalidation failed: {error}"));}
@@ -231,8 +233,9 @@ impl Session {
         }
         Ok(())
     }
-    /// Write-ahead task covers JSON/SQLite's distinct commits. An unfinished
-    /// task remains visible and is resumed only through explicit recovery.
+    /// A tarefa de escrita antecipada (write-ahead) cobre os commits distintos
+    /// do JSON e do SQLite. Uma tarefa inacabada continua visível e só é
+    /// retomada por recuperação explícita.
     pub async fn save_manifest(&mut self,mut next:Manifest)->Result<()> {
         if next.id!=self.manifest.id{return Err("Project identity cannot change during editing".into());}
         if next.logical!=self.manifest.logical||next.index!=self.manifest.index {

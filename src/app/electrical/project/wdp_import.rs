@@ -1,5 +1,5 @@
-//! The picker and host oracles share this preparation/publication boundary.
-//! Authorized source paths are unrelated to newly allocated destination paths.
+//! O seletor e os oráculos do hospedeiro compartilham esta fronteira de preparação/publicação.
+//! Os caminhos de origem autorizados não têm relação com os caminhos de destino recém-alocados.
 use super::*;
 use crate::io::transmit;
 use document::Document;
@@ -120,9 +120,9 @@ fn native_file_if_present(
             ).into_owned());
         }
     }
-    // Opening a FIFO/device may block before FD metadata can reject it.
-    // Preserve the FD checks below as well: this preflight is not a claim of
-    // atomic path/descriptor identity against concurrent filesystem writers.
+    // Abrir um FIFO/dispositivo pode bloquear antes que os metadados do FD possam recusá-lo.
+    // Preserve também as verificações de FD abaixo: esta verificação prévia não garante
+    // identidade atômica de caminho/descritor contra gravadores concorrentes no sistema de arquivos.
     let entry =
         std::fs::symlink_metadata(&target).map_err(|e| crate::tf!("WDP source {source}: {e}").into_owned())?;
     if !entry.is_file() {
@@ -577,7 +577,7 @@ pub(super) async fn import_merge(
             crate::t!("Prepared WDP merge source set does not match new sheets and dependencies").into_owned(),
         );
     }
-    // Compare actual author bytes to Session's captured digest, not serialized JSON.
+    // Compara os bytes reais do autor com o digest capturado pela Session, não com o JSON serializado.
     if project::hash(&session.repo.read(session.repo.filename()?).await?) != session.manifest_hash {
         return Err(crate::t!("WDP merge manifest changed outside this session; import refused").into_owned());
     }
@@ -854,7 +854,7 @@ mod tests {
         .unwrap();
         let owner = session.manifest.id.clone();
         let logical = session.manifest.logical.clone();
-        // Valid author JSON bytes deliberately differ from canonical bytes.
+        // Bytes JSON válidos do autor diferem deliberadamente dos bytes canônicos.
         let json = serde_json::to_string(&session.manifest).unwrap() + " \n";
         std::fs::write(dir.path().join("merge.ocep"), json.as_bytes()).unwrap();
         session.manifest_hash = project::hash(json.as_bytes());
@@ -1170,8 +1170,8 @@ mod tests {
             .unwrap();
             return;
         }
-        // Run the dangerous baseline/regression in a killable subprocess,
-        // never a Rust thread which could survive a failing test.
+        // Roda a linha de base/regressão perigosa num subprocesso que pode ser morto,
+        // nunca numa thread do Rust, que poderia sobreviver a um teste que falha.
         let dir = tempfile::Builder::new()
             .prefix("ocs-wdp-fifo-review-")
             .tempdir()
@@ -1213,7 +1213,7 @@ mod tests {
                 break;
             }
             if std::time::Instant::now() >= deadline {
-                // Drop always kills and reaps, including assertion/unwind.
+                // O Drop sempre mata e recolhe o processo, inclusive em assert/unwind.
                 drop(child);
                 panic!("FIFO source blocked; child was killed and reaped after 5 seconds");
             }
@@ -1224,7 +1224,7 @@ mod tests {
             b"fifo-rejected;open-attempts=0",
             "child oracle must actually execute, not merely exit with zero tests"
         );
-        // TempDir removes the private FIFO and evidence on every return.
+        // O TempDir remove o FIFO privado e as evidências em todo retorno.
     }
     fn font_document(reference: &str) -> Document {
         let mut doc = drawing("font fixture", &project::guid().unwrap());
@@ -1362,7 +1362,7 @@ mod tests {
                 .unwrap()
                 .contains("not a regular file")
         );
-        // Existing missing_final... keeps mandatory CAD/image failures fatal.
+        // O missing_final... existente mantém fatais as falhas obrigatórias de CAD/imagem.
     }
     #[test]
     fn provided_opaque_font_changed_after_capture_is_an_integrity_error() {

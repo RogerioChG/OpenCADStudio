@@ -1,36 +1,36 @@
-//! The schematic symbol library. Every symbol becomes a block of the same
-//! name with attribute definitions, the way AutoCAD Electrical's library
-//! symbols are blocks with `TAG1`/`TAG2`, `DESC1..3`, `XREF`, `TERMxx`, ...
+//! A biblioteca de símbolos esquemáticos. Cada símbolo vira um bloco de mesmo
+//! nome com definições de atributo, do jeito que os símbolos da biblioteca do
+//! AutoCAD Electrical são blocos com `TAG1`/`TAG2`, `DESC1..3`, `XREF`, `TERMxx`, ...
 //!
-//! Names follow AutoCAD Electrical's convention:
-//! `H|V` (horizontal or vertical wire flow) + a two-letter type + `1` parent
-//! or `2` child + `1` normally open or `2` normally closed. `HPB11` is a
-//! horizontal normally-open push button that is a parent; `VCR22` a vertical
-//! normally-closed relay contact (a child of a coil).
+//! Os nomes seguem a convenção do AutoCAD Electrical:
+//! `H|V` (fluxo de fio horizontal ou vertical) + um tipo de duas letras + `1` pai
+//! ou `2` filho + `1` normalmente aberto ou `2` normalmente fechado. `HPB11` é um
+//! botão de pressão horizontal normalmente aberto que é pai; `VCR22`, um contato
+//! de relé vertical normalmente fechado (filho de uma bobina).
 //!
-//! Geometry is drawn for horizontal wire flow, wires entering at (0, 0) and
-//! leaving at (`length`, 0); vertical variants are the same drawing turned
-//! a quarter turn clockwise, with the texts kept upright on the right.
+//! A geometria é desenhada para fluxo de fio horizontal, com os fios entrando em
+//! (0, 0) e saindo em (`length`, 0); as variantes verticais são o mesmo desenho
+//! girado um quarto de volta no sentido horário, com os textos mantidos em pé à direita.
 
 use crate::geom::{p, HAlign, Prim, P2};
 
-/// Whether a component owns a tag or borrows its parent's.
+/// Se um componente tem tag própria ou usa a do seu pai.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
-    /// Carries its own tag and lists its children (coils, push buttons).
+    /// Tem tag própria e lista seus filhos (bobinas, botões de pressão).
     Parent,
-    /// Takes a parent's tag (relay and timer contacts, overload contacts).
+    /// Usa a tag de um pai (contatos de relé e temporizador, contatos de sobrecarga).
     Child,
 }
 
-/// A contact's normal state, for cross-references and reports.
+/// O estado normal de um contato, para referências cruzadas e relatórios.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Contact {
     No,
     Nc,
 }
 
-/// The icon menu category a symbol is listed under.
+/// A categoria do menu de ícones em que um símbolo é listado.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Category {
     PushButtons,
@@ -75,39 +75,39 @@ impl Category {
     }
 }
 
-/// One library symbol (horizontal form; see [`Symbol::oriented`]).
+/// Um símbolo da biblioteca (forma horizontal; veja [`Symbol::oriented`]).
 #[derive(Debug, Clone)]
 pub struct Symbol {
-    /// Library name of the horizontal form (`HPB11`).
+    /// Nome na biblioteca da forma horizontal (`HPB11`).
     pub name: &'static str,
-    /// What the icon menu shows.
+    /// O que o menu de ícones mostra.
     pub title: &'static str,
     pub category: Category,
-    /// JIC/NFPA family code used in tags (`PB`, `CR`, ...).
+    /// Código de família JIC/NFPA usado nas tags (`PB`, `CR`, ...).
     pub family_jic: &'static str,
-    /// IEC 81346 letter code (`S`, `K`, ...).
+    /// Código de letra IEC 81346 (`S`, `K`, ...).
     pub family_iec: &'static str,
     pub role: Role,
     pub contact: Option<Contact>,
-    /// The two connection points are one circuit (terminals): a wire number
-    /// passes through.
+    /// Os dois pontos de conexão são um só circuito (bornes): o número de fio
+    /// passa através.
     pub passthrough: bool,
-    /// Distance between the two connection points.
+    /// Distância entre os dois pontos de conexão.
     pub length: f64,
-    /// Default terminal (pin) numbers, `TERM01` and `TERM02`.
+    /// Números de borne (pino) padrão, `TERM01` e `TERM02`.
     pub pins: [&'static str; 2],
     draw: fn() -> Vec<Prim>,
 }
 
-/// Attribute tags the symbols carry, with their visibility.
+/// Etiquetas de atributo que os símbolos carregam, com sua visibilidade.
 pub const HIDDEN_ATTRS: [&str; 6] = ["MFG", "CAT", "ASSYCODE", "INST", "LOC", "RATING1"];
 
-/// Text heights of the symbols' attributes, in symbol units.
+/// Alturas de texto dos atributos dos símbolos, em unidades do símbolo.
 pub const TAG_H: f64 = 2.5;
 pub const SMALL_H: f64 = 1.8;
 pub const PIN_H: f64 = 1.5;
 
-/// One attribute definition of a symbol block.
+/// Uma definição de atributo de um bloco de símbolo.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AttrDef {
     pub tag: String,
@@ -118,8 +118,8 @@ pub struct AttrDef {
     pub default: String,
 }
 
-/// A symbol in one orientation: block name, geometry, connection points and
-/// attribute definitions, all relative to the insertion point.
+/// Um símbolo numa orientação: nome do bloco, geometria, pontos de conexão e
+/// definições de atributo, tudo relativo ao ponto de inserção.
 #[derive(Debug, Clone)]
 pub struct Oriented {
     pub block: String,
@@ -130,7 +130,7 @@ pub struct Oriented {
 }
 
 impl Symbol {
-    /// The family code tags use under `iec`.
+    /// O código de família que as tags usam sob `iec`.
     pub fn family(&self, iec: bool) -> &'static str {
         if iec {
             self.family_iec
@@ -139,7 +139,7 @@ impl Symbol {
         }
     }
 
-    /// The tag attribute: children show their parent's tag in `TAG2`.
+    /// O atributo de tag: os filhos mostram a tag do pai em `TAG2`.
     pub fn tag_attr(&self) -> &'static str {
         match self.role {
             Role::Parent => "TAG1",
@@ -147,12 +147,12 @@ impl Symbol {
         }
     }
 
-    /// The vertical form's name (`VPB11`).
+    /// O nome da forma vertical (`VPB11`).
     pub fn vertical_name(&self) -> String {
         format!("V{}", &self.name[1..])
     }
 
-    /// The symbol drawn for horizontal or vertical wire flow.
+    /// O símbolo desenhado para fluxo de fio horizontal ou vertical.
     pub fn oriented(&self, vertical: bool) -> Oriented {
         let l = self.length;
         let base = (self.draw)();
@@ -170,29 +170,30 @@ impl Symbol {
 }
 
 impl Symbol {
-    /// Whether this parent has children in the library (it then shows the
-    /// `XREFNO` / `XREFNC` cross-reference pair).
+    /// Se este pai tem filhos na biblioteca (então ele mostra o par de
+    /// referências cruzadas `XREFNO` / `XREFNC`).
     pub fn has_children(&self) -> bool {
         self.role == Role::Parent && library().iter().any(|s| s.role == Role::Child && s.family_jic == self.family_jic)
     }
 
-    /// Whether this is a coil whose contacts are drawn as its children
-    /// (relay, timer and motor-starter coils). A motor, a pilot light or a
-    /// breaker is a parent without contacts, whatever its family letter.
+    /// Se é uma bobina cujos contatos são desenhados como seus filhos
+    /// (bobinas de relé, temporizador e contator de partida de motor). Um motor,
+    /// uma lâmpada sinalizadora ou um disjuntor é um pai sem contatos, seja qual
+    /// for a letra da família.
     pub fn is_coil(&self) -> bool {
         self.role == Role::Parent && self.contact.is_none() && COIL_FAMILIES_JIC.contains(&self.family_jic)
     }
 
-    /// The connection-point attributes (`X?TERMnn`): the digit is the side a
-    /// wire comes from — 4 left, 1 right, 2 top, 8 bottom.
+    /// Os atributos de ponto de conexão (`X?TERMnn`): o dígito é o lado de onde
+    /// o fio vem — 4 esquerda, 1 direita, 2 cima, 8 baixo.
     pub fn connection_tags(&self, vertical: bool) -> [String; 2] {
         let (a, b) = if vertical { ('2', '8') } else { ('4', '1') };
         let second = if self.category == Category::Terminals { "01" } else { "02" };
         [format!("X{a}TERM01"), format!("X{b}TERM{second}")]
     }
 
-    /// Where the pin numbers go: beside each lead, or, when the body is in
-    /// the way there, above it (horizontal) or left of it (vertical).
+    /// Onde ficam os números de pino: ao lado de cada terminal, ou, quando o corpo
+    /// atrapalha ali, acima dele (horizontal) ou à esquerda dele (vertical).
     fn pin_label_spots(&self, vertical: bool, prims: &[Prim], ext: Rect) -> [(P2, HAlign); 2] {
         let l = self.length;
         let mut spots = if vertical {
@@ -219,9 +220,9 @@ impl Symbol {
         let mut attrs = Vec::new();
         let ext = extents(prims);
         let pin_pos = self.pin_label_spots(vertical, prims, ext);
-        // The tag above (horizontal) or right of (vertical) the symbol;
-        // cross-references and descriptions under it, clear of the body and
-        // the pin numbers.
+        // A tag acima (horizontal) ou à direita (vertical) do símbolo;
+        // referências cruzadas e descrições abaixo dela, longe do corpo e
+        // dos números de pino.
         let (tag_at, under, align) = if vertical {
             let x = if terminal { 2.5 } else { 4.0f64.max(ext.x1 + 1.5) };
             (p(x, -l / 2.0 + 0.5), p(x, -l / 2.0 - TAG_H * 0.9), HAlign::Left)
@@ -244,7 +245,7 @@ impl Symbol {
                 y -= step;
             }
             Role::Parent if self.has_children() => {
-                // Two columns under the symbol: NO references, NC references.
+                // Duas colunas sob o símbolo: referências NA, referências NF.
                 if vertical {
                     attrs.push(vis("XREFNO", p(under.x, y), SMALL_H, HAlign::Left));
                     attrs.push(vis("XREFNC", p(under.x, y - step), SMALL_H, HAlign::Left));
@@ -261,11 +262,11 @@ impl Symbol {
             attrs.push(vis(d, p(under.x, y), SMALL_H, align));
             y -= step;
         }
-        // Connection points (invisible, value = nothing) and pin numbers.
+        // Pontos de conexão (invisíveis, valor = nada) e números de pino.
         let pins = if vertical { [p(0.0, 0.0), p(0.0, -l)] } else { [p(0.0, 0.0), p(l, 0.0)] };
         let [c0, c1] = self.connection_tags(vertical);
-        // Left-aligned: a reader that recomputes a justified text's insertion
-        // point from its width would move the connection point.
+        // Alinhados à esquerda: um leitor que recalcula o ponto de inserção de
+        // um texto justificado a partir da largura moveria o ponto de conexão.
         attrs.push(AttrDef { tag: c0, at: pins[0], h: PIN_H * 0.5, align: HAlign::Left, visible: false, default: String::new() });
         attrs.push(AttrDef { tag: c1, at: pins[1], h: PIN_H * 0.5, align: HAlign::Left, visible: false, default: String::new() });
         if terminal {
@@ -286,9 +287,9 @@ impl Symbol {
     }
 }
 
-// ── Layout of the attributes around the drawing ──────────────────────────
+// ── Disposição dos atributos em volta do desenho ─────────────────────────
 
-/// An axis-aligned box.
+/// Uma caixa alinhada aos eixos.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Rect {
     x0: f64,
@@ -303,7 +304,7 @@ impl Rect {
     }
 }
 
-/// The box a text takes, estimated from its height (a margin included).
+/// A caixa que um texto ocupa, estimada pela altura (com uma margem).
 fn text_box(at: P2, h: f64, text: &str, align: HAlign) -> Rect {
     let w = text.chars().count() as f64 * h * 0.9 + 0.3;
     let x0 = match align {
@@ -314,7 +315,7 @@ fn text_box(at: P2, h: f64, text: &str, align: HAlign) -> Rect {
     Rect { x0, y0: at.y - 0.2, x1: x0 + w, y1: at.y + h + 0.2 }
 }
 
-/// Points along a primitive, no more than 0.1 apart (a text's box corners).
+/// Pontos ao longo de uma primitiva, a no máximo 0.1 entre si (os cantos da caixa de um texto).
 fn sample(q: &Prim) -> Vec<P2> {
     let seg = |a: P2, b: P2| {
         let n = ((a.dist(b) / 0.1).ceil() as usize).max(1);
@@ -340,7 +341,7 @@ fn sample(q: &Prim) -> Vec<P2> {
     }
 }
 
-/// The extent of a drawing (the wire axis included).
+/// A extensão de um desenho (incluindo o eixo do fio).
 fn extents(prims: &[Prim]) -> Rect {
     let mut r = Rect { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 };
     for q in prims.iter().flat_map(sample) {
@@ -349,25 +350,25 @@ fn extents(prims: &[Prim]) -> Rect {
     r
 }
 
-/// Whether no line of the drawing runs through `r`.
+/// Se nenhuma linha do desenho passa por `r`.
 fn clear(prims: &[Prim], r: Rect) -> bool {
     !prims.iter().flat_map(sample).any(|q| r.contains(q))
 }
 
-// ── Drawings (horizontal, length 10 unless stated) ───────────────────────
+// ── Desenhos (horizontais, comprimento 10 salvo indicação) ───────────────
 
 fn leads(a: f64, b: f64, l: f64) -> Vec<Prim> {
     vec![Prim::line(0.0, 0.0, a, 0.0), Prim::line(b, 0.0, l, 0.0)]
 }
 
-/// Normally-open contact: the blade lifted off the fixed contact.
+/// Contato normalmente aberto: a lâmina erguida do contato fixo.
 fn contact_no() -> Vec<Prim> {
     let mut v = leads(3.0, 7.0, 10.0);
     v.push(Prim::line(3.0, 0.0, 7.4, 2.4));
     v
 }
 
-/// Normally-closed contact: the blade resting across the fixed contact's stub.
+/// Contato normalmente fechado: a lâmina apoiada sobre a ponta do contato fixo.
 fn contact_nc() -> Vec<Prim> {
     let mut v = leads(3.0, 7.0, 10.0);
     v.push(Prim::line(7.0, 0.0, 7.0, -2.0));
@@ -375,7 +376,7 @@ fn contact_nc() -> Vec<Prim> {
     v
 }
 
-/// The push button head above `(x, y_from)`.
+/// A cabeça do botão de pressão acima de `(x, y_from)`.
 fn push_head(x: f64, y_from: f64) -> Vec<Prim> {
     vec![
         Prim::line(x, y_from, x, 3.8),
@@ -436,7 +437,7 @@ fn timer_coil() -> Vec<Prim> {
     v
 }
 
-/// Contact with the delayed-action arc (on-delay timer contact).
+/// Contato com o arco de ação retardada (contato de temporizador com retardo na energização).
 fn timed(no: bool) -> Vec<Prim> {
     let mut v = if no { contact_no() } else { contact_nc() };
     let x = if no { 5.2 } else { 5.4 };
@@ -537,17 +538,17 @@ macro_rules! sym {
     };
 }
 
-/// JIC families of the library's coils (see [`Symbol::is_coil`]).
+/// Famílias JIC das bobinas da biblioteca (veja [`Symbol::is_coil`]).
 const COIL_FAMILIES_JIC: [&str; 3] = ["CR", "TD", "M"];
 
-/// Type codes (block name characters 2–3) of AutoCAD Electrical's coil
-/// symbols: control relays, timers and motor starters.
+/// Códigos de tipo (caracteres 2–3 do nome do bloco) dos símbolos de bobina do
+/// AutoCAD Electrical: relés de comando, temporizadores e contatores de partida.
 pub const COIL_TYPE_CODES: [&str; 4] = ["CR", "TD", "TR", "MS"];
 
 const NO: Option<Contact> = Some(Contact::No);
 const NC: Option<Contact> = Some(Contact::Nc);
 
-/// Every symbol of the library, in icon-menu order.
+/// Todos os símbolos da biblioteca, na ordem do menu de ícones.
 pub fn library() -> &'static [Symbol] {
     static LIB: std::sync::OnceLock<Vec<Symbol>> = std::sync::OnceLock::new();
     LIB.get_or_init(|| {
@@ -620,8 +621,8 @@ fn td_nc() -> Vec<Prim> {
     timed(false)
 }
 
-/// The symbol named `name` (either orientation's name) and whether that
-/// name is the vertical form.
+/// O símbolo chamado `name` (nome de qualquer das orientações) e se esse
+/// nome é o da forma vertical.
 pub fn find(name: &str) -> Option<(&'static Symbol, bool)> {
     let upper = name.trim().to_ascii_uppercase();
     let (vertical, rest) = match upper.as_bytes().first() {
@@ -632,8 +633,8 @@ pub fn find(name: &str) -> Option<(&'static Symbol, bool)> {
     library().iter().find(|s| &s.name[1..] == rest).map(|s| (s, vertical))
 }
 
-/// The children a parent symbol's family uses: the contacts offered after a
-/// coil or push button is placed.
+/// Os filhos que a família de um símbolo pai usa: os contatos oferecidos depois
+/// que uma bobina ou um botão de pressão é inserido.
 pub fn children_of(parent: &Symbol) -> Vec<&'static Symbol> {
     library()
         .iter()
@@ -641,17 +642,17 @@ pub fn children_of(parent: &Symbol) -> Vec<&'static Symbol> {
         .collect()
 }
 
-/// What a block's name says about it under AutoCAD Electrical's naming
-/// convention, for blocks that are not in this library (symbols drawn in
-/// AutoCAD Electrical and opened here).
+/// O que o nome de um bloco diz sobre ele pela convenção de nomes do AutoCAD
+/// Electrical, para blocos que não estão nesta biblioteca (símbolos desenhados
+/// no AutoCAD Electrical e abertos aqui).
 #[derive(Debug, Clone, PartialEq)]
 pub struct BlockInfo {
     pub vertical: bool,
     pub role: Role,
     pub contact: Option<Contact>,
-    /// A `0` third character: the wire number passes through (terminals).
+    /// Um terceiro caractere `0`: o número de fio passa através (bornes).
     pub passthrough: bool,
-    /// Characters 2–3, the family type (`CR`, `PB`, `T0`).
+    /// Caracteres 2–3, o tipo da família (`CR`, `PB`, `T0`).
     pub type_code: String,
 }
 
@@ -659,7 +660,7 @@ pub fn classify(block: &str) -> Option<BlockInfo> {
     if let Some((s, vertical)) = find(block) {
         return Some(BlockInfo { vertical, role: s.role, contact: s.contact, passthrough: s.passthrough, type_code: s.name[1..3].to_string() });
     }
-    // Signal arrows (`HA?S*`, `HA?D*`) are not components.
+    // Setas de sinal (`HA?S*`, `HA?D*`) não são componentes.
     if crate::signals::signal_kind(block).is_some() {
         return None;
     }
@@ -700,7 +701,7 @@ mod tests {
         assert!(find("XCR1").is_none());
     }
 
-    /// No visible text of a symbol runs over its drawing.
+    /// Nenhum texto visível de um símbolo passa por cima do seu desenho.
     #[test]
     fn texts_stay_off_the_drawing() {
         for s in library() {
@@ -709,12 +710,12 @@ mod tests {
                 for a in o.attrs.iter().filter(|a| a.visible) {
                     let sample = if a.default.is_empty() { "K100" } else { a.default.as_str() };
                     let r = text_box(a.at, a.h, sample, a.align);
-                    // Pins and texts at the leads may touch the wire axis.
+                    // Pinos e textos nos terminais podem tocar o eixo do fio.
                     let body: Vec<Prim> = o.prims.iter().filter(|q| !matches!(q, Prim::Line { a: x, b: y } if (x.y == 0.0 && y.y == 0.0) || (x.x == 0.0 && y.x == 0.0))).cloned().collect();
                     let r = if a.tag.starts_with("TERM") { r } else { Rect { y0: r.y0 + 0.2, y1: r.y1 - 0.2, ..r } };
                     assert!(clear(&body, r), "{} {}: {} at {:?}", o.block, if vertical { "V" } else { "H" }, a.tag, a.at);
                 }
-                // Connection points are left-aligned so readers keep them put.
+                // Pontos de conexão são alinhados à esquerda para que os leitores não os movam.
                 assert!(o.attrs.iter().filter(|a| a.tag.starts_with('X') && a.tag.contains("TERM")).all(|a| a.align == HAlign::Left && !a.visible));
             }
         }
@@ -754,7 +755,7 @@ mod tests {
     fn vertical_geometry_runs_downwards() {
         let (s, _) = find("HPB11").unwrap();
         let o = s.oriented(true);
-        // The left lead (0,0)-(3,0) becomes (0,0)-(0,-3).
+        // O terminal esquerdo (0,0)-(3,0) vira (0,0)-(0,-3).
         assert!(o.prims.contains(&Prim::line(0.0, 0.0, 0.0, -3.0)));
     }
 }

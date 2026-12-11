@@ -1,5 +1,5 @@
-//! CAD-aware packaging. The domain owns SQL snapshots and task remapping;
-//! this layer prepares deterministic worker-decoded CAD images for callbacks.
+//! Empacotamento ciente de CAD. O domínio cuida dos instantâneos SQL e do remapeamento de tarefas;
+//! esta camada prepara imagens de CAD determinísticas, decodificadas pelo worker, para os callbacks.
 use super::*;
 use crate::io::transmit;
 use document::Document;
@@ -27,8 +27,8 @@ fn token(value: &str) -> String {
         value.into()
     }
 }
-/// A copy may be restored on a different desktop OS. Reject names which the
-/// relative-path guard alone permits but Windows/Unix cannot publish safely.
+/// Uma cópia pode ser restaurada em outro sistema operacional de desktop. Recusa nomes que a
+/// guarda de caminho relativo sozinha permite, mas que Windows/Unix não conseguem publicar com segurança.
 fn validate_output_path(path: &str) -> Result<(), String> {
     project::manifest::relative(path)?;
     if path.to_lowercase().starts_with("project.ocep/") {
@@ -190,9 +190,9 @@ struct Image {
     doc: Document,
 }
 
-/// Match the domain's lossless Update recognition. A future payload may have
-/// familiar fields containing bytes which are not CAD images: do not decode
-/// or silently drop those fields while preserving its task as opaque.
+/// Acompanha o reconhecimento sem perdas de Update do domínio. Um payload futuro pode ter
+/// campos conhecidos contendo bytes que não são imagens de CAD: não decodifique
+/// nem descarte em silêncio esses campos ao preservar a tarefa dele como opaca.
 fn known_update(session: &Session, task: &db::PendingTask) -> Option<project::updates::Update> {
     let update: project::updates::Update = serde_json::from_str(&task.payload).ok()?;
     if serde_json::to_value(&update).ok()?

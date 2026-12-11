@@ -1,4 +1,4 @@
-//! Portable, bounded project packages. Never extract arbitrary ZIP paths.
+//! Pacotes de projeto portáteis e limitados. Nunca extrai caminhos ZIP arbitrários.
 use std::{collections::BTreeMap,io::{Cursor,Read,Write}};
 use serde_json::json;
 use crate::{Manifest,Repository,Session,Result};
@@ -57,13 +57,13 @@ impl Repository {
         for path in manifest.sheets.iter().map(|s|&s.path).chain(manifest.dependencies.iter()) {self.write(path,files.get(path).ok_or("Missing project file")?,None,true).await?;}
         self.write(self.filename()?,&manifest.bytes()?,None,true).await?;self.load(#[cfg(not(target_arch="wasm32"))] lease).await
     }
-    /// Restore into an empty destination, preserving source identity. A copy
-    /// can then explicitly get a new project ID through copy_independent.
+    /// Restaura num destino vazio, preservando a identidade da origem. Uma cópia
+    /// pode depois receber explicitamente um novo ID de projeto via copy_independent.
     pub async fn restore(self,bytes:&[u8])->Result<Session> {
         let mut files=decode(bytes)?;
         let manifest=Manifest::parse(files.get("project.ocep").ok_or("Missing project manifest")?)?;
         #[cfg(not(target_arch="wasm32"))] let lease=self.acquire()?;
-        // Do not overwrite a project, even one whose permanent DB is missing.
+        // Não sobrescreve um projeto, nem mesmo um cujo BD permanente esteja ausente.
         self.preflight_new(&manifest).await?;
         let logical=files.remove(&manifest.logical).ok_or("Missing permanent database")?;
         self.database(json!({"op":"import","path":manifest.logical,"kind":"logical","bytes":logical})).await?;
@@ -75,8 +75,8 @@ impl Repository {
             let info=self.database(json!({"op":"catalog","path":catalog.path,"command":{"op":"info"}})).await?;
             if info["catalog_id"]!=json!(catalog.id){return Err("Package catalog identity mismatch".into());}
         }
-        // Only manifest-declared files are published; never extract unknown
-        // extra entries, lock files or an untrusted derived index.
+        // Só os arquivos declarados no manifesto são publicados; nunca extrai entradas
+        // extras desconhecidas, arquivos de trava nem um índice derivado não confiável.
         for path in manifest.sheets.iter().map(|s|&s.path).chain(manifest.dependencies.iter()) {
             self.write(path,files.get(path).ok_or("Missing project dependency")?,None,true).await?;
         }

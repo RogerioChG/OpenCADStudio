@@ -1,9 +1,9 @@
-//! Stable identifiers for projects, catalogs, devices, functions, sheets and
-//! drawing representations.
+//! Identificadores estáveis de projetos, catálogos, dispositivos, funções, folhas e
+//! representações no desenho.
 //!
-//! The store never invents GUIDs: callers generate them (the drawing side
-//! already writes `ID=<GUID>` into XDATA, plan F0.2) and the store keeps them
-//! unchanged. Handles and tags are never keys (plan §5.3.1).
+//! O armazenamento nunca inventa GUIDs: os chamadores os geram (o lado do desenho
+//! já grava `ID=<GUID>` no XDATA, plano F0.2) e o armazenamento os mantém
+//! inalterados. Handles e tags nunca são chaves (plano §5.3.1).
 
 use std::fmt;
 use std::str::FromStr;
@@ -12,16 +12,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::StoreError;
 
-/// A 128-bit identifier kept in canonical text form: lowercase, hyphenated
-/// `8-4-4-4-12` hex. Parsing accepts upper case and surrounding braces
-/// (`{...}`, the form ACADE and Windows tools write), so the same identifier
-/// always compares equal and sorts the same in every backend.
+/// Um identificador de 128 bits guardado na forma de texto canônica: hexa minúsculo
+/// com hífens `8-4-4-4-12`. A análise aceita maiúsculas e chaves ao redor
+/// (`{...}`, a forma que o ACADE e as ferramentas do Windows gravam), de modo que o
+/// mesmo identificador sempre compara igual e ordena igual em todo backend.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Guid(String);
 
 impl Guid {
-    /// Parses and normalizes `text`.
+    /// Analisa e normaliza `text`.
     pub fn parse(text: &str) -> Result<Self, StoreError> {
         let trimmed = text.trim();
         let inner = trimmed
@@ -40,7 +40,7 @@ impl Guid {
         Ok(Self(inner.to_ascii_lowercase()))
     }
 
-    /// Builds a GUID from its 128-bit value (big-endian text order).
+    /// Monta um GUID a partir do seu valor de 128 bits (ordem de texto big-endian).
     pub fn from_u128(value: u128) -> Self {
         let hex = format!("{value:032x}");
         Self(format!(
@@ -53,7 +53,7 @@ impl Guid {
         ))
     }
 
-    /// The canonical text form.
+    /// A forma de texto canônica.
     pub fn as_str(&self) -> &str {
         &self.0
     }

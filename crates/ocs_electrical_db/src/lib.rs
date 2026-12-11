@@ -1,31 +1,31 @@
-//! Storage for OpenCAD Studio's Electrical projects (plan F0.7, §5.1, §5.3).
+//! Armazenamento dos projetos da Elétrica do OpenCAD Studio (plano F0.7, §5.1, §5.3).
 //!
-//! Three databases, three contracts ([`store`]):
+//! Três bancos de dados, três contratos ([`store`]):
 //!
-//! - [`LogicalStore`]: the **permanent** logical project database
-//!   (`<project>.ocep.data.db`) — devices and functions with stable GUIDs,
-//!   unplaced functions, part assignments, recoverable cross-file tasks,
-//!   message decisions, project properties. Source of truth; never a cache.
-//! - [`CatalogStore`]: a **permanent** part catalog (`catalogo.db`) —
-//!   manufacturer, catalog number, description, attributes (base for F4).
-//! - [`IndexStore`]: the **derived** project index (`<project>.ocep.db`) —
-//!   rebuildable from the manifest, the drawings, the logical database and
-//!   the catalogs; may be discarded at any time.
+//! - [`LogicalStore`]: o banco de dados lógico **permanente** do projeto
+//!   (`<project>.ocep.data.db`) — dispositivos e funções com GUIDs estáveis,
+//!   funções não inseridas, atribuições de peças, tarefas recuperáveis entre arquivos,
+//!   decisões sobre mensagens, propriedades do projeto. Fonte da verdade; nunca um cache.
+//! - [`CatalogStore`]: um catálogo de peças **permanente** (`catalogo.db`) —
+//!   fabricante, número de catálogo, descrição, atributos (base para a F4).
+//! - [`IndexStore`]: o índice **derivado** do projeto (`<project>.ocep.db`) —
+//!   reconstruível a partir do manifesto, dos desenhos, do banco de dados lógico e
+//!   dos catálogos; pode ser descartado a qualquer momento.
 //!
-//! Every store reports its [`DataClass`] and [`Durability`] through
-//! [`Store`], and every stored field has one declared authority
+//! Cada armazenamento informa sua [`DataClass`] e sua [`Durability`] via
+//! [`Store`], e cada campo armazenado tem uma autoridade declarada
 //! ([`model::FIELD_AUTHORITY`]).
 //!
 //! Backends:
 //!
-//! - [`sqlite`] (desktop and wasm32): `rusqlite` with SQLite,
-//!   versioned schemas, migrations with backup, transaction and rollback.
-//! - [`memory`]: tests and temporary sessions, with versioned snapshots.
-//! - `web` (built by `web/sqlite-worker`): SQLite's OPFS VFS in a dedicated worker. No browser
-//!   database opens before OPFS initialization, and no memory fallback.
+//! - [`sqlite`] (desktop e wasm32): `rusqlite` com SQLite,
+//!   esquemas versionados, migrações com cópia de segurança, transação e reversão.
+//! - [`memory`]: testes e sessões temporárias, com instantâneos versionados.
+//! - `web` (gerado por `web/sqlite-worker`): o VFS OPFS do SQLite num worker dedicado. Nenhum
+//!   banco de dados do navegador abre antes da inicialização do OPFS, e não há alternativa em memória.
 //!
-//! The crate has no UI and no CAD dependency; the app wires it into projects
-//! in F1.
+//! O crate não tem interface nem dependência de CAD; o app o liga aos projetos
+//! na F1.
 
 pub mod error;
 pub mod guid;

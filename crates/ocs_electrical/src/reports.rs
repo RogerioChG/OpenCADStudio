@@ -1,10 +1,10 @@
-//! Reports (AEREPORTS): each one a header and rows, written as CSV or drawn
-//! as a table by the host.
+//! Relatórios (AEREPORTS): cada um é um cabeçalho e linhas, gravados como CSV ou
+//! desenhados como tabela pelo hospedeiro.
 
 use crate::model::{Network, Schematic};
 use crate::symbols::Role;
 
-/// The report kinds.
+/// Os tipos de relatório.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReportKind {
     BillOfMaterials,
@@ -43,7 +43,7 @@ impl ReportKind {
     }
 }
 
-/// A report: column titles and rows.
+/// Um relatório: títulos das colunas e linhas.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Report {
     pub kind: ReportKind,
@@ -63,7 +63,7 @@ fn strs(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
 
-/// Sort key that orders `K2` before `K10`.
+/// Chave de ordenação que põe `K2` antes de `K10`.
 fn natural(s: &str) -> (String, u64, String) {
     let alpha: String = s.chars().take_while(|c| !c.is_ascii_digit()).collect();
     let rest = &s[alpha.len()..];
@@ -83,7 +83,7 @@ impl Report {
         }
     }
 
-    /// The report as CSV (RFC 4180 quoting).
+    /// O relatório como CSV (aspas conforme RFC 4180).
     pub fn to_csv(&self) -> String {
         let q = |f: &String| {
             if f.contains([',', '"', '\n']) {
@@ -100,7 +100,7 @@ impl Report {
         out
     }
 
-    /// The report as aligned text for the command line.
+    /// O relatório como texto alinhado para a linha de comando.
     pub fn to_text(&self) -> String {
         let cols = self.header.len();
         let mut w = vec![0usize; cols];
@@ -120,8 +120,8 @@ impl Report {
 }
 
 fn bom(s: &Schematic) -> Report {
-    // One order line per (manufacturer, catalog); parts with neither are
-    // grouped by symbol so they still show up.
+    // Uma linha de pedido por (fabricante, catálogo); peças sem nenhum dos dois são
+    // agrupadas pelo símbolo para ainda aparecerem.
     let mut lines: Vec<(String, String, String, Vec<String>, String)> = Vec::new();
     for c in s.components.iter().filter(|c| c.role == Role::Parent) {
         let key_cat = if c.mfg.is_empty() && c.cat.is_empty() { format!("({})", c.symbol) } else { c.cat.clone() };
@@ -178,7 +178,7 @@ fn wires(s: &Schematic) -> Report {
         let names = net_ends(s, net);
         let number = numbers[k].clone().unwrap_or_default();
         let layer = net.wires.first().map(|w| s.wires[*w].layer.clone()).unwrap_or_default();
-        // A chain of connections: each consecutive pair of ends is a wire.
+        // Uma cadeia de ligações: cada par consecutivo de pontas é um fio.
         if names.len() < 2 {
             rows.push(vec![dash(&number), names.first().cloned().unwrap_or_else(|| "-".into()), "-".into(), layer]);
             continue;
@@ -191,7 +191,7 @@ fn wires(s: &Schematic) -> Report {
     Report { kind: ReportKind::WireFromTo, header: strs(&["WIRENO", "FROM", "TO", "WIRE LAYER"]), rows }
 }
 
-/// The component ends of a network, left to right then top to bottom.
+/// As pontas de componente de uma rede, da esquerda para a direita e depois de cima para baixo.
 fn net_ends(s: &Schematic, net: &Network) -> Vec<String> {
     let mut ends: Vec<(f64, f64, String)> = net
         .pins

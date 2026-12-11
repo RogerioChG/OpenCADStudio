@@ -1,9 +1,9 @@
-//! One contract battery, run against every backend.
+//! Uma bateria de contrato, executada contra todo backend.
 //!
-//! Each backend supplies a [`Harness`] that creates stores and "reopens"
-//! them: the memory harness round-trips through a snapshot, the SQLite
-//! harness closes the file and opens it again. A test passes on one backend
-//! only if it passes on all of them.
+//! Cada backend fornece um [`Harness`] que cria armazenamentos e os
+//! "reabre": o harness de memória faz ida e volta por um instantâneo, o
+//! harness SQLite fecha o arquivo e o abre de novo. Um teste só passa em um
+//! backend se passar em todos eles.
 
 use ocs_electrical_db::*;
 
@@ -112,7 +112,7 @@ impl Harness for SqliteHarness {
 }
 
 // ---------------------------------------------------------------------------
-// Fixtures
+// Fixtures (dados de teste)
 // ---------------------------------------------------------------------------
 
 fn device(n: u128, refdes: &str, main: Option<u128>) -> Device {
@@ -189,7 +189,7 @@ fn logical_snapshot(store: &impl LogicalStore) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Logical store
+// Armazenamento lógico
 // ---------------------------------------------------------------------------
 
 fn logical_round_trip_survives_reopen<H: Harness>(h: &mut H) {
@@ -224,7 +224,7 @@ fn logical_round_trip_survives_reopen<H: Harness>(h: &mut H) {
                 key: "title".into(),
                 value: Some("Planta Á".into()),
             },
-            // Device before its main function, in one batch.
+            // Dispositivo antes da sua função principal, num mesmo lote.
             LogicalOp::PutDevice(device(1, "-K1", Some(2))),
             LogicalOp::PutFunction(function(2, Some(1), Placement::Unplaced)),
             LogicalOp::PutFunction(Function {
@@ -313,14 +313,14 @@ fn logical_dependents_are_explicit<H: Harness>(h: &mut H) {
         ])
         .unwrap();
 
-    // Function names a missing device.
+    // A função aponta para um dispositivo inexistente.
     assert!(matches!(
         store.apply(&[LogicalOp::PutFunction(function(3, Some(77), Placement::Unplaced))]),
         Err(StoreError::Conflict(_))
     ));
-    // Device with functions cannot go.
+    // Um dispositivo com funções não pode sair.
     assert!(matches!(store.apply(&[LogicalOp::DeleteDevice(g(1))]), Err(StoreError::Conflict(_))));
-    // Deleting the function first, in the same batch, is allowed; parts go with the device.
+    // Apagar a função antes, no mesmo lote, é permitido; as peças saem junto com o dispositivo.
     store
         .apply(&[LogicalOp::DeleteFunction(g(2)), LogicalOp::DeleteDevice(g(1))])
         .unwrap();
@@ -338,7 +338,7 @@ fn logical_dependents_are_explicit<H: Harness>(h: &mut H) {
     ] {
         assert!(matches!(store.apply(&[op]), Err(StoreError::NotFound { .. })));
     }
-    // Removing an absent property is not an error.
+    // Remover uma propriedade ausente não é erro.
     store
         .apply(&[LogicalOp::SetProperty {
             key: "absent".into(),
@@ -391,7 +391,7 @@ fn part_assignments_are_validated<H: Harness>(h: &mut H) {
     assert!(store.part_assignments(&g(1)).unwrap().is_empty());
 }
 
-/// Reviewer repro 1: a device naming a main function that does not exist.
+/// Reprodução 1 do revisor: um dispositivo que aponta uma função principal inexistente.
 fn main_function_must_exist<H: Harness>(h: &mut H) {
     let mut store = h.logical(&g(100));
     let error = store
@@ -400,7 +400,7 @@ fn main_function_must_exist<H: Harness>(h: &mut H) {
     assert!(matches!(error, StoreError::Conflict(_)), "{error:?}");
     assert!(store.devices().unwrap().is_empty(), "the batch must leave nothing behind");
 
-    // A main function of another device is refused too.
+    // Uma função principal de outro dispositivo também é recusada.
     store
         .apply(&[
             LogicalOp::PutDevice(device(1, "-K1", None)),
@@ -415,11 +415,11 @@ fn main_function_must_exist<H: Harness>(h: &mut H) {
     assert_eq!(store.device(&g(1)).unwrap().unwrap().main_function, None);
 }
 
-/// Reviewer repro 2: the main function leaves its device without another
-/// being elected.
+/// Reprodução 2 do revisor: a função principal deixa seu dispositivo sem
+/// que outra seja eleita.
 fn main_function_cannot_leave_its_device<H: Harness>(h: &mut H) {
     let mut store = h.logical(&g(100));
-    // Function before its device's election, in one batch.
+    // A função antes da eleição do seu dispositivo, num mesmo lote.
     store
         .apply(&[
             LogicalOp::PutDevice(device(1, "-K1", None)),
@@ -440,7 +440,7 @@ fn main_function_cannot_leave_its_device<H: Harness>(h: &mut H) {
     assert!(matches!(store.apply(&[LogicalOp::DeleteFunction(g(2))]), Err(StoreError::Conflict(_))));
     assert_eq!(logical_snapshot(&store), before);
 
-    // Electing another main function in the same batch makes both legal.
+    // Eleger outra função principal no mesmo lote torna ambas válidas.
     store
         .apply(&[
             LogicalOp::PutFunction(function(3, Some(1), Placement::Unplaced)),
@@ -457,7 +457,7 @@ fn main_function_cannot_leave_its_device<H: Harness>(h: &mut H) {
 }
 
 // ---------------------------------------------------------------------------
-// Catalog
+// Catálogo
 // ---------------------------------------------------------------------------
 
 fn catalog_round_trip_and_revision<H: Harness>(h: &mut H) {
@@ -473,7 +473,7 @@ fn catalog_round_trip_and_revision<H: Harness>(h: &mut H) {
         ])
         .unwrap();
     catalog.apply(&[CatalogOp::SetName("Genérico".into())]).unwrap();
-    catalog.apply(&[]).unwrap(); // empty batch: no revision bump
+    catalog.apply(&[]).unwrap(); // lote vazio: sem incremento de revisão
 
     let mut catalog = h.reopen_catalog(catalog);
     let info = catalog.catalog_info().unwrap();
@@ -481,7 +481,7 @@ fn catalog_round_trip_and_revision<H: Harness>(h: &mut H) {
     assert_eq!(catalog.part_count().unwrap(), 3);
     assert_eq!(catalog.part(&g(3)).unwrap(), Some(part(3, "Zeta", "PB-1", "PB", "Push button, green")));
 
-    // Duplicate (manufacturer, catalog, assembly code) under another GUID.
+    // Duplicata (fabricante, catálogo, código de montagem) sob outro GUID.
     let error = catalog
         .apply(&[
             CatalogOp::PutPart(part(4, "Other", "X", "CR", "")),
@@ -492,7 +492,7 @@ fn catalog_round_trip_and_revision<H: Harness>(h: &mut H) {
     assert_eq!(catalog.part_count().unwrap(), 3);
     assert_eq!(catalog.catalog_info().unwrap().revision, 2);
 
-    // Replacing a part under its own GUID is fine.
+    // Substituir uma peça sob o próprio GUID é permitido.
     catalog
         .apply(&[CatalogOp::PutPart(part(1, "ACME", "CR-24", "CR", "Relay 24 VDC coil"))])
         .unwrap();
@@ -523,7 +523,7 @@ fn catalog_queries_fold_ascii_case<H: Harness>(h: &mut H) {
             .map(|p| p.guid)
             .collect()
     };
-    // Reviewer repro: manufacturer stored as ACME, queried as acme.
+    // Reprodução do revisor: fabricante gravado como ACME, consultado como acme.
     assert_eq!(
         ids(PartQuery {
             manufacturer: Some("acme".into()),
@@ -561,7 +561,7 @@ fn catalog_queries_fold_ascii_case<H: Harness>(h: &mut H) {
         }),
         vec![g(2)]
     );
-    // Ordering: manufacturer (binary), catalog, assembly code, GUID.
+    // Ordenação: fabricante (binária), catálogo, código de montagem, GUID.
     assert_eq!(ids(PartQuery::default()), vec![g(2), g(1), g(3), g(4)]);
     assert!(ids(PartQuery {
         manufacturer: Some("acm".into()),
@@ -571,7 +571,7 @@ fn catalog_queries_fold_ascii_case<H: Harness>(h: &mut H) {
 }
 
 // ---------------------------------------------------------------------------
-// Index
+// Índice
 // ---------------------------------------------------------------------------
 
 fn index_is_derived_and_rebuildable<H: Harness>(h: &mut H) {
@@ -598,7 +598,7 @@ fn index_is_derived_and_rebuildable<H: Harness>(h: &mut H) {
     assert_eq!(guids(index.objects_with_tag("-K1").unwrap()), vec![g(1), g(3)]);
     assert_eq!(guids(index.objects_on_sheet(&g(10)).unwrap()), vec![g(1), g(2)]);
 
-    // Incremental update of one sheet.
+    // Atualização incremental de uma folha.
     index
         .replace_sheet(&sheet(10, "h10b", vec![object(4, 10, None, "-X1")]))
         .unwrap();
@@ -606,13 +606,13 @@ fn index_is_derived_and_rebuildable<H: Harness>(h: &mut H) {
     assert!(index.object(&g(1)).unwrap().is_none());
     assert_eq!(index.index_status().unwrap().state, IndexState::Fresh);
 
-    // An object already indexed on another sheet is refused, atomically.
+    // Um objeto já indexado em outra folha é recusado, de forma atômica.
     let error = index
         .replace_sheet(&sheet(10, "h10c", vec![object(5, 10, None, ""), object(3, 10, None, "")]))
         .unwrap_err();
     assert!(matches!(error, StoreError::Conflict(_)), "{error:?}");
     assert_eq!(index.sheet_source(&g(10)).unwrap().unwrap().content_hash, "h10b");
-    // Objects must name the sheet they are built for; full builds must be consistent.
+    // Os objetos precisam apontar a folha para a qual foram montados; montagens completas precisam ser coerentes.
     assert!(matches!(
         index.replace_sheet(&sheet(12, "h12", vec![object(6, 10, None, "")])),
         Err(StoreError::Invalid(_))
@@ -644,7 +644,7 @@ fn index_is_derived_and_rebuildable<H: Harness>(h: &mut H) {
     assert_eq!((status.state, status.sheet_count), (IndexState::Empty, 0));
 }
 
-/// Clearing or rebuilding the index never touches the permanent data.
+/// Limpar ou reconstruir o índice nunca toca nos dados permanentes.
 fn index_reset_leaves_permanent_data<H: Harness>(h: &mut H) {
     let project = g(100);
     let mut logical = h.logical(&project);

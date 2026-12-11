@@ -1,11 +1,11 @@
-//! Closed-world project sources. No filesystem/network access and no legacy
-//! basename fallback. Namespace is supplied by the host (hash of the OPFS root,
-//! NOT project GUID). Sets are metadata only; clear/replace revokes old keys.
+//! Fontes de projeto em mundo fechado. Sem acesso a sistema de arquivos/rede e sem
+//! alternativa legada por nome base. O namespace é fornecido pelo hospedeiro (hash da raiz
+//! OPFS, NÃO o GUID do projeto). Conjuntos são só metadados; limpar/substituir revoga chaves antigas.
 //!
-//! Budgets charge Vec capacity, conservatively once per path even for shared
-//! Arcs. Parsed entries move (never clone) ReadOutcome and charge their source
-//! capacity as a CACHE WEIGHT, not decoded heap. Transient worker/parser/merge
-//! allocations and external Arc holders are not an allocator/RSS ceiling.
+//! Os orçamentos cobram a capacidade dos Vec, conservadoramente uma vez por caminho mesmo para
+//! Arcs compartilhados. Entradas analisadas movem (nunca clonam) o ReadOutcome e cobram a
+//! capacidade da sua origem como PESO DE CACHE, não heap decodificado. Alocações transitórias
+//! de worker/analisador/mesclagem e detentores externos de Arc não são um teto de alocador/RSS.
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -76,7 +76,7 @@ impl ProjectSourceKey {
     }
 }
 
-/// Contains no source bytes/documents; keeping a set cannot pin an old batch.
+/// Não contém bytes/documentos de origem; manter um conjunto não pode prender um lote antigo.
 #[derive(Clone, Debug)]
 pub struct ProjectSourceSet {
     namespace: String,
@@ -147,9 +147,9 @@ fn namespace_valid(namespace: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
 }
 
-/// Case/Unicode are exact (OPFS); no Unicode normalization or percent decoding.
-/// Backslashes in RELATIVE CAD paths become separators. Absolute/drive/UNC/URI
-/// paths, controls and root escapes are errors, never basename guesses.
+/// Maiúsculas/Unicode são exatos (OPFS); sem normalização Unicode nem decodificação de porcentagem.
+/// Barras invertidas em caminhos CAD RELATIVOS viram separadores. Caminhos absolutos/de unidade/UNC/URI,
+/// caracteres de controle e escapes da raiz são erros, nunca palpites por nome base.
 fn relative_path(base: &str, raw: &str, allow_empty: bool) -> Result<String, String> {
     if raw.len() > MAX_PATH_BYTES
         || base.len() > MAX_PATH_BYTES
@@ -212,8 +212,8 @@ fn decode_virtual(raw: &str, directory: bool) -> Result<ProjectSourceKey, String
     })
 }
 
-/// Pure helper used by wasm. None denotes LEGACY mode only. Err in qualified
-/// mode is terminal; the caller must never retry the legacy basename registry.
+/// Auxiliar puro usado pelo wasm. None indica só o modo LEGADO. Err no modo qualificado
+/// é terminal; o chamador nunca deve tentar de novo o registro legado por nome base.
 pub fn resolve_key(raw: &str, base_dir: &str) -> Result<Option<ProjectSourceKey>, String> {
     if !is_project_path(raw) && !is_project_path(base_dir) {
         return Ok(None);
@@ -301,8 +301,8 @@ impl Registry {
             generation,
             display_root,
         };
-        // No mutation, eviction, parsed invalidation or generation change until
-        // EVERY validation above succeeded. Replacement revokes the old batch.
+        // Sem mutação, despejo, invalidação de analisados ou mudança de geração até que
+        // TODAS as validações acima tenham passado. A substituição revoga o lote antigo.
         self.generation = generation;
         self.namespaces.insert(
             namespace.into(),
@@ -416,7 +416,7 @@ pub fn display_path(key: &ProjectSourceKey) -> Result<String, String> {
     ns.set.display_path(key)
 }
 pub fn validate_display_path(key: &ProjectSourceKey, display: &str) -> Result<(), String> {
-    // Exact canonical path binding; keyA/displayB is never accepted.
+    // Vínculo exato ao caminho canônico; keyA/displayB nunca é aceito.
     registry()
         .lock()
         .map_err(|_| "Project XREF registry unavailable")?
@@ -431,7 +431,7 @@ pub fn cache_project_parsed(
         .map_err(|_| "Project XREF registry unavailable")?
         .cache_parsed(snapshot, outcome)
 }
-/// OPFS is explicitly qualified even when its namespace has been closed.
+/// O OPFS é explicitamente qualificado mesmo quando seu namespace foi fechado.
 pub fn is_project_display_path(raw: &str) -> bool {
     raw.replace('\\', "/").starts_with("opfs/") || raw.starts_with("opfs:")
 }
@@ -534,10 +534,10 @@ pub(super) fn resolve_registered(raw: &str, base: &str) -> Result<Option<String>
         .resolve_registered(raw, base)
 }
 
-/// Plans the same qualified dependency preparation on all targets. Wasm uses
-/// it to drive worker parses. Visited resources break cycles during preparse;
-/// finish refuses cycles before merge; the existing graph retains overlay display rules.
-/// A conservative occurrence/depth preflight prevents explosive DAG expansion.
+/// Planeja a mesma preparação qualificada de dependências em todos os alvos. O wasm a usa
+/// para conduzir as análises nos workers. Recursos visitados quebram ciclos durante a pré-análise;
+/// a finalização recusa ciclos antes da mesclagem; o grafo existente mantém as regras de exibição de sobreposição.
+/// Uma verificação prévia conservadora de ocorrências/profundidade evita expansão explosiva do DAG.
 pub struct ProjectPreparation {
     root: ProjectSourceKey,
     queue: std::collections::VecDeque<ProjectSourceKey>,

@@ -1,19 +1,19 @@
-//! Wire connectivity with a spatial index, built once and then kept up to
-//! date by deltas.
+//! Conectividade dos fios com um índice espacial, construído uma vez e depois
+//! mantido atualizado por deltas.
 //!
-//! [`Connectivity`] indexes wires, wire ends, component pins and signal link
-//! points in uniform grids, so finding what touches a point costs a few
-//! cells instead of a pass over every wire. It keeps the direct wire-to-wire
-//! joints and a network label per wire. [`LiveSchematic`] owns a
-//! [`Schematic`] together with its connectivity and applies a [`Delta`]
-//! (wires and components added, modified or removed; signal links replaced):
-//! only the networks the delta touches are walked again, every other wire
-//! keeps its label.
+//! [`Connectivity`] indexa fios, pontas de fio, pinos de componente e pontos de
+//! ligação de sinal em grades uniformes, de modo que achar o que toca um ponto
+//! custa poucas células em vez de uma passada por todos os fios. Ele guarda as
+//! junções diretas fio a fio e um rótulo de rede por fio. [`LiveSchematic`] possui
+//! um [`Schematic`] junto com sua conectividade e aplica um [`Delta`]
+//! (fios e componentes adicionados, modificados ou removidos; ligações de sinal
+//! substituídas): só as redes que o delta toca são percorridas de novo; todos os
+//! outros fios mantêm seu rótulo.
 //!
-//! The networks produced are exactly [`Schematic::networks`]'s: the same
-//! joining rules (wire ends on wires of the same rail kind, pass-through
-//! components, signal links), the same order (by lowest wire index) and
-//! the same pin assignment.
+//! As redes produzidas são exatamente as de [`Schematic::networks`]: as mesmas
+//! regras de junção (pontas de fio sobre fios do mesmo tipo de trilho, componentes
+//! de passagem, ligações de sinal), a mesma ordem (pelo menor índice de fio) e
+//! a mesma atribuição de pinos.
 
 use std::collections::{HashMap, HashSet};
 
@@ -23,8 +23,8 @@ use crate::model::{Component, Network, Schematic, Wire, TOL};
 #[cfg(test)]
 mod f0_review_tests;
 
-/// A uniform grid of items with an axis-aligned box each. Items whose box
-/// would cover too many cells go to an overflow list searched every time.
+/// Uma grade uniforme de itens, cada um com uma caixa alinhada aos eixos. Itens cuja
+/// caixa cobriria células demais vão para uma lista de transbordo, consultada sempre.
 #[derive(Debug, Clone)]
 struct Grid<T> {
     cell: f64,
@@ -32,7 +32,7 @@ struct Grid<T> {
     big: Vec<T>,
 }
 
-/// Most cells one item may cover before it goes to the overflow list.
+/// Máximo de células que um item pode cobrir antes de ir para a lista de transbordo.
 const MAX_CELLS: i64 = 4096;
 
 impl<T: Copy + PartialEq> Grid<T> {
@@ -40,8 +40,8 @@ impl<T: Copy + PartialEq> Grid<T> {
         Grid { cell, cells: HashMap::new(), big: Vec::new() }
     }
 
-    /// The cell range of the box around `a`–`b`, grown by the tolerance;
-    /// `None` when it is too large for the grid (or not finite).
+    /// O intervalo de células da caixa em torno de `a`–`b`, aumentada pela tolerância;
+    /// `None` quando é grande demais para a grade (ou não finita).
     fn range(&self, a: P2, b: P2) -> Option<(i64, i64, i64, i64)> {
         let f = |v: f64| (v / self.cell).floor();
         let (x0, x1) = (f(a.x.min(b.x) - TOL), f(a.x.max(b.x) + TOL));
@@ -84,7 +84,7 @@ impl<T: Copy + PartialEq> Grid<T> {
         }
     }
 
-    /// Every item whose cells meet the box around `a`–`b` (with repeats).
+    /// Todo item cujas células encontram a caixa em torno de `a`–`b` (com repetições).
     fn query(&self, a: P2, b: P2, mut f: impl FnMut(T)) {
         match self.range(a, b) {
             Some((x0, x1, y0, y1)) => {
@@ -102,19 +102,19 @@ impl<T: Copy + PartialEq> Grid<T> {
     }
 }
 
-/// A change to a schematic's wires, components and signal links. Keys are
-/// the entities' handles and must be unique among wires and among
-/// components.
+/// Uma mudança nos fios, componentes e ligações de sinal de um esquema. As chaves
+/// são os handles das entidades e devem ser únicas entre os fios e entre os
+/// componentes.
 #[derive(Debug, Clone, Default)]
 pub struct Delta {
     pub wires_added: Vec<Wire>,
-    /// New state of existing wires (matched by key).
+    /// Novo estado de fios existentes (casados pela chave).
     pub wires_modified: Vec<Wire>,
     pub wires_removed: Vec<u64>,
     pub components_added: Vec<Component>,
     pub components_modified: Vec<Component>,
     pub components_removed: Vec<u64>,
-    /// Every signal link, when they changed.
+    /// Todas as ligações de sinal, quando mudaram.
     pub links: Option<Vec<(P2, P2)>>,
 }
 
@@ -129,10 +129,10 @@ impl Delta {
             && self.links.is_none()
     }
 
-    /// Apply the delta to the schematic's data alone: removals keep the
-    /// order of what stays, modifications replace in place, additions go
-    /// last. A modification of an unknown key adds it; an addition of a
-    /// known key modifies it.
+    /// Aplica o delta só aos dados do esquema: remoções mantêm a ordem do que
+    /// fica, modificações substituem no lugar, adições vão para o fim. A
+    /// modificação de uma chave desconhecida a adiciona; a adição de uma
+    /// chave conhecida a modifica.
     pub fn apply(&self, s: &mut Schematic) {
         let gone_w: HashSet<u64> = self.wires_removed.iter().copied().collect();
         if !gone_w.is_empty() {
@@ -160,31 +160,31 @@ impl Delta {
     }
 }
 
-/// The spatial index and network labels of one schematic.
+/// O índice espacial e os rótulos de rede de um esquema.
 #[derive(Debug, Clone)]
 pub struct Connectivity {
-    /// Wire key → index in `Schematic::wires`.
+    /// Chave do fio → índice em `Schematic::wires`.
     wire_pos: HashMap<u64, usize>,
-    /// Component key → index in `Schematic::components`.
+    /// Chave do componente → índice em `Schematic::components`.
     comp_pos: HashMap<u64, usize>,
-    /// Wires by their box.
+    /// Fios pela sua caixa.
     wires: Grid<u64>,
-    /// Wire ends (each wire twice).
+    /// Pontas de fio (cada fio duas vezes).
     ends: Grid<u64>,
-    /// Component pins: (component key, pin index).
+    /// Pinos de componente: (chave do componente, índice do pino).
     pins: Grid<(u64, usize)>,
-    /// Signal link points: (link index, end).
+    /// Pontos de ligação de sinal: (índice da ligação, ponta).
     links: Grid<(usize, u8)>,
-    /// Direct wire-to-wire joints.
+    /// Junções diretas fio a fio.
     adj: HashMap<u64, HashSet<u64>>,
-    /// Wire key → network label; label → member wires.
+    /// Chave do fio → rótulo de rede; rótulo → fios membros.
     label: HashMap<u64, u32>,
     members: HashMap<u32, HashSet<u64>>,
     next_label: u32,
 }
 
-/// A cell size suited to the drawing: about one wire long, and never so
-/// small that the sheet spans more than ~512 cells across.
+/// Um tamanho de célula adequado ao desenho: cerca de um fio de comprimento, e
+/// nunca tão pequeno que a folha ocupe mais de ~512 células de largura.
 fn cell_size(s: &Schematic) -> f64 {
     let pts = s.wires.iter().flat_map(|w| [w.a, w.b]).chain(s.components.iter().flat_map(|c| c.pins.iter().copied()));
     let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
@@ -206,7 +206,7 @@ fn cell_size(s: &Schematic) -> f64 {
 }
 
 impl Connectivity {
-    /// Index `s` and label all its networks.
+    /// Indexa `s` e rotula todas as suas redes.
     pub fn build(s: &Schematic) -> Connectivity {
         let cell = cell_size(s);
         let mut c = Connectivity {
@@ -285,7 +285,7 @@ impl Connectivity {
         self.wire_pos.get(&key).map(|i| &s.wires[*i])
     }
 
-    /// Indices of the wires `pt` touches, ascending ([`Schematic::wires_at`]).
+    /// Índices dos fios que `pt` toca, em ordem crescente ([`Schematic::wires_at`]).
     pub fn wires_at(&self, s: &Schematic, pt: P2) -> Vec<usize> {
         let mut out: Vec<usize> = Vec::new();
         self.wires.query(pt, pt, |k| {
@@ -301,8 +301,8 @@ impl Connectivity {
         out
     }
 
-    /// Record the direct joints of `w`: its ends on other wires and other
-    /// wires' ends on it, between wires of the same rail kind.
+    /// Registra as junções diretas de `w`: suas pontas sobre outros fios e as
+    /// pontas de outros fios sobre ele, entre fios do mesmo tipo de trilho.
     fn join_wire(&mut self, s: &Schematic, w: &Wire) {
         let mut found: Vec<u64> = Vec::new();
         for q in [w.a, w.b] {
@@ -327,9 +327,9 @@ impl Connectivity {
         }
     }
 
-    /// The wires joined to `w` other than directly: through a pass-through
-    /// component with a pin on it, or through a signal link with an end on
-    /// it. Rails join nothing this way.
+    /// Os fios ligados a `w` de forma não direta: por um componente de
+    /// passagem com um pino sobre ele, ou por uma ligação de sinal com uma
+    /// ponta sobre ele. Trilhos não ligam nada desta forma.
     fn joined_through(&self, s: &Schematic, w: &Wire, out: &mut Vec<u64>) {
         if w.rail {
             return;
@@ -375,9 +375,9 @@ impl Connectivity {
         }
     }
 
-    /// Walk the networks again from `seeds`: every network a seed belonged
-    /// to is dissolved, and each wire reached gets a fresh label. Networks
-    /// reached that no seed belonged to are merged in whole.
+    /// Percorre as redes de novo a partir de `seeds`: toda rede a que uma semente
+    /// pertencia é dissolvida, e cada fio alcançado recebe um rótulo novo. Redes
+    /// alcançadas a que nenhuma semente pertencia são incorporadas inteiras.
     fn relabel(&mut self, s: &Schematic, seeds: &[u64]) -> usize {
         let mut todo: Vec<u64> = Vec::new();
         for k in seeds {
@@ -418,7 +418,7 @@ impl Connectivity {
                     if net.contains(&n) {
                         continue;
                     }
-                    // A network no seed belonged to joins this one whole.
+                    // Uma rede a que nenhuma semente pertencia junta-se inteira a esta.
                     if let Some(old) = self.label.insert(n, id) {
                         if old != id {
                             self.members.remove(&old);
@@ -433,13 +433,13 @@ impl Connectivity {
         walked
     }
 
-    /// Whether too many wires overflow the grid (the drawing outgrew the
-    /// cell size chosen at build): a fresh build is then cheaper.
+    /// Se fios demais transbordam a grade (o desenho cresceu além do tamanho
+    /// de célula escolhido na construção): uma construção nova sai mais barata.
     fn outgrown(&self, s: &Schematic) -> bool {
         self.wires.big.len() > 32 && self.wires.big.len() * 8 > s.wires.len()
     }
 
-    /// The wire networks, as [`Schematic::networks`] returns them.
+    /// As redes de fios, como [`Schematic::networks`] as devolve.
     pub fn networks(&self, s: &Schematic) -> Vec<Network> {
         let mut index_of: HashMap<u32, usize> = HashMap::new();
         let mut nets: Vec<Network> = Vec::new();
@@ -454,7 +454,7 @@ impl Connectivity {
         for (ci, c) in s.components.iter().enumerate() {
             for (pi, q) in c.pins.iter().enumerate() {
                 let ws = self.wires_at(s, *q);
-                // A pin on a rung end that meets a rail belongs to the rung.
+                // Um pino na ponta de um degrau que encontra um trilho pertence ao degrau.
                 if let Some(w) = ws.iter().find(|w| !s.wires[**w].rail).or(ws.first()) {
                     let l = self.label.get(&s.wires[*w].key).copied().unwrap_or(u32::MAX);
                     if let Some(&k) = index_of.get(&l) {
@@ -468,26 +468,26 @@ impl Connectivity {
         nets
     }
 
-    /// Bring the index of `s` (as it was) up to date with `d`, applying `d`
-    /// to `s` too. Returns how many wires were walked again.
+    /// Atualiza o índice de `s` (como estava) com `d`, aplicando `d` também
+    /// a `s`. Devolve quantos fios foram percorridos de novo.
     pub fn apply_delta(&mut self, s: &mut Schematic, d: &Delta) -> usize {
         if d.is_empty() {
             return 0;
         }
-        // Wires whose networks may change, looked up before and after.
+        // Fios cujas redes podem mudar, consultados antes e depois.
         let mut seeds: Vec<u64> = Vec::new();
         let touched_points = |c: &Connectivity, s: &Schematic, pts: &mut dyn Iterator<Item = P2>, seeds: &mut Vec<u64>| {
             for q in pts {
                 seeds.extend(c.wires_at(s, q).into_iter().map(|i| s.wires[i].key));
             }
         };
-        // Before: the old state of everything the delta changes.
+        // Antes: o estado antigo de tudo o que o delta muda.
         let mut old_wires: Vec<Wire> = Vec::new();
         for k in d.wires_removed.iter().chain(d.wires_modified.iter().map(|w| &w.key)).chain(d.wires_added.iter().map(|w| &w.key)) {
             if let Some(w) = self.wire(s, *k) {
                 old_wires.push(w.clone());
                 seeds.push(*k);
-                // Its neighbours, which may now be cut off from each other.
+                // Seus vizinhos, que agora podem ter ficado separados entre si.
                 if let Some(ns) = self.adj.get(k) {
                     seeds.extend(ns.iter().copied());
                 }
@@ -507,7 +507,7 @@ impl Connectivity {
         if d.links.is_some() {
             touched_points(self, s, &mut s.links.iter().flat_map(|(a, b)| [*a, *b]), &mut seeds);
         }
-        // Unindex the old state, apply, index the new state.
+        // Desindexa o estado antigo, aplica, indexa o estado novo.
         for w in &old_wires {
             self.unindex_wire(w);
         }
@@ -545,7 +545,7 @@ impl Connectivity {
             self.index_links(s);
             touched_points(self, s, &mut s.links.iter().flat_map(|(a, b)| [*a, *b]), &mut seeds);
         }
-        // Removed wires leave their networks behind them.
+        // Fios removidos deixam suas redes para trás.
         for w in &old_wires {
             if !self.wire_pos.contains_key(&w.key) {
                 if let Some(l) = self.label.remove(&w.key) {
@@ -561,8 +561,8 @@ impl Connectivity {
     }
 }
 
-/// A schematic kept together with its connectivity index, changed only
-/// through deltas so the two never disagree.
+/// Um esquema mantido junto com seu índice de conectividade, alterado só
+/// por deltas, para que os dois nunca divirjam.
 #[derive(Debug, Clone)]
 pub struct LiveSchematic {
     schematic: Schematic,
@@ -583,7 +583,7 @@ impl LiveSchematic {
         self.schematic
     }
 
-    /// Settings and ladders do not change connectivity: edit them freely.
+    /// Configurações e escadas não alteram a conectividade: edite-as à vontade.
     pub fn settings_mut(&mut self) -> &mut crate::settings::Settings {
         &mut self.schematic.settings
     }
@@ -592,23 +592,23 @@ impl LiveSchematic {
         &mut self.schematic.ladders
     }
 
-    /// Apply `d`, walking again only the networks it touches. Returns how
-    /// many wires were walked.
+    /// Aplica `d`, percorrendo de novo só as redes que ele toca. Devolve quantos
+    /// fios foram percorridos.
     pub fn apply_delta(&mut self, d: &Delta) -> usize {
         let walked = self.conn.apply_delta(&mut self.schematic, d);
         if self.conn.outgrown(&self.schematic) {
-            // The drawing grew far past the grid it was indexed with.
+            // O desenho cresceu muito além da grade com que foi indexado.
             self.conn = Connectivity::build(&self.schematic);
         }
         walked
     }
 
-    /// The wire networks, identical to `self.schematic().networks()`.
+    /// As redes de fios, idênticas a `self.schematic().networks()`.
     pub fn networks(&self) -> Vec<Network> {
         self.conn.networks(&self.schematic)
     }
 
-    /// Indices of the wires `pt` touches, ascending.
+    /// Índices dos fios que `pt` toca, em ordem crescente.
     pub fn wires_at(&self, pt: P2) -> Vec<usize> {
         self.conn.wires_at(&self.schematic, pt)
     }
@@ -648,12 +648,12 @@ mod tests {
         }
     }
 
-    /// A point on a coarse lattice, so that random wires meet often.
+    /// Um ponto numa malha grossa, para que fios aleatórios se encontrem com frequência.
     fn lattice(rng: &mut Seeded, n: u64) -> P2 {
         p((rng.next_u64() % n) as f64 * 10.0, (rng.next_u64() % n) as f64 * 10.0)
     }
 
-    /// A random orthogonal (sometimes diagonal) wire on the lattice.
+    /// Um fio ortogonal (às vezes diagonal) aleatório sobre a malha.
     fn random_wire(rng: &mut Seeded, key: u64, n: u64) -> Wire {
         let a = lattice(rng, n);
         let len = 10.0 * (1 + rng.next_u64() % 4) as f64;
@@ -702,7 +702,7 @@ mod tests {
                 }
                 let mut w = random_wire(rng, k, n);
                 if rng.next_u64() % 2 == 0 {
-                    // A small move, or a pinned number only.
+                    // Um movimento pequeno, ou só um número fixado.
                     let old = s.wires.iter().find(|o| o.key == k).unwrap();
                     w = Wire { fixed: Some("7".into()), ..old.clone() };
                 }
@@ -746,8 +746,8 @@ mod tests {
         }
     }
 
-    /// Property: after any sequence of deltas, the live networks equal a
-    /// full build of the same schematic.
+    /// Propriedade: após qualquer sequência de deltas, as redes vivas são iguais
+    /// a uma construção completa do mesmo esquema.
     #[test]
     fn deltas_match_a_full_build() {
         let mut rng = Seeded(2026);
@@ -779,7 +779,7 @@ mod tests {
         let walked = live.apply_delta(&Delta { wires_added: vec![wire(2, p(10.0, 0.0), p(20.0, 0.0), false)], ..Default::default() });
         assert_eq!(live.networks().len(), 1);
         assert!(walked <= 3);
-        // A terminal joins two runs; moving it away parts them.
+        // Um borne une dois trechos; afastá-lo os separa.
         live.apply_delta(&Delta { wires_removed: vec![2], components_added: vec![comp(9, [p(15.0, 0.0), p(15.0, 0.0)], true)], ..Default::default() });
         assert_eq!(live.networks().len(), 2);
         live.apply_delta(&Delta {
@@ -792,8 +792,8 @@ mod tests {
         assert_eq!(live.networks(), live.schematic().networks_reference());
     }
 
-    /// A sheet of `rungs` ladder rungs, each of `per_rung` wire runs broken
-    /// by components, between two rails; plus vertical branches.
+    /// Uma folha com `rungs` degraus de escada, cada um com `per_rung` trechos de fio
+    /// interrompidos por componentes, entre dois trilhos; mais ramais verticais.
     pub(crate) fn big_sheet(rungs: usize, per_rung: usize) -> Schematic {
         let mut s = Schematic::default();
         let mut key = 0u64;
@@ -817,14 +817,14 @@ mod tests {
                 }
             }
             if r % 4 == 1 {
-                // A branch down to the next rung's start.
+                // Um ramal descendo até o início do próximo degrau.
                 s.wires.push(wire(next(), p(5.0, y), p(5.0, y - 10.0), false));
             }
         }
         s
     }
 
-    /// The performance goal: < 50 ms for a 2 000-wire sheet. Run with
+    /// A meta de desempenho: < 50 ms para uma folha de 2 000 fios. Rode com
     /// `cargo test -p ocs_electrical --release -- --ignored --nocapture
     /// connectivity_bench`.
     #[test]
@@ -844,7 +844,7 @@ mod tests {
         let nets = live.networks();
         let t_nets = t.elapsed();
         assert_eq!(nets, reference);
-        // A component moved along a rung and a wire redrawn.
+        // Um componente movido ao longo de um degrau e um fio redesenhado.
         let mut c = live.schematic().components[37].clone();
         let w = live.schematic().wires[500].clone();
         c.pins.iter_mut().for_each(|q| q.y -= 10.0);

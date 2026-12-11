@@ -1,17 +1,17 @@
-//! The Electrical Components pallet (AECOMPONENTVIEW): the electrical
-//! components of the current drawing as a tree — by installation and
-//! location, or by family — over the list of the components of the chosen
-//! branch, with a filter field and a context menu (Zoom to, Edit
-//! Component). It plays the part of the Location View and Components tabs
-//! of AutoCAD Electrical's Project Manager for one drawing.
+//! A paleta Componentes Elétricos (AECOMPONENTVIEW): os componentes
+//! elétricos do desenho atual como uma árvore — por instalação e
+//! localização, ou por família — sobre a lista dos componentes do ramo
+//! escolhido, com um campo de filtro e um menu de contexto (Zoom para, Editar
+//! Componente). Ela faz o papel das guias Location View e Components do
+//! Gerenciador de Projetos do AutoCAD Electrical para um desenho.
 //!
-//! The pallet only draws what it is given: `app::electrical::panel` reads
-//! the drawing into [`ComponentRow`]s and keeps one [`DocState`] per
-//! document tab, so the filter, the folded branches and the selection of
-//! one drawing never show in another. Every message names the document tab
-//! it was drawn for: the application applies it to that tab (an action on
-//! a component brings that tab forward first) and drops it when the tab is
-//! gone.
+//! A paleta só desenha o que recebe: `app::electrical::panel` lê o desenho
+//! em [`ComponentRow`]s e mantém um [`DocState`] por guia de documento, para
+//! que o filtro, os ramos recolhidos e a seleção de um desenho nunca
+//! apareçam em outro. Toda mensagem indica a guia de documento para a qual
+//! foi desenhada: a aplicação a aplica a essa guia (uma ação sobre um
+//! componente traz essa guia para frente antes) e a descarta quando a guia
+//! não existe mais.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -25,17 +25,17 @@ use crate::ui::dock::{ElectricalPanelKind, PanelId};
 use crate::ui::kit;
 use crate::ui::message::Message;
 
-/// One electrical component as the pallet lists it.
+/// Um componente elétrico como a paleta o lista.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ComponentRow {
-    /// The component's block reference handle.
+    /// O handle da referência de bloco do componente.
     pub key: u64,
     pub tag: String,
-    /// Family code (`CR`, `PB`, `LT`).
+    /// Código da família (`CR`, `PB`, `LT`).
     pub family: String,
-    /// Block name (`HCR1`).
+    /// Nome do bloco (`HCR1`).
     pub symbol: String,
-    /// The description lines that are not empty, joined by spaces.
+    /// As linhas de descrição que não estão vazias, unidas por espaços.
     pub description: String,
     pub installation: String,
     pub location: String,
@@ -44,9 +44,9 @@ pub struct ComponentRow {
 }
 
 impl ComponentRow {
-    /// Whether the row matches `query` (lower case, trimmed): its tag,
-    /// description, symbol, family, installation, location, manufacturer
-    /// or catalog contains it.
+    /// Se a linha corresponde a `query` (minúsculas, sem espaços nas pontas):
+    /// sua tag, descrição, símbolo, família, instalação, localização,
+    /// fabricante ou catálogo a contém.
     fn matches(&self, query: &str) -> bool {
         query.is_empty()
             || [
@@ -64,17 +64,17 @@ impl ComponentRow {
     }
 }
 
-/// How the tree groups the components.
+/// Como a árvore agrupa os componentes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GroupBy {
-    /// Installation, then location (AutoCAD Electrical's Location View).
+    /// Instalação, depois localização (a Location View do AutoCAD Electrical).
     #[default]
     Location,
-    /// Family code.
+    /// Código da família.
     Family,
 }
 
-/// A branch of the tree. Empty codes are a branch of their own (shown as
+/// Um ramo da árvore. Códigos vazios formam um ramo próprio (mostrado como
 /// "(unassigned)").
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Node {
@@ -84,7 +84,7 @@ pub enum Node {
 }
 
 impl Node {
-    /// Whether `row` belongs to this branch.
+    /// Se `row` pertence a este ramo.
     pub fn contains(&self, row: &ComponentRow) -> bool {
         match self {
             Node::Installation(inst) => row.installation == *inst,
@@ -96,7 +96,7 @@ impl Node {
         }
     }
 
-    /// Whether the branch belongs to the tree `group_by` draws.
+    /// Se o ramo pertence à árvore que `group_by` desenha.
     fn grouped_by(&self, group_by: GroupBy) -> bool {
         matches!(
             (self, group_by),
@@ -106,30 +106,30 @@ impl Node {
     }
 }
 
-/// What the cached rows were read at: the owner's mark of the drawing's
-/// content (for the application, the document generation and a count of
-/// the closed steps that touched electrical objects).
+/// Em que estado as linhas em cache foram lidas: a marca do dono sobre o
+/// conteúdo do desenho (para a aplicação, a geração do documento e uma contagem
+/// das etapas fechadas que tocaram objetos elétricos).
 pub type Revision = (u64, u64);
 
-/// The pallet's state of one drawing.
+/// O estado da paleta para um desenho.
 #[derive(Debug, Default)]
 pub struct DocState {
     pub filter: String,
     pub group_by: GroupBy,
-    /// Folded branches (every branch starts open).
+    /// Ramos recolhidos (todo ramo começa aberto).
     pub folded: HashSet<Node>,
-    /// The chosen branch: the list shows its components; `None` = all.
+    /// O ramo escolhido: a lista mostra seus componentes; `None` = todos.
     pub node: Option<Node>,
-    /// The chosen component.
+    /// O componente escolhido.
     pub selected: Option<u64>,
-    /// The rows read from the drawing, and the drawing revision they were
-    /// read at; read again when the drawing changes.
+    /// As linhas lidas do desenho e a revisão do desenho em que foram lidas;
+    /// são lidas de novo quando o desenho muda.
     pub rows: RefCell<Option<(Revision, Rc<Vec<ComponentRow>>)>>,
 }
 
 impl DocState {
-    /// The cached rows if they were read at `revision`, else the ones
-    /// `read` gives, kept for that revision.
+    /// As linhas em cache se foram lidas em `revision`; senão, as que `read`
+    /// fornece, guardadas para essa revisão.
     pub fn rows_at(
         &self,
         revision: Revision,
@@ -146,14 +146,14 @@ impl DocState {
         }
     }
 
-    /// Apply a state edit of `msg` (anything but the actions on a
-    /// component). Returns whether it was one.
+    /// Aplica uma edição de estado de `msg` (tudo menos as ações sobre um
+    /// componente). Retorna se era uma.
     pub fn edit(&mut self, msg: &ElectricalPanelMsg) -> bool {
         match msg {
             ElectricalPanelMsg::Filter { text, .. } => self.filter = text.clone(),
             ElectricalPanelMsg::GroupBy { group_by, .. } => {
                 self.group_by = *group_by;
-                // A branch of the other tree chooses nothing here.
+                // Um ramo da outra árvore não escolhe nada aqui.
                 if self.node.as_ref().is_some_and(|n| !n.grouped_by(*group_by)) {
                     self.node = None;
                 }
@@ -170,7 +170,7 @@ impl DocState {
         true
     }
 
-    /// Forget a chosen component that the drawing no longer has.
+    /// Esquece um componente escolhido que o desenho não tem mais.
     pub fn retain_selection(&mut self, rows: &[ComponentRow]) {
         if self
             .selected
@@ -181,26 +181,26 @@ impl DocState {
     }
 }
 
-/// What the pallet sends. `doc` is the id of the document tab it was drawn
-/// for.
+/// O que a paleta envia. `doc` é o id da guia de documento para a qual ela
+/// foi desenhada.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ElectricalPanelMsg {
     Filter { doc: u64, text: String },
     GroupBy { doc: u64, group_by: GroupBy },
-    /// Fold or unfold a branch.
+    /// Recolhe ou expande um ramo.
     Fold { doc: u64, node: Node },
-    /// Choose a branch (`None`: every component).
+    /// Escolhe um ramo (`None`: todos os componentes).
     ChooseNode { doc: u64, node: Option<Node> },
-    /// Choose a component in the list.
+    /// Escolhe um componente na lista.
     Select { doc: u64, key: u64 },
-    /// Zoom to a component and select it (context menu, double click).
+    /// Dá zoom num componente e o seleciona (menu de contexto, clique duplo).
     ZoomTo { doc: u64, key: u64 },
-    /// Edit a component (AEEDITCOMPONENT's dialog).
+    /// Edita um componente (a caixa de diálogo do AEEDITCOMPONENT).
     Edit { doc: u64, key: u64 },
 }
 
 impl ElectricalPanelMsg {
-    /// The document tab the message was drawn for.
+    /// A guia de documento para a qual a mensagem foi desenhada.
     pub fn doc(&self) -> u64 {
         match self {
             ElectricalPanelMsg::Filter { doc, .. }
@@ -218,21 +218,21 @@ fn msg(m: ElectricalPanelMsg) -> Message {
     Message::ElectricalPanel(m)
 }
 
-/// One branch of the tree as it is drawn.
+/// Um ramo da árvore como é desenhado.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Branch {
     pub node: Node,
-    /// Its code (empty: unassigned).
+    /// Seu código (vazio: não atribuído).
     pub label: String,
     pub depth: u16,
-    /// How many of the filtered components it holds.
+    /// Quantos dos componentes filtrados ele contém.
     pub count: usize,
-    /// Whether it has branches under it (installations do).
+    /// Se tem ramos abaixo dele (as instalações têm).
     pub has_children: bool,
     pub open: bool,
 }
 
-/// The components that pass the filter, in tag order.
+/// Os componentes que passam pelo filtro, em ordem de tag.
 pub fn filtered<'r>(rows: &'r [ComponentRow], filter: &str) -> Vec<&'r ComponentRow> {
     let query = filter.trim().to_lowercase();
     let mut out: Vec<&ComponentRow> = rows.iter().filter(|r| r.matches(&query)).collect();
@@ -245,8 +245,8 @@ pub fn filtered<'r>(rows: &'r [ComponentRow], filter: &str) -> Vec<&'r Component
     out
 }
 
-/// The tree's branches, top to bottom, of the filtered components: those
-/// under a folded branch are left out.
+/// Os ramos da árvore, de cima para baixo, dos componentes filtrados: os que
+/// ficam sob um ramo recolhido são deixados de fora.
 pub fn branches(rows: &[&ComponentRow], state: &DocState) -> Vec<Branch> {
     let mut out = Vec::new();
     match state.group_by {
@@ -307,7 +307,7 @@ pub fn branches(rows: &[&ComponentRow], state: &DocState) -> Vec<Branch> {
     out
 }
 
-/// The list: the filtered components of the chosen branch.
+/// A lista: os componentes filtrados do ramo escolhido.
 pub fn listed<'r>(rows: &[&'r ComponentRow], state: &DocState) -> Vec<&'r ComponentRow> {
     rows.iter()
         .copied()
@@ -315,7 +315,7 @@ pub fn listed<'r>(rows: &[&'r ComponentRow], state: &DocState) -> Vec<&'r Compon
         .collect()
 }
 
-/// A branch's code, or "(unassigned)".
+/// O código de um ramo, ou "(unassigned)".
 fn code_label(code: &str) -> String {
     if code.is_empty() {
         crate::t!("(unassigned)").into_owned()
@@ -324,7 +324,7 @@ fn code_label(code: &str) -> String {
     }
 }
 
-/// The context menu of a component row.
+/// O menu de contexto de uma linha de componente.
 fn row_menu(doc: u64, key: u64) -> Element<'static, Message> {
     use crate::ui::kit::menu::Item;
     kit::menu::view(vec![
@@ -339,8 +339,8 @@ fn row_menu(doc: u64, key: u64) -> Element<'static, Message> {
     ])
 }
 
-/// The pallet of kind `kind` for document tab `doc`: `rows` are the
-/// drawing's components, `state` the pallet's state of that drawing.
+/// A paleta do tipo `kind` para a guia de documento `doc`: `rows` são os
+/// componentes do desenho, `state` o estado da paleta para esse desenho.
 pub fn view<'a>(
     kind: ElectricalPanelKind,
     doc: u64,
@@ -388,7 +388,7 @@ pub fn view<'a>(
     }
 
     let shown = filtered(rows, &state.filter);
-    // The tree: every component, then the branches.
+    // A árvore: todos os componentes, depois os ramos.
     let mut tree = column![
         kit::tree_row(crate::t!("All Components").into_owned())
             .icon(crate::ui::icons::semantic(id.icon(), crate::ui::style::kit_metrics::ROW_ICON))
@@ -420,7 +420,7 @@ pub fn view<'a>(
         tree = tree.push(row.view());
     }
 
-    // The list of the chosen branch.
+    // A lista do ramo escolhido.
     let tag_w = Length::Fixed(90.0);
     let symbol_w = Length::Fixed(72.0);
     let header = kit::column_header(vec![
@@ -474,7 +474,7 @@ mod tests {
             tag: tag.into(),
             family: family.into(),
             symbol: format!("H{family}1"),
-            // No letter pair of any tag or family ("cr", "pb", "lt") in it.
+            // Nenhum par de letras de alguma tag ou família ("cr", "pb", "lt") nele.
             description: format!("{tag} part"),
             installation: inst.into(),
             location: loc.into(),
@@ -542,7 +542,7 @@ mod tests {
         });
         let shown = filtered(&rows, &state.filter);
         assert_eq!(shown.iter().map(|r| r.key).collect::<Vec<_>>(), vec![1, 3]);
-        // The description is searched too: only LT104's says "pump".
+        // A descrição também é pesquisada: só a de LT104 diz "pump".
         let shown = filtered(&rows, "Pump ");
         assert_eq!(shown.iter().map(|r| r.key).collect::<Vec<_>>(), vec![4]);
         state.filter.clear();
@@ -555,7 +555,7 @@ mod tests {
         });
         let shown = filtered(&rows, &state.filter);
         assert_eq!(listed(&shown, &state).iter().map(|r| r.key).collect::<Vec<_>>(), vec![2]);
-        // By family: the location branch no longer applies.
+        // Por família: o ramo de localização deixa de valer.
         state.edit(&ElectricalPanelMsg::GroupBy {
             doc: 1,
             group_by: GroupBy::Family,
@@ -599,8 +599,8 @@ mod tests {
         assert!(!state.edit(&ElectricalPanelMsg::ZoomTo { doc: 1, key: 2 }));
     }
 
-    /// The pallet draws its tree, list and footer without a panic, and a
-    /// click on a row chooses that component of that drawing.
+    /// A paleta desenha sua árvore, lista e rodapé sem pânico, e um
+    /// clique numa linha escolhe aquele componente daquele desenho.
     #[test]
     fn the_pallet_renders_and_chooses_a_component() {
         use iced_test::simulator::Simulator;
@@ -630,7 +630,7 @@ mod tests {
             )),
             "{messages:?}"
         );
-        // An empty drawing shows its note instead.
+        // Um desenho vazio mostra sua nota no lugar.
         let ui = Simulator::with_size(
             iced::Settings::default(),
             (320.0, 400.0),

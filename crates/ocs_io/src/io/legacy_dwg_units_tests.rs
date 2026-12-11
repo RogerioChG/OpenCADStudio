@@ -1,5 +1,5 @@
-//! Exercise the actual disk/atomic-save and byte paths. The pinned raw DWG
-//! codec alone still has no INSUNITS header slot in AC1014.
+//! Exercita os caminhos reais de disco/gravação atômica e de bytes. O codec DWG bruto
+//! fixado, sozinho, ainda não tem o campo de cabeçalho INSUNITS no AC1014.
 use super::*;
 use document::entities::{Circle, Line};
 use document::{DxfVersion, EntityType, Format, Handle};
@@ -107,8 +107,8 @@ fn r14_two_physical_saves_and_reopens_preserve_units_mechanical_state_and_handle
             assert_eq!(handle, previous);
         }
         compatibility_handle = Some(handle);
-        // A new metric annotation succeeds after reopen; the guard itself
-        // still requires explicit millimeter units and is not bypassed.
+        // Uma nova anotação métrica funciona após reabrir; a própria proteção
+        // ainda exige unidades explícitas em milímetros e não é contornada.
         let mut probe = ocs_session::Session::new();
         probe.document = session.document.clone();
         mechanical::create_parts_list(&mut probe, [60., -20., 0.]).unwrap();
@@ -126,7 +126,7 @@ fn r14_byte_pipeline_preserves_unitless_and_nonmetric_values_without_inference()
     for units in [0, 1, 6] {
         let mut doc = Document::with_version(DxfVersion::AC1014);
         doc.header.insertion_units = units;
-        doc.header.measurement = 1; // deliberately not a hint for the value
+        doc.header.measurement = 1; // de propósito, não é uma pista para o valor
         let handle = doc.add_entity(EntityType::Line(Line::new())).unwrap();
         for pass in 1..=2 {
             let before = doc.clone();

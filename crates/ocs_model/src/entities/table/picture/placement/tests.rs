@@ -18,8 +18,8 @@ fn fixture(origin: Vector3) -> (Document, Handle) {
     table.base_style = Some(base);
     table.set_cell_text(0, 0, "12");
     table.set_cell_text(0, 1, "Chapa");
-    // A dangling picture handle is not a baked picture. The only placement
-    // evidence here is the existing guarded inline content geometry.
+    // Um handle de imagem pendente não é uma imagem incorporada. A única
+    // evidência de posicionamento aqui é a geometria de conteúdo em linha já protegida.
     table.block_record_handle = Some(Handle::new(0x7fff));
     for (col, y) in [(0, -6.25), (1, -8.75)] {
         table.rows[0].cells[col].contents[0].geometry =
@@ -604,8 +604,8 @@ fn save_cache_projection_preserves_effective_anchor_but_selected_raw_anchor_stil
     assert!(picture_reusable(&doc, h));
     assert!(!super::super::refresh_table_picture(&mut doc, h, true));
     assert_eq!(record(&doc, h).unwrap().unwrap().1, payload);
-    // Without a registered anchor, the resolver's selected raw geometry is a
-    // real placement input. This control proves that geometry is not ignored.
+    // Sem uma âncora registrada, a geometria bruta escolhida pelo resolvedor é
+    // uma entrada real de posicionamento. Este controle prova que essa geometria não é ignorada.
     let (mut raw, h) = fixture(Vector3::ZERO);
     let initial = unchanged(&raw, &table(&raw, h));
     let mut t = table(&raw, h);
@@ -687,7 +687,7 @@ fn generated_without_anchors(active: bool, fill: bool) -> (Document, Handle) {
     t.block_name.clear();
     for cell in &mut t.rows[0].cells { cell.contents[0].geometry = None; }
     if fill {
-        // Native fill generation reads the effective cell override directly.
+        // A geração nativa de preenchimento lê diretamente a sobreposição efetiva da célula.
         let mut style = document::entities::CellStyle::new();
         style.property_flags = document::entities::CellStylePropertyFlags::BACKGROUND_COLOR;
         style.fill_enabled = true;
@@ -753,8 +753,8 @@ fn resource_after_generation_native_nochange_renews_effects_in_cells_and_active_
 
 #[test]
 fn native_nochange_never_reattests_adulterated_or_foreign_members() {
-    // All modifications below are omitted from native keys (or membership
-    // order, which native sorts). An equality result must NOT bless them.
+    // Todas as modificações abaixo ficam de fora das chaves nativas (ou da ordem
+    // de pertinência, que o nativo ordena). Um resultado de igualdade NÃO pode aprová-las.
     for tamper in 0..6 {
         let (mut doc,h) = generated_without_anchors(true,true);
         let block = picture_record(&doc,&table(&doc,h)).unwrap().clone();
@@ -813,11 +813,11 @@ fn background_override(enabled: bool, color: document::Color) -> document::entit
     style
 }
 
-// Independent effect oracle: real direct TABLE triangles versus real native
-// SOLID::to_render triangles under the actual owned-picture INSERT transform.
-// Colour expansion is explicitly checked against the existing block contract
-// (ByBlock -> INSERT entity colour; layer0 ByLayer -> INSERT layer colour).
-// This is a Model oracle, not an execution of the Scene block renderer.
+// Oráculo de efeito independente: triângulos reais da TABLE direta contra
+// triângulos reais de SOLID::to_render nativo sob a transformação real do INSERT da imagem própria.
+// A expansão de cor é verificada explicitamente contra o contrato de bloco existente
+// (ByBlock -> cor da entidade INSERT; layer0 ByLayer -> cor da camada do INSERT).
+// Este é um oráculo do Model, não uma execução do renderizador de blocos da Scene.
 type FillEffect = ([u32; 4], [f64; 6], f64);
 fn fill_effect_summary(triangles: Vec<([f32; 4], Vec<[f64; 3]>)>) -> Vec<FillEffect> {
     let mut groups = BTreeMap::<[u32;4], Vec<[f64;3]>>::new();
@@ -875,18 +875,18 @@ fn assert_background_authoring_unchanged(actual:&Table,before:&Table) {
 
 #[test]
 fn background_cascade_disabled_and_absent_match_direct_fill_without_flattening() {
-    // Exact integer XY grid makes transformed bounds/area equality exact; no
-    // geometry quantisation, new epsilon or position normalization is used.
+    // Uma grade XY de inteiros exatos torna exata a igualdade de limites/área
+    // transformados; não se usa quantização de geometria, épsilon novo nem normalização de posição.
     for active in [false,true] {for case in 0..18 {
         let (mut doc,h)=fixture(Vector3::new(100.,200.,30.));let mut t=table(&doc,h);
         t.block_record_handle=None;
         for c in &mut t.rows[0].cells {c.contents[0].geometry=None;}
         let colors=[document::Color::Rgb{r:11,g:22,b:33},document::Color::Rgb{r:44,g:55,b:66},document::Color::Rgb{r:77,g:88,b:99},document::Color::Rgb{r:101,g:112,b:123}];
-        // 0 none; 1 base; 2 row>base; 3 column>row; 4 cell>column;
-        // 5 selected cell disabled; 6 property absent falls through;
-        // 7/8 selected column/row disabled; 9 disabled base;
-        // 10/11/12 no override -> legacy title/header/data TableStyle role;
-        // 13..17 modern named role/row, cell>column>row and invalid-id fallback.
+        // 0 nenhum; 1 base; 2 linha>base; 3 coluna>linha; 4 célula>coluna;
+        // 5 célula selecionada desativada; 6 propriedade ausente segue adiante;
+        // 7/8 coluna/linha selecionada desativada; 9 base desativada;
+        // 10/11/12 sem sobreposição -> papel legado de título/cabeçalho/dados do TableStyle;
+        // 13..17 papel/linha nomeado moderno, célula>coluna>linha e recurso para id inválido.
         if (1..10).contains(&case) {
             let base=t.base_style.as_mut().unwrap();base.property_flags|=document::entities::CellStylePropertyFlags::BACKGROUND_COLOR;
             base.fill_enabled=case!=9;base.background_color=colors[0];
@@ -945,8 +945,8 @@ fn inherited_background_colors_follow_table_insert_entity_not_only_its_layer() {
         register_table_placement_target(&mut doc,h).unwrap();assert!(super::super::refresh_table_picture(&mut doc,h,false));
         let actual=table(&doc,h);assert_background_authoring_unchanged(&actual,&t);
         assert_eq!(picture_background_effect(&doc,&actual),expected,"fill {fill:?}, explicit {explicit}");
-        // If the native member colour is externally edited to layer0 ByLayer,
-        // the integral shape proof must reject it rather than restamp it.
+        // Se a cor do membro nativo for editada externamente para layer0 ByLayer,
+        // a prova de forma integral precisa rejeitá-la em vez de recarimbá-la.
         let solid=*picture_record(&doc,&actual).unwrap().entity_handles.iter().find(|h|matches!(doc.get_entity(**h),Some(EntityType::Solid(_)))).unwrap();
         let Some(EntityType::Solid(s))=doc.get_entity_mut(solid) else {panic!()};s.common.color=document::Color::ByLayer;
         assert!(!picture_reusable(&doc,h));
@@ -1014,9 +1014,9 @@ fn assert_fixture_fill_close(actual:&[FillEffect],expected:&[FillEffect]) {
     assert_eq!(actual.len(),expected.len());
     for (a,b) in actual.iter().zip(expected) {
         assert_eq!(a.0,b.0,"contextual rendered colour");
-        // Fixture rows are non-integral f64. Direct TABLE fill is documented
-        // f32, while SOLID geometry is f64. Keep the existing 1e-5 coordinate
-        // precision; integer-grid cascade tests retain exact equality.
+        // As linhas da fixture são f64 não inteiros. O preenchimento direto da TABLE
+        // é documentado como f32, enquanto a geometria SOLID é f64. Mantém a precisão
+        // de coordenada 1e-5 existente; testes em cascata de grade inteira mantêm igualdade exata.
         for axis in 0..6 {assert!((a.1[axis]-b.1[axis]).abs()<1e-5,"fill bounds: {a:?} != {b:?}");}
         assert!((a.2-b.2).abs()<1e-5*b.2.abs().max(1.),"total filled area");
     }
@@ -1062,8 +1062,8 @@ fn active_picture_handle_without_codec_name_keeps_integral_proof_and_allows_next
     let before=table(&doc,h);
     let block=picture_record(&doc,&before).unwrap().handle;
     assert_eq!(before.block_record_handle,Some(block));assert!(!before.block_name.is_empty());
-    // Actual DWG reader output observed in host005 has active handle but no
-    // redundant name. This does not mutate any authoring or member/proof data.
+    // A saída real do leitor DWG observada em host005 tem handle ativo mas não
+    // tem o nome redundante. Isso não altera nenhum dado de autoria nem de membro/prova.
     let mut unnamed=before.clone();unnamed.block_name.clear();publish(&mut doc,h,unnamed.clone());
     assert_eq!(picture_record(&doc,&unnamed).unwrap().handle,block);
     assert!(picture_reusable(&doc,h));assert!(active_picture(&doc,&unnamed).unwrap());
@@ -1133,8 +1133,8 @@ fn effective_projection_keeps_unresolved_ids_and_opaque_words_but_aliases_writer
 fn direct_semantics(doc:&Document,t:&Table)->String {
     format!("{:?}",crate::entities::table::tessellate_table(t,doc,false,[0.3,0.6,0.9,1.],1.,1.,false))
 }
-/// Runs `f` until no atlas reset (a parallel test's) happened during it, so
-/// glyph UVs compared inside it come from one atlas generation.
+/// Executa `f` até que nenhum reset do atlas (de um teste paralelo) ocorra
+/// durante a execução, para que os UVs de glifo comparados nela venham de uma única geração do atlas.
 fn one_atlas_generation<T>(mut f:impl FnMut()->T)->T {
     loop {
         let generation=crate::text::sdf_atlas::generation();
@@ -1197,8 +1197,8 @@ fn authentic_transport_effective_inputs_preserve_full_recipe_and_members_without
             let a=proof_for(&mut Context::new(&source,&before).unwrap(),&source,&before,&effective).unwrap();
             let b=proof_for(&mut Context::new(&readback,&after).unwrap(),&readback,&after,&effective).unwrap();
             assert_eq!(a,b,"full effective recipe/layout/member effects {case} source {id}");
-            // Compare each effective cell's generation image, including actual
-            // margins/alignment/font/height/fill and the direct border chain.
+            // Compara a imagem de geração de cada célula efetiva, incluindo as
+            // margens/alinhamento/fonte/altura/preenchimento reais e a cadeia direta de bordas.
             for row in 0..before.rows.len() {for col in 0..before.columns.len() {
                 assert_eq!(super::super::effective::row_image(&before,&source,row,col),super::super::effective::row_image(&after,&readback,row,col));
                 assert_eq!(Context::new(&source,&before).unwrap().cell(&source,&before,row,col),Context::new(&readback,&after).unwrap().cell(&readback,&after,row,col));
@@ -1208,7 +1208,7 @@ fn authentic_transport_effective_inputs_preserve_full_recipe_and_members_without
             foreign.get_entity_mut(member).unwrap().common_mut().owner_handle=Handle::NULL;
             assert!(!members_unchanged(&foreign,&after,payload.picture.as_ref().unwrap()));
             assert_ne!(owner,Handle::NULL);
-            // Real layout/style/width/font changes must still reject equality.
+            // Mudanças reais de layout/estilo/largura/fonte ainda precisam rejeitar a igualdade.
             let mut width=after.clone();width.columns[0].width+=3.0;
             assert_ne!(proof_for(&mut Context::new(&readback,&width).unwrap(),&readback,&width,&effective),Some(b.clone()));
             let mut changed=readback.clone();
@@ -1251,8 +1251,8 @@ fn projection3_migrates_only_under_capture_then_roundtrips_twice_with_real_codec
                 let (mut back,losses)=codec.read(&bytes).unwrap();assert!(losses.is_empty());
                 assert!(picture_reusable(&back,h),"{} {case}:4 survives transport without renewal",codec.name());
                 let after=table(&back,h);let mut after_cells=after.clone();after_cells.block_record_handle=None;
-                // Glyph UVs address the process-wide atlas, which a parallel
-                // test may reset; compare both sides within one atlas generation.
+                // Os UVs de glifo endereçam o atlas global do processo, que um teste
+                // paralelo pode resetar; compara os dois lados dentro de uma geração do atlas.
                 let (visible,transported)=one_atlas_generation(||(direct_semantics(&doc,&cells),direct_semantics(&back,&after_cells)));
                 assert_eq!(transported,visible,"{} {case}: complete direct text/border/fill geometry",codec.name());
                 let next=changed_number(&after,number);

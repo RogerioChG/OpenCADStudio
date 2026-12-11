@@ -1,5 +1,5 @@
-//! Framing uses the model's resolved TEXT placement and glyph geometry, the
-//! same geometry used for display. No renderer, UI, IO or character-count fit.
+//! O enquadramento usa o posicionamento resolvido do TEXT e a geometria dos glifos do
+//! modelo, a mesma geometria usada na exibição. Sem renderizador, UI, IO nem ajuste por contagem de caracteres.
 use super::{marker_matches, storage, Balloon, MechanicalError};
 use document::entities::{
     Circle, Leader, Text, TextHorizontalAlignment as HA, TextVerticalAlignment as VA,
@@ -7,7 +7,7 @@ use document::entities::{
 use document::types::Vector3;
 use document::{Document, EntityType, Handle};
 
-/// Radial clearance beyond the farthest corner of the label's ink bounds.
+/// Folga radial além do canto mais distante dos limites de tinta do rótulo.
 pub const BALLOON_TEXT_MARGIN_FACTOR: f64 = 0.25;
 
 fn finite(point: Vector3) -> bool {
@@ -18,9 +18,9 @@ fn xy_normal(normal: Vector3) -> bool {
     finite(normal) && normal.x.abs() < 1e-12 && normal.y.abs() < 1e-12 && normal.z > 0.0
 }
 
-/// Actual model glyph bounds in drawing XY coordinates, including resolved
-/// font, justification, width, oblique, rotation and mirrored style flags.
-/// Mechanical framing currently supports TEXT/circles parallel to drawing XY.
+/// Limites reais dos glifos do modelo em coordenadas XY do desenho, incluindo
+/// fonte, justificação, largura, oblíquo, rotação e sinalizadores de espelhamento resolvidos.
+/// O enquadramento mecânico hoje suporta TEXT/círculos paralelos ao XY do desenho.
 pub fn balloon_text_bounds(
     doc: &Document,
     text: &Text,
@@ -76,8 +76,8 @@ pub fn balloon_text_bounds(
     Ok((min, max))
 }
 
-/// Keep the effective user anchor, including a deliberately offset label.
-/// Legacy Left/Baseline balloons keep their insertion point when repaired.
+/// Mantém a âncora efetiva do usuário, incluindo um rótulo deslocado de propósito.
+/// Balões legados Left/Baseline mantêm seu ponto de inserção quando reparados.
 fn center_text(text: &mut Text) {
     let anchor = match (text.horizontal_alignment, text.vertical_alignment) {
         (HA::Aligned | HA::Fit, _) | (HA::Left, VA::Baseline) => text.insertion_point,
@@ -122,8 +122,8 @@ pub(super) fn fit_label(
             "Balloon frame exceeds the supported numeric range",
         ));
     }
-    // Grow only. A larger user radius and a useful smaller custom frame are
-    // both retained when they already have the required label clearance.
+    // Só cresce. Um raio maior do usuário e uma moldura personalizada menor útil
+    // são ambos mantidos quando já têm a folga de rótulo exigida.
     circle.radius = circle.radius.max(required);
     Ok(())
 }
@@ -214,8 +214,8 @@ pub(super) fn refresh(doc: &mut Document, balloon: &Balloon) -> Result<(), Mecha
     if distance(old_end, previous_circle.center) <= tolerance
         || distance(old_end, border) <= tolerance
     {
-        // Default/new and legacy center-ended leaders follow the frame. Any
-        // other endpoint/route is an explicit layout adjustment and stays put.
+        // Linhas de chamada padrão/novas e legadas terminadas no centro acompanham a
+        // moldura. Qualquer outro ponto final/trajeto é um ajuste explícito de layout e fica onde está.
         leader.vertices[last] = border_point(previous, &circle)?;
     }
     for (handle, mut replacement) in [
@@ -226,8 +226,8 @@ pub(super) fn refresh(doc: &mut Document, balloon: &Balloon) -> Result<(), Mecha
         if doc.get_entity(handle) == Some(&replacement) {
             continue;
         }
-        // Clones can carry native source bytes. Never reinstall stale bytes
-        // after changing text/geometry; leave untouched entities' cache alone.
+        // Clones podem carregar bytes nativos de origem. Nunca reinstalar bytes obsoletos
+        // depois de mudar texto/geometria; não mexer no cache das entidades intocadas.
         replacement.common_mut().raw_record = None;
         *doc.get_entity_mut(handle)
             .expect("validated balloon component") = replacement;

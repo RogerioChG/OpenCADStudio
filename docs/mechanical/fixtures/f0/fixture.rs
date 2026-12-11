@@ -1,5 +1,5 @@
-//! Authorial MEC-001 fixture. Included by the session integration test and the
-//! optional real-I/O harness; no commercial CAD or catalogue data is used.
+//! Fixture autoral MEC-001. Incluída pelo teste de integração da sessão e pelo
+//! harness opcional de E/S real; nenhum dado comercial de CAD ou de catálogo é usado.
 #![allow(dead_code)]
 
 use document::entities::{Circle, Line};
@@ -105,7 +105,7 @@ pub fn build(version: DxfVersion) -> Fixture {
         })
         .unwrap();
     let model = model(&session.document);
-    // Also exercise a public persistence update over an existing STATE.
+    // Exercita também uma atualização pública de persistência sobre um STATE existente.
     store_document(&mut session.document, &model).unwrap();
     let mut document = session.document;
     ocs_session::block_metadata::ensure_application(&mut document, "OCS_F0_AUTHORIAL");
@@ -198,9 +198,9 @@ fn dictionary_snapshot(document: &Document, handle: Handle) -> Value {
     match document.objects.get(&handle).unwrap() {
         ObjectType::Dictionary(dictionary) => {
             let mut entries = dictionary.entries.clone();
-            // The pinned codec adds native TABLECONTENT/TABLEGEOMETRY under
-            // this key for modern DXF. It is not an authored mechanical edge;
-            // core TABLE meaning/styles and all OCS edges are compared below.
+            // O codec fixado acrescenta TABLECONTENT/TABLEGEOMETRY nativos sob
+            // esta chave para DXF moderno. Não é uma aresta mecânica de autoria;
+            // o significado/estilos centrais da TABLE e todas as arestas OCS são comparados abaixo.
             entries.retain(|(key, _)| key != "ACAD_XREC_ROUNDTRIP");
             entries.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
             json!({"handle":handle.value(), "owner":dictionary.owner.value(),
@@ -229,9 +229,9 @@ pub fn snapshot(document: &Document, handles: &[Handle]) -> Value {
                         "fill":run.fill_tris.iter().map(point).collect::<Vec<_>>()})
                 }).collect();
                 assert!(runs.iter().any(|run| !run.strokes.is_empty() || !run.fill_tris.is_empty()), "fixture TEXT has no glyph geometry");
-                // Justified TEXT has an authorial alignment anchor and a
-                // derived raw baseline insertion. Save may materialize the
-                // latter; the real-I/O consumer proves it separately.
+                // TEXT justificado tem uma âncora de alinhamento autoral e uma
+                // inserção bruta de linha de base derivada. Salvar pode materializar
+                // esta última; o consumidor de E/S real a comprova separadamente.
                 json!({"text":text.value,"at":ocs_model::entities::text::position(text),
                     "alignment_point":text.alignment_point,"horizontal_alignment":text.horizontal_alignment,
                     "vertical_alignment":text.vertical_alignment,"height":text.height,"style":text.style,
@@ -501,8 +501,8 @@ pub fn retain(name: &str, bytes: &[u8]) {
     }
 }
 
-/// CadDocument::clone shares entity Arcs; a clone alone does not invalidate
-/// decoded DWG record caches. A mutable pass explicitly detaches/clears them.
+/// CadDocument::clone compartilha os Arcs das entidades; um clone sozinho não
+/// invalida os caches de registros DWG decodificados. Uma passada mutável os desanexa/limpa explicitamente.
 pub fn clear_entity_cache(document: &mut Document) {
     for entity in document.entities_mut() {
         entity.common_mut().raw_record = None;
@@ -512,8 +512,8 @@ pub fn clear_entity_cache(document: &mut Document) {
         .all(|entity| entity.common().raw_record.is_none()));
 }
 
-/// Negative capability proof, kept separate from the 13 C2-approved cases.
-/// It permits precisely the observed R14 unit loss and no other semantic loss.
+/// Prova negativa de capacidade, mantida separada dos 13 casos aprovados em C2.
+/// Ela permite exatamente a perda de unidade R14 observada e nenhuma outra perda semântica.
 pub fn assert_r14_incompatible(document: &Document, handles: &[Handle], original: &Value) {
     use ocs_session::mechanical;
     assert_eq!(document.version, DxfVersion::AC1014);

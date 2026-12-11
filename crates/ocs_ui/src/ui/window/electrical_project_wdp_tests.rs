@@ -5,7 +5,7 @@ use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
 
 fn import_count(ui: &mut Simulator<'_, Message>) -> usize {
     let count=Arc::new(AtomicUsize::new(0));let seen=count.clone();
-    // None keeps the selector traversing the full live widget tree.
+    // None faz o seletor percorrer toda a árvore de widgets ao vivo.
     let _=ui.find(move |candidate:Candidate<'_>| -> Option<()> {
         if matches!(candidate,Candidate::Text{content,..} if content=="Import WDP") {
             seen.fetch_add(1,Ordering::Relaxed);

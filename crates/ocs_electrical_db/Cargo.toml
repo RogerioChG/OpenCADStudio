@@ -13,13 +13,15 @@ workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# Browser dependencies are isolated in web/sqlite-worker/Cargo.toml because
-# iced pins an older web-sys family. That package compiles these same sources
-# into SQLite/WASM + OPFS; it is built by scripts/build-sqlite-worker.sh.
+# As dependências do navegador ficam isoladas em web/sqlite-worker/Cargo.toml
+# porque o iced fixa uma família mais antiga do web-sys. Aquele pacote compila
+# estas mesmas fontes para SQLite/WASM + OPFS; é gerado por
+# scripts/build-sqlite-worker.sh.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "cache"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tempfile = "3.27"
-# File-level tests inspect headers and fake older index versions directly.
+# Os testes de arquivo inspecionam os cabeçalhos e simulam diretamente versões
+# mais antigas do índice.
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "cache"] }

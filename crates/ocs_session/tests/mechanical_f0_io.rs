@@ -1,5 +1,5 @@
-//! MEC-001 I/O proof through the pinned document codec and the public session
-//! persistence API. Actual CAD files are emitted when OCS_F0_EVIDENCE_DIR is set.
+//! Prova de E/S do MEC-001 pelo codec de documento fixado e pela API pública de
+//! persistência da sessão. Arquivos CAD reais são gerados quando OCS_F0_EVIDENCE_DIR está definida.
 #[path = "../../../docs/mechanical/fixtures/f0/fixture.rs"]
 mod fixture;
 
@@ -16,8 +16,8 @@ fn two_rewrites(format: &dyn Format, version: DxfVersion, name: &str) {
     );
     let mut document = fixture.document;
     for pass in 1..=2 {
-        // Drop the reader's raw-record cache: second write must exercise the
-        // encoder rather than merely copy an unchanged DWG record byte for byte.
+        // Descarta o cache de registros brutos do leitor: a segunda gravação precisa exercitar o
+        // codificador, e não apenas copiar byte a byte um registro DWG inalterado.
         document = document.clone();
         fixture::clear_entity_cache(&mut document);
         let (bytes, write_losses) = format
@@ -72,8 +72,8 @@ matrix! {
 
 #[test]
 fn dwg_r14_incompatible_units_and_metric_guard() {
-    // Opt-in strict probe remains useful when investigating a codec fix.
-    // The default is a visible capability regression, never C2 approval.
+    // A sondagem estrita opcional continua útil ao investigar uma correção do codec.
+    // O padrão é uma regressão de capacidade visível, nunca uma aprovação C2.
     if std::env::var_os("OCS_F0_STRICT_R14").is_some() {
         println!(
             "F0 STRICT_R14 opt-in: demanding C2 semantics from the excluded DWG R14 capability"
@@ -108,8 +108,8 @@ fn dwg_dxf_ac1032_exchange_preserves_semantics_twice_each() {
     fixture::assert_fixture(&fixture.document, &fixture.handles);
     let expected = fixture::snapshot(&fixture.document, &fixture.handles);
     let mut document = fixture.document;
-    // Two DWG writes and two DXF writes on the same drawing, switching codec
-    // every time: this proves exchange, in addition to same-format rewrites.
+    // Duas gravações DWG e duas DXF no mesmo desenho, trocando de codec
+    // a cada vez: isso prova o intercâmbio, além das regravações no mesmo formato.
     for (index, format) in [&Dwg as &dyn Format, &Dxf, &Dwg, &Dxf].iter().enumerate() {
         fixture::clear_entity_cache(&mut document);
         let (bytes, losses) = format.write(&document).unwrap();
@@ -258,7 +258,7 @@ fn duplicate_domain_id_retained_and_edit_refused() {
         let mut invalid = fixture::model(&document);
         invalid.definitions.push(invalid.definitions[0].clone());
         let payload = serde_json::to_string(&invalid).unwrap();
-        // This simulates an imported malformed drawing, not a supported write.
+        // Isto simula um desenho importado malformado, não uma gravação suportada.
         fixture::replace_payload(&mut document, &payload);
         for pass in 1..=2 {
             let before = document.clone();

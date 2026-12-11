@@ -1,24 +1,24 @@
-//! Cross-references between parents and children (AEXREF, text style).
+//! Referências cruzadas entre pais e filhos (AEXREF, estilo de texto).
 //!
-//! As in AutoCAD Electrical, a parent lists the locations of its
-//! normally-open children in `XREFNO` and of its normally-closed ones in
-//! `XREFNC`; a child names its parent's location in `XREF`. Parent and
-//! children are related by equal tag text (`TAG1` = `TAG2`).
+//! Como no AutoCAD Electrical, um pai lista as localizações dos seus filhos
+//! normalmente abertos em `XREFNO` e as dos normalmente fechados em
+//! `XREFNC`; um filho indica a localização do pai em `XREF`. Pai e
+//! filhos se relacionam por texto de tag igual (`TAG1` = `TAG2`).
 
 use crate::model::{Component, Schematic};
 use crate::symbols::{Contact, Role};
 
-/// The cross-reference texts of one component.
+/// Os textos de referência cruzada de um componente.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct XrefText {
-    /// A child's parent location (and, on a parent, references to children
-    /// that are neither NO nor NC).
+    /// A localização do pai de um filho (e, num pai, as referências a filhos
+    /// que não são nem NA nem NF).
     pub xref: String,
     pub xref_no: String,
     pub xref_nc: String,
 }
 
-/// The cross-reference texts every component should show, by index.
+/// Os textos de referência cruzada que cada componente deve mostrar, por índice.
 pub fn compute(s: &Schematic) -> Vec<XrefText> {
     let refs: Vec<Option<u32>> = s.components.iter().map(|c| s.component_ref(c)).collect();
     let fmt = |r: Option<u32>| match r {

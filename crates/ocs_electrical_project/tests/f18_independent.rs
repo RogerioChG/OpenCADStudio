@@ -40,8 +40,8 @@ fn state(s: &Session) -> String {
 fn removal_api_cannot_delete_a_database_via_deserialized_repository() {
     let dir = tempfile::tempdir().unwrap();
     let s = fixture(dir.path(),0);
-    // Repository is publicly constructible and Deserialize does not call new.
-    // The removal guard itself must protect permanent files, as web does.
+    // Repository pode ser construído publicamente e Deserialize não chama new.
+    // A própria guarda de remoção precisa proteger arquivos permanentes, como a web faz.
     for name in [&s.manifest.logical, "retained.v1.bak"] {
         if name.ends_with(".bak") { std::fs::write(dir.path().join(name),b"migration backup").unwrap(); }
         let target = dir.path().join(name);
@@ -59,8 +59,8 @@ fn refresh_failure_after_permanent_commit_must_not_leave_fresh_index() {
     let id=guid().unwrap();
     run(s.apply(vec![db::LogicalOp::PutTask(db::PendingTask { op_id:id,kind:"fixture".into(),state:db::TaskState::Pending,objects:vec![],expected_revisions:BTreeMap::new(),payload:"opaque".into() })])).unwrap();
     fresh(&s);assert_eq!(state(&s),"fresh");
-    // Simulate external damage while the session remains open. A SQL batch
-    // can still commit even though the following task refresh cannot decode.
+    // Simula um dano externo enquanto a sessão continua aberta. Um lote SQL
+    // ainda pode fazer commit mesmo que a atualização de tarefa seguinte não consiga decodificar.
     let status=std::process::Command::new("python3").args(["-c","import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(\"UPDATE pending_task SET objects='broken-json'\"); c.commit()"])
         .arg(dir.path().join(&s.manifest.logical)).status().unwrap();assert!(status.success());
     let error=run(s.apply(vec![db::LogicalOp::SetProperty { key:"committed".into(),value:Some("new value".into()) }])).unwrap_err();
@@ -72,8 +72,8 @@ fn refresh_failure_after_permanent_commit_must_not_leave_fresh_index() {
 #[test]
 fn error_after_zip_publication_retains_recovery_and_original_manifest() {
     let dir=tempfile::tempdir().unwrap();let restore=tempfile::tempdir().unwrap();let s=fixture(dir.path(),1);
-    // Decompression creates a generous deterministic scheduling window after
-    // the archive exists and before the final source verification.
+    // A descompressão cria uma janela de escalonamento determinística folgada
+    // depois que o arquivo compactado existe e antes da verificação final das fontes.
     let path=dir.path().join(&s.manifest.sheets[0].path);
     std::fs::write(&path,vec![b'X';8*1024*1024]).unwrap();
     let recovery=dir.path().join("trash/recovery.zip");let watch=recovery.clone();

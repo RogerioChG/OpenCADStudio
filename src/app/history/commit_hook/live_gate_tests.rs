@@ -1,4 +1,4 @@
-//! Normal-message PLINE regressions for live before/after confirmation.
+//! Regressões de PLINE por mensagens normais para a confirmação ao vivo de antes/depois.
 use super::*;
 
 fn polyline(app: &OpenCADStudio) -> Handle {
@@ -123,8 +123,8 @@ fn document_undo_before_live_confirmation_preserves_final_geometry_for_redo() {
         type_line(&mut app, text);
     }
     let handle = polyline(&app);
-    // UndoMany is the document operation. Ctrl+Z intentionally offers the
-    // active PLINE its vertex-level Undo option first (characterized below).
+    // UndoMany é a operação do documento. Ctrl+Z oferece de propósito à
+    // PLINE ativa primeiro a sua opção Desfazer de vértice (caracterizada abaixo).
     let _ = app.update(Message::History(HistoryMsg::UndoMany(1)));
     let _ = app.update(Message::History(HistoryMsg::Redo));
     DERIVE.with(|value| value.set(false));
@@ -250,9 +250,9 @@ fn live_cancellation_preserves_pending_held_and_outer_scope_history() {
         assert_eq!(seen().len(), 1);
         assert_eq!(seen()[0].added, vec![foreign]);
         assert!(!app.tabs[i].history.commit_hook.trim_deferred);
-        // The model intentionally retains erased handles in block membership
-        // for cheap restore. Flat storage is authoritative; replay must not
-        // duplicate that retained owner link.
+        // O modelo mantém de propósito os handles apagados no pertencimento ao bloco
+        // para restauração barata. O armazenamento plano é a autoridade; a reprodução não pode
+        // duplicar esse vínculo de dono mantido.
         let memberships = app.tabs[i].scene.session.document.block_records.iter()
             .flat_map(|record| &record.entity_handles).filter(|handle| **handle == live).count();
         crate::app::history::memory::test_assert_census(&app.tabs[i].history);

@@ -1,4 +1,4 @@
-//! A saved state belongs to the version written, not an old snapshot's dirty bit.
+//! Um estado salvo pertence à versão gravada, não ao bit de sujo de um instantâneo antigo.
 use super::*;
 use crate::ui::messages::{SaveMsg, TabMsg};
 use iced::futures::StreamExt;
@@ -89,7 +89,7 @@ fn close_after_save_b_then_undo_a_requires_the_unsaved_prompt() {
         let bytes_b = std::fs::read(&f.path).unwrap();
         let _ = f.app.update(Message::History(HistoryMsg::UndoMany(1)));
         assert_eq!(lines(&f.app.tabs[i].scene.session.document), f.a);
-        // Reach Close even when the separate dirty oracle would fail.
+        // Chega ao Close mesmo quando o oráculo de sujo separado falharia.
         let _ = f.app.update(Message::Tab(TabMsg::Close(id)));
         assert_eq!(std::fs::read(&f.path).unwrap(), bytes_b);
         assert!(f.app.tabs.iter().any(|tab| tab.id == id), "A must remain available for the close decision");
@@ -104,7 +104,7 @@ fn redo_to_the_confirmed_saved_b_is_clean() {
         let bytes_b = std::fs::read(&f.path).unwrap();
         let _ = f.app.update(Message::History(HistoryMsg::UndoMany(1)));
         assert_eq!(lines(&f.app.tabs[i].scene.session.document), f.a);
-        // Characterize Redo independently of the Undo dirty assertion.
+        // Caracteriza o Redo independentemente da asserção de sujo do Undo.
         let _ = f.app.update(Message::History(HistoryMsg::RedoMany(1)));
         assert_eq!(lines(&f.app.tabs[i].scene.session.document), f.b);
         assert_eq!(std::fs::read(&f.path).unwrap(), bytes_b);
@@ -164,7 +164,7 @@ fn hold_real_save_before_close(f: &mut Fixture) -> (Message, crate::app::history
     let message = loop {
         match iced::futures::executor::block_on(stream.next()).expect("real save output") {
             iced_runtime::Action::Output(message) => break message,
-            iced_runtime::Action::Window(_) => {}, // headless dialog teardown
+            iced_runtime::Action::Window(_) => {}, // desmontagem de diálogo sem interface
             other => panic!("unexpected Save-before-close action: {other:?}"),
         }
     };
@@ -205,7 +205,7 @@ fn pan_during_save_b_preserves_content_equivalence_but_denies_the_old_close() {
         let (completion, capture, bytes_b) = hold_real_save_before_close(f);
         f.app.tabs[i].scene.selection.borrow_mut().view.vp_size = (800.0, 600.0);
         let target = f.app.tabs[i].scene.view_state.camera.borrow().target;
-        // The actual body shared by middle-button and two-finger navigation.
+        // O corpo real compartilhado pela navegação com o botão do meio e com dois dedos.
         f.app.pan_active_view(i, 20.0, 10.0, iced::time::Instant::now());
         assert_ne!(f.app.tabs[i].scene.view_state.camera.borrow().target, target);
         assert_eq!(lines(&f.app.tabs[i].scene.session.document), f.b);
@@ -356,13 +356,13 @@ fn reloading_external_c_cannot_certify_an_old_history_b_as_the_saved_file() {
         let Some(EntityType::Line(line)) = external.get_entity_mut(target) else { unreachable!() };
         line.start.y = 25.0;
         line.end.y = 25.0;
-        // A separate writer changes the same physical file, outside the app's
-        // protected Save path. This is the external persisted C, not a draft.
+        // Um gravador separado muda o mesmo arquivo físico, fora do caminho
+        // protegido de Salvar do app. Este é o C persistido externo, não um rascunho.
         let staged = f._scratch.path().join("external-c.dxf");
         crate::io::save(&external, &staged).unwrap();
         let external_bytes = std::fs::read(&staged).unwrap();
-        // Preserve the open inode so this probe reaches the independent
-        // token/generation oracle rather than the atomic-replace reader gap.
+        // Preserva o inode aberto para que esta sonda chegue ao oráculo
+        // independente de token/geração, e não à lacuna do leitor de substituição atômica.
         std::fs::write(&f.path, &external_bytes).unwrap();
         let bytes_c = std::fs::read(&f.path).unwrap();
         let c = lines(&crate::io::load_file(&f.path).unwrap());
@@ -375,8 +375,8 @@ fn reloading_external_c_cannot_certify_an_old_history_b_as_the_saved_file() {
         let _ = f.app.update(Message::History(HistoryMsg::RedoMany(1)));
         let current = lines(&f.app.tabs[i].scene.session.document);
         assert_eq!(std::fs::read(&f.path).unwrap(), bytes_c);
-        // Clearing old history on load is valid too: it leaves C resident.
-        // If old history remains usable, restoring B must remain unsaved.
+        // Limpar o histórico antigo ao carregar também é válido: deixa C residente.
+        // Se o histórico antigo continuar utilizável, restaurar B precisa continuar não salvo.
         assert!(current == c || current == f.b, "complete geometry must be C or the replayed B");
         let actually_saved = current == c;
         eprintln!("reload C / replay old B: actual_saved={actually_saved}, dirty={}", f.app.tabs[i].dirty);
@@ -451,7 +451,7 @@ fn session_visibility_after_a_live_source_remains_transparent_to_saved_content()
         assert_eq!(lines(&f.app.tabs[i].scene.session.document),geometry);
         assert!(!f.app.tabs[i].scene.session.visibility.object_isolation.hidden.contains(&hidden));
         let undo = (f.app.tabs[i].dirty,f.app.content_matches_persisted(i));
-        // Reach Redo independently of the equality assertion after Undo.
+        // Chega ao Redo independentemente da asserção de igualdade depois do Undo.
         let _ = f.app.update(Message::History(HistoryMsg::RedoMany(1)));
         assert_eq!(lines(&f.app.tabs[i].scene.session.document),geometry);
         assert!(f.app.tabs[i].scene.session.visibility.object_isolation.hidden.contains(&hidden));

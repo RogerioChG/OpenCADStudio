@@ -1,4 +1,4 @@
-//! Permanent part catalog on SQLite.
+//! Catálogo permanente de peças em SQLite.
 
 use std::path::{Path, PathBuf};
 
@@ -83,7 +83,7 @@ fn apply_op(tx: &Transaction<'_>, op: &CatalogOp) -> Result<()> {
     Ok(())
 }
 
-/// Permanent part catalog (`catalogo.db`, per company or per project).
+/// Catálogo permanente de peças (`catalogo.db`, por empresa ou por projeto).
 pub struct SqliteCatalogStore {
     conn: Connection,
     path: PathBuf,
@@ -91,7 +91,7 @@ pub struct SqliteCatalogStore {
 }
 
 impl SqliteCatalogStore {
-    /// Creates an empty catalog at revision 0. Fails when the file exists.
+    /// Cria um catálogo vazio na revisão 0. Falha quando o arquivo existe.
     pub fn create(path: impl AsRef<Path>, catalog_id: &Guid, name: &str) -> Result<Self> {
         let path = path.as_ref();
         let conn = migrate::create_new(path, DbKind::Catalog, CATALOG_MIGRATIONS, |conn| {
@@ -108,7 +108,7 @@ impl SqliteCatalogStore {
         })
     }
 
-    /// Opens an existing catalog, migrating it when it is older.
+    /// Abre um catálogo existente, migrando-o quando é mais antigo.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let (conn, last_migration) =
@@ -128,7 +128,7 @@ impl SqliteCatalogStore {
         self.last_migration.as_ref()
     }
 
-    /// Consistent copy of the catalog into a new file (`VACUUM INTO`).
+    /// Cópia consistente do catálogo num arquivo novo (`VACUUM INTO`).
     pub fn backup_to(&self, dest: impl AsRef<Path>) -> Result<()> {
         migrate::backup_into(&self.conn, dest.as_ref())
     }
@@ -150,9 +150,9 @@ impl Store for SqliteCatalogStore {
 
 impl CatalogStore for SqliteCatalogStore {
     fn catalog_info(&self) -> Result<CatalogInfo> {
-        // rusqlite has no `FromSql` for `u64`: read the INTEGER as `i64` and
-        // validate it. The schema's CHECK forbids negatives, so one can only
-        // come from a damaged or hand-edited file.
+        // O rusqlite não tem `FromSql` para `u64`: lê o INTEGER como `i64` e
+        // o valida. O CHECK do esquema proíbe negativos, então um só pode
+        // vir de um arquivo danificado ou editado à mão.
         let (catalog_id, name, revision): (Guid, String, i64) = self.conn.query_row(
             "SELECT catalog_id, name, revision FROM catalog WHERE singleton = 1",
             [],

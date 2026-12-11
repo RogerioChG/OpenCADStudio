@@ -1,5 +1,5 @@
-// Prepared by independent review. NOT COMPILED OR EXECUTED.
-// Included in project::tests; original ECE tests remain byte-identical above include!.
+// Preparado por revisão independente. NÃO COMPILADO NEM EXECUTADO.
+// Incluído em project::tests; os testes ECE originais continuam idênticos byte a byte acima do include!.
 
 fn ir_snapshot() -> drawing::Snapshot {
     let (_dir, app) = fixture(1);

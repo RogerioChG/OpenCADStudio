@@ -1,5 +1,5 @@
-// Separate TAG1F candidate oracles. Written only; no compilation/execution.
-// Included in project::tests in an ECE producer snapshot, never in the 46 pin.
+// Oráculos candidatos TAG1F separados. Apenas escritos; sem compilação/execução.
+// Incluídos em project::tests num instantâneo produtor ECE, nunca no pin de 46.
 
 fn ftf_parents(doc: &Document) -> BTreeMap<String, (String, bool)> {
     let snapshot = drawing::read(doc);

@@ -1,11 +1,11 @@
-//! Browser project opening uses an explicit, bounded set of OPFS sources.
-//! No source is registered by basename and virtual resolver paths never reach
-//! the drawing tab or its save path. Full browser validation is a separate gate.
+//! A abertura de projeto no navegador usa um conjunto explícito e limitado de fontes OPFS.
+//! Nenhuma fonte é registrada pelo nome base e caminhos virtuais do resolvedor nunca chegam
+//! à aba do desenho nem ao seu caminho de salvamento. A validação completa no navegador é uma etapa à parte.
 use super::*;
 use crate::io::xref::project_sources::{self as sources,ProjectSource,ProjectSourceLimits,ProjectSourceKey};
 
-// Localize only this protocol's exact known errors at the host boundary.
-// Repository, bridge and unknown/OS diagnostics remain independent of UI.
+// Localiza só os erros conhecidos exatos deste protocolo na fronteira do host.
+// Diagnósticos do repositório, da ponte e desconhecidos/do SO ficam independentes da interface.
 pub(super) fn source_error(source:&str,error:String)->String{
  match error.as_str(){
   "Project source read limit exceeds 64 MiB"=>return crate::t!("Project source read limit exceeds 64 MiB").into_owned(),
@@ -33,8 +33,8 @@ async fn register_sources(session:&Session,path:&str,selected:Vec<u8>,valid:&std
   remaining=remaining.checked_sub(bytes.len()).ok_or(crate::t!("Project sources exceed the browser XREF byte budget").into_owned())?;
   let hash=if source==relative{selected_hash.clone()}else{project::hash(&bytes)};expected.push((source.clone(),hash,bytes.len()));batch.push(ProjectSource{path:source,bytes:Arc::new(bytes)});
  }
- // Each read is a file snapshot. Recheck the complete batch and manifest
- // before publishing one generation, including the selected captured source.
+ // Cada leitura é um instantâneo do arquivo. Verifica de novo o lote completo e o
+ // manifesto antes de publicar uma geração, incluindo a fonte capturada selecionada.
  if session.repo.content_hash_limited(session.repo.filename().map_err(|error|source_error(&session.repo.manifest,error))?,512*1024).await.map_err(|error|source_error(&session.repo.manifest,error))?!=session.manifest_hash{return Err(crate::t!("Project manifest changed while preparing browser sources").into_owned());}
  for (source,hash,size) in expected{if session.repo.content_hash_limited(&source,size).await.map_err(|error|source_error(&source,error))?!=hash{return Err(crate::tf!("Project source changed while preparing browser references: {source}").into_owned());}}
  if !valid.load(std::sync::atomic::Ordering::Acquire){return Err(crate::t!("Project source opening was cancelled").into_owned());}

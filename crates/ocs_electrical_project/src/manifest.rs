@@ -79,8 +79,8 @@ impl Manifest {
         Ok(())
     }
     pub fn bytes(&self)->Result<Vec<u8>> {self.validate()?;serde_json::to_vec_pretty(self).map_err(|e|e.to_string())}
-    /// The manifest itself is also a file, never a parent directory of a
-    /// declared source. Check both the portable and actual destination names.
+    /// O próprio manifesto também é um arquivo, nunca uma pasta-pai de uma
+    /// origem declarada. Verifica tanto o nome de destino portátil quanto o real.
     pub(crate) fn validate_manifest_location(&self,filename:&str)->Result<()> {
         relative(filename)?;
         let filename=filename.to_lowercase();

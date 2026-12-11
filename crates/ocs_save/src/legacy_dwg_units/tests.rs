@@ -17,7 +17,7 @@ fn two_native_r14_rewrites_retain_explicit_units_without_mutating_the_source() {
         let entity = doc.entities().next().unwrap().common().handle;
         let mut saved_handle = None;
         for pass in 1..=2 {
-            // Force actual encoder work rather than native entity passthrough.
+            // Força trabalho real do codificador em vez da passagem direta de entidades nativas.
             for entity in doc.entities_mut() {
                 entity.common_mut().raw_record = None;
             }
@@ -26,8 +26,8 @@ fn two_native_r14_rewrites_retain_explicit_units_without_mutating_the_source() {
             assert!(doc == before, "serialization changed the live drawing");
             assert_eq!(&bytes[..6], b"AC1014");
             doc = Dwg.read(&bytes).unwrap().0;
-            // The raw codec has no INSUNITS field in R14. Restoration requires
-            // the explicit owned record, not a metric default.
+            // O codec bruto não tem campo INSUNITS no R14. A restauração exige
+            // o registro próprio explícito, não um padrão métrico.
             assert_eq!(doc.header.insertion_units, 0);
             restore_legacy_dwg_units(&mut doc).unwrap();
             assert_eq!(doc.header.insertion_units, units);
@@ -47,7 +47,7 @@ fn two_native_r14_rewrites_retain_explicit_units_without_mutating_the_source() {
 #[test]
 fn profile_or_measurement_never_infers_units_for_foreign_r14() {
     let mut doc = drawing(4);
-    let bytes = Dwg.write(&doc).unwrap().0; // unadapted foreign/raw file
+    let bytes = Dwg.write(&doc).unwrap().0; // arquivo estrangeiro/bruto não adaptado
     doc = Dwg.read(&bytes).unwrap().0;
     assert_eq!(doc.header.measurement, 1);
     restore_legacy_dwg_units(&mut doc).unwrap();

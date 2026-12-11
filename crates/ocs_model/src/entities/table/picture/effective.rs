@@ -1,5 +1,5 @@
-//! Generation inputs resolved through the same Model helpers as direct TABLE
-//! rendering. This is projection4 only; projection3 is kept separately.
+//! Entradas de geração resolvidas pelos mesmos auxiliares do Model que a renderização direta
+//! de TABLE. Isto é só a projection4; a projection3 é mantida à parte.
 use super::*;
 use document::objects::{ObjectType, RowCellStyle, NamedTableCellStyle};
 use serde_json::{json,Value};
@@ -36,7 +36,7 @@ pub(super) fn row_image(t:&Table,doc:&Document,row:usize,col:usize)->Value {
     if let Some(obj)=image.as_object_mut() {
         let handle=super::super::row_style_text_style(doc,selected.as_ref());
         let text=handle.and_then(|h|doc.text_styles.iter().find(|s|s.handle==h)).map(|s|(s.handle,&s.name));
-        // The resolver, not a missing/raw reference spelling, owns identity.
+        // O resolvedor, não uma grafia ausente/bruta da referência, é dono da identidade.
         obj.insert("text_style_handle".into(),json!(text));
         obj.remove("text_style_name");
     }
@@ -47,8 +47,8 @@ pub(super) fn row_image(t:&Table,doc:&Document,row:usize,col:usize)->Value {
         "opaque_overrides":[opaque_override(t.base_style.as_ref()),opaque_override(t.rows[row].style.as_ref()),
             opaque_override(t.columns[col].style.as_ref()),opaque_override(t.rows[row].cells[col].style.as_ref())]})
 }
-// Keep unsupported words distinct even when the renderer currently falls
-// through them. Known properties are already resolved in the generation image.
+// Mantém distintas as palavras não suportadas mesmo quando o renderizador hoje
+// passa direto por elas. As propriedades conhecidas já estão resolvidas na imagem de geração.
 fn opaque_override(style:Option<&CellStyle>)->Value {
     let Some(s)=style else {return json!(null);};
     let property_unknown=s.property_flags.bits() & !P::all().bits();
@@ -59,8 +59,8 @@ fn opaque_override(style:Option<&CellStyle>)->Value {
 }
 fn style_conservative(style:&document::objects::TableStyle,doc:&Document)->Value {
     use document::objects::{TableCellStyleData,TableContentFormat};
-    // DWG objects.rs write_table_style explicitly removes STALE_TABLE_STYLE_FLAG
-    // (8). Bits1/2 and FLOW_UP have resolved effects above. No other bits alias.
+    // O write_table_style do objects.rs do DWG remove explicitamente STALE_TABLE_STYLE_FLAG
+    // (8). Bits1/2 e FLOW_UP têm efeitos resolvidos acima. Nenhum outro bit é alias.
     let flags=style.flags.bits() & !(1|2|8);
     let shadow_flags=style.modern_unknown_long1 & !(1|2|8);
     let factory_base=NamedTableCellStyle {id:4,style_type:2,name:"Table".into(),cell_style:TableCellStyleData {
@@ -70,8 +70,8 @@ fn style_conservative(style:&document::objects::TableStyle,doc:&Document)->Value
         margin_override_flags:1,vertical_margin:style.vertical_margin,horizontal_margin:style.horizontal_margin,
         bottom_margin:style.vertical_margin,right_margin:style.horizontal_margin,horizontal_spacing:0.18,vertical_spacing:0.18,
         ..TableCellStyleData::default()}};
-    // An absent modern base is synthesized by the writer with this exact
-    // factory image. Only that image is an alias; all customized data survives.
+    // Uma base moderna ausente é sintetizada pelo gravador com esta imagem de fábrica
+    // exata. Só essa imagem é um alias; todos os dados personalizados sobrevivem.
     let base=style.modern_style.as_ref().filter(|s|**s!=factory_base);
     let mut factory_rows=style.clone();factory_rows.modern_overrides.clear();
     factory_rows.ensure_cell_styles(|row|super::super::row_style_text_style(doc,Some(row))
@@ -85,7 +85,7 @@ pub(super) fn margins(t:&Table,doc:&Document,row:usize)->(f64,f64) {
     let style=super::super::effective_table_style(t,doc);
     named_row(t,style,row).and_then(|n|n.cell_style.margins()).unwrap_or_else(||super::super::resolved_table_margins(t,style))
 }
-// Unquantized semantic border choices from tessellate_table's four-edge chain.
+// Escolhas semânticas de borda não quantizadas da cadeia de quatro arestas do tessellate_table.
 fn edges(t:&Table,doc:&Document,row:usize,col:usize)->Vec<Value> {
     use document::entities::table::{CellEdgeFlags as E,BorderType};
     let style=super::super::effective_table_style(t,doc);let named=named_row(t,style,row);
@@ -124,8 +124,8 @@ fn line(doc:&Document,h:Option<Handle>)->Value {
 pub(super) fn layer_image(doc:&Document,layer:&document::tables::Layer)->Option<Value> {
     let mut image=serde_json::to_value(layer).ok()?;
     let map=image.as_object_mut()?;
-    // plot_occurrence_style resolves null and the dictionary's Normal entry
-    // to the same named style; unresolved non-null references stay distinct.
+    // O plot_occurrence_style resolve nulo e a entrada Normal do dicionário
+    // para o mesmo estilo nomeado; referências não nulas não resolvidas continuam distintas.
     let h=layer.plotstyle_handle;
     let entries=|h|match doc.objects.get(&h)? {
         ObjectType::Dictionary(d)=>Some(d.entries.as_slice()),ObjectType::DictionaryWithDefault(d)=>Some(d.entries.as_slice()),_=>None,

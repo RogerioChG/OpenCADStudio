@@ -77,7 +77,7 @@ fn twenty_sheet_task_recovers_partial_publish_and_replays_idempotently(){
  for sheet in &session.manifest.sheets {let before=format!("before {}",sheet.number).into_bytes();let after=format!("after {}",sheet.number).into_bytes();run(session.repo.write(&sheet.path,&before,None,true)).unwrap();files.push(FileChange{sheet:sheet.id.clone(),path:sheet.path.clone(),before,after});}
  let update=Update{files,forward:vec![db::LogicalOp::SetProperty{key:"phase".into(),value:Some("after".into())}],reverse:vec![db::LogicalOp::SetProperty{key:"phase".into(),value:None}]};
  let id=run(session.queue_update("test_multisheet",update.clone())).unwrap();
- // Simulate interruption after the first file, before SQLite completion.
+ // Simula uma interrupção depois do primeiro arquivo, antes de concluir o SQLite.
  run(session.repo.write(&update.files[0].path,&update.files[0].after,None,false)).unwrap();drop(session);
  let mut session=run(repo(dir.path()).open()).unwrap();run(session.recover_update(&id)).unwrap();run(session.recover_update(&id)).unwrap();
  for file in &update.files {assert_eq!(run(session.repo.read(&file.path)).unwrap(),file.after);}

@@ -1,4 +1,4 @@
-//! The Electrical tab carried out on a real drawing.
+//! A guia Elétrica executada sobre um desenho real.
 
 use super::*;
 
@@ -37,19 +37,19 @@ fn a_control_circuit_from_ladder_to_reports() {
     assert_eq!(snap.schematic.wires.iter().filter(|w| !w.rail).count(), 4, "four rungs");
     assert_eq!(snap.schematic.line_ref(p(50.0, 0.0)), Some(100));
 
-    // A push button on rung 100 and a coil on it, then a NO contact of the
-    // coil on rung 101.
+    // Um botão de pressão no degrau 100 e uma bobina nele, depois um contato
+    // NA da bobina no degrau 101.
     app.electrical(i, Request::InsertComponent { symbol: "HPB11".into(), at: p(40.0, 0.0), values: values("TAG1", "PB100") });
     app.electrical(i, Request::InsertComponent { symbol: "HCR1".into(), at: p(150.0, 0.0), values: values("TAG1", "CR100") });
     app.electrical(i, Request::InsertComponent { symbol: "HCR21".into(), at: p(60.0, -20.0), values: values("TAG2", "CR100") });
     let snap = app.electrical_snapshot(i);
     assert_eq!(snap.schematic.components.len(), 3, "{:?}", snap.schematic.components);
-    // The rung was broken around each symbol: 3 pieces on rung 100.
+    // O degrau foi interrompido em torno de cada símbolo: 3 pedaços no degrau 100.
     let on_100 = snap.schematic.wires.iter().filter(|w| !w.rail && w.a.y.abs() < 1e-6).count();
     assert_eq!(on_100, 3, "{:?}", snap.schematic.wires);
     let coil = snap.schematic.components.iter().find(|c| c.tag == "CR100" && c.role == el::symbols::Role::Parent).unwrap();
     assert_eq!(coil.pins.len(), 2);
-    // Cross-references: the coil lists its NO contact on 101.
+    // Referências cruzadas: a bobina lista seu contato NA no 101.
     let ins = app.el_insert(i, coil.key).unwrap();
     let xno = ins.attributes.iter().find(|a| a.tag == "XREFNO").map(|a| a.value.clone());
     assert_eq!(xno.as_deref(), Some("101"), "{:?}", ins.attributes.iter().map(|a| (&a.tag, &a.value)).collect::<Vec<_>>());
@@ -57,7 +57,7 @@ fn a_control_circuit_from_ladder_to_reports() {
     let ins = app.el_insert(i, contact.key).unwrap();
     assert_eq!(ins.attributes.iter().find(|a| a.tag == "XREF").map(|a| a.value.as_str()), Some("100"));
 
-    // Wire numbers on every network with a component pin.
+    // Números de fio em toda rede com um pino de componente.
     app.electrical(i, Request::WireNumbers { all: false, fixed: false });
     let snap = app.electrical_snapshot(i);
     assert!(snap.wire_numbers.len() >= 2, "{:?}", snap.wire_numbers);
@@ -66,14 +66,14 @@ fn a_control_circuit_from_ladder_to_reports() {
     app.electrical(i, Request::WireNumbers { all: false, fixed: false });
     assert_eq!(app.electrical_snapshot(i).wire_numbers.len(), before, "new-only numbering adds nothing twice");
 
-    // Reports.
+    // Relatórios.
     let snap = app.electrical_snapshot(i);
     let bom = el::reports::Report::build(el::reports::ReportKind::BillOfMaterials, &snap.schematic);
     assert!(!bom.rows.is_empty());
     let from_to = el::reports::Report::build(el::reports::ReportKind::WireFromTo, &snap.schematic);
     assert!(!from_to.rows.is_empty());
 
-    // Erasing the push button heals the rung.
+    // Apagar o botão de pressão recompõe o degrau.
     let pb = snap.schematic.components.iter().find(|c| c.tag == "PB100").unwrap().key;
     app.electrical(i, Request::EraseComponents(vec![pb]));
     let snap = app.electrical_snapshot(i);
@@ -81,7 +81,7 @@ fn a_control_circuit_from_ladder_to_reports() {
     let on_100 = snap.schematic.wires.iter().filter(|w| !w.rail && w.a.y.abs() < 1e-6).count();
     assert_eq!(on_100, 2, "{:?}", snap.schematic.wires);
 
-    // Undo goes back step by step.
+    // Desfazer volta passo a passo.
     assert!(app.tabs[i].history.undo_stack.step_labels(None).len() >= 5);
 }
 
@@ -96,7 +96,7 @@ fn settings_round_trip_through_wd_m() {
     assert!(got.settings_insert.is_some());
     assert_eq!(got.schematic.settings.sheet, "07");
     assert_eq!(got.schematic.settings.tag_mode, el::settings::TagMode::Sequential);
-    // Saving again updates the same block.
+    // Salvar de novo atualiza o mesmo bloco.
     s.sheet = "08".into();
     app.electrical(i, Request::Settings(s));
     let doc = &app.tabs[i].scene.session.document;
@@ -114,7 +114,7 @@ fn retag_toggle_and_fix() {
     app.electrical(i, Request::Retag);
     let snap = app.electrical_snapshot(i);
     let tags: Vec<&str> = snap.schematic.components.iter().map(|c| c.tag.as_str()).collect();
-    // IEC is the default standard: a relay is family K.
+    // IEC é a norma padrão: um relé é da família K.
     assert!(tags.iter().all(|t| *t == "K101"), "{tags:?}");
 
     let contact = snap.schematic.components.iter().find(|c| c.role == el::symbols::Role::Child).unwrap().key;
@@ -137,7 +137,7 @@ fn queued_requests_run_through_aeapply() {
     assert_eq!(app.tabs[i].electrical.queue.len(), 0);
 }
 
-/// Writes a demonstration drawing to `$AE_DEMO` (run on demand).
+/// Grava um desenho de demonstração em `$AE_DEMO` (executado sob demanda).
 #[test]
 #[ignore]
 fn demo_drawing() {
@@ -158,8 +158,8 @@ fn demo_drawing() {
     eprintln!("{r:?}");
 }
 
-/// A component dropped on a numbered wire leaves no number on top of it,
-/// and renumbering all wires leaves no stale number behind.
+/// Um componente solto sobre um fio numerado não deixa número em cima dele,
+/// e renumerar todos os fios não deixa nenhum número obsoleto para trás.
 #[test]
 fn no_wire_number_is_left_on_a_component() {
     let (mut app, i) = app();
@@ -174,17 +174,17 @@ fn no_wire_number_is_left_on_a_component() {
             assert!(!el::geom::on_segment(n.at, c.pins[0], c.pins[1], 0.05), "{} sits on {}", n.text, c.tag);
         }
     }
-    // Each number lies on a wire.
+    // Cada número fica sobre um fio.
     for n in &snap.wire_numbers {
         assert!(snap.schematic.wire_near(n.at, 0.05).is_some(), "{} is off every wire", n.text);
     }
 }
 
-// ── One queue per document, one undo step per command ────────────────────
+// ── Uma fila por documento, um passo de desfazer por comando ─────────────
 
-/// Two drawings open at once: what a command queues runs on the drawing it
-/// was started in, whichever tab is current when `_AEAPPLY` runs, and each
-/// drawing's requests stay its own.
+/// Dois desenhos abertos ao mesmo tempo: o que um comando enfileira roda no
+/// desenho em que foi iniciado, qualquer que seja a aba atual quando
+/// `_AEAPPLY` roda, e as requisições de cada desenho continuam sendo dele.
 #[test]
 fn each_document_runs_what_it_queued() {
     let (mut app, a) = app();
@@ -199,12 +199,12 @@ fn each_document_runs_what_it_queued() {
     };
     assert!(rungs(&app, a).is_empty() && rungs(&app, b).is_empty());
 
-    // AERUNG runs in A ...
+    // AERUNG roda em A ...
     app.active_tab = a;
     let _ = app.dispatch_command("AERUNG");
     assert_eq!(app.tabs[a].active_cmd.as_ref().map(|c| c.name()), Some("AERUNG"));
-    // ... and its pick lands while B is current, B having queued a rung of
-    // its own.
+    // ... e sua seleção chega enquanto B é o atual, com B tendo enfileirado
+    // um degrau próprio.
     app.active_tab = b;
     let r = app.tabs[a].active_cmd.as_mut().unwrap().on_point(glam::DVec3::new(50.0, -20.0, 0.0));
     assert!(matches!(&r, crate::command::CmdResult::Dispatch(c) if c == "_AEAPPLY"));
@@ -215,7 +215,7 @@ fn each_document_runs_what_it_queued() {
     assert_eq!(rungs(&app, a), vec![-20.0], "A's rung is drawn in A");
     assert_eq!(rungs(&app, b), vec![-240.0], "B's rung is drawn in B only");
     assert_eq!((app.tabs[a].electrical.queue.len(), app.tabs[b].electrical.queue.len()), (0, 0));
-    // Running the dispatch again does nothing twice.
+    // Rodar o despacho de novo não faz nada duas vezes.
     let _ = app.dispatch_command("_AESIGAPPLY");
     assert_eq!((rungs(&app, a).len(), rungs(&app, b).len()), (1, 1));
 }
@@ -231,9 +231,9 @@ fn steps(app: &OpenCADStudio, i: usize) -> usize {
     app.tabs[i].history.undo_stack.step_labels(None).len()
 }
 
-/// AEWIRENO numbers the wires and then refreshes the signal arrows' wire
-/// numbers: one undo step, which UNDO and REDO take back and bring back
-/// whole.
+/// AEWIRENO numera os fios e depois atualiza os números de fio das setas de
+/// sinal: um passo de desfazer, que UNDO e REDO desfazem e refazem por
+/// inteiro.
 #[test]
 fn wire_numbers_and_signal_arrows_undo_and_redo_as_one_step() {
     use signals::{read_arrows, SigRequest};
@@ -262,7 +262,7 @@ fn wire_numbers_and_signal_arrows_undo_and_redo_as_one_step() {
     };
     assert!(numbers(&app).is_empty());
     assert!(arrow_numbers(&app).iter().all(String::is_empty));
-    // Close the setup's open step before counting.
+    // Fecha o passo aberto da preparação antes de contar.
     app.finish_all_pending_history();
     let before = steps(&app, i);
 
@@ -287,26 +287,26 @@ fn wire_numbers_and_signal_arrows_undo_and_redo_as_one_step() {
     assert_eq!(steps(&app, i), before + 1);
 }
 
-/// AEWIRE commits its wires as it goes and dots the tees when it ends: the
-/// wires and their dots are one undo step.
+/// AEWIRE faz commit dos fios à medida que avança e põe pontos nas junções
+/// em T quando termina: os fios e seus pontos são um passo de desfazer.
 #[test]
 fn aewire_and_its_dots_undo_and_redo_as_one_step() {
     let (mut app, i) = app();
     app.electrical(i, Request::InsertLadder(ladder()));
     let wires = |app: &OpenCADStudio| app.electrical_snapshot(i).schematic.wires.len();
     let dots = |app: &OpenCADStudio| app.electrical_snapshot(i).dots.len();
-    // AEDOTTEE dots every tee of the drawing, the ladder's own too: each
-    // drawn rung meets both rails, 4 rungs x 2 ends.
+    // AEDOTTEE põe ponto em toda junção em T do desenho, inclusive as da
+    // própria escada: cada degrau desenhado encontra os dois trilhos, 4 degraus x 2 pontas.
     app.electrical(i, Request::DotTees);
     let dots0 = dots(&app);
     assert_eq!(dots0, 8);
-    // Run again, it adds nothing.
+    // Rodado de novo, não acrescenta nada.
     app.electrical(i, Request::DotTees);
     assert_eq!(dots(&app), dots0);
     app.finish_all_pending_history();
     let (wires0, before) = (wires(&app), steps(&app, i));
 
-    // A wire from rung 100 down to rung 101: a tee at each end.
+    // Um fio do degrau 100 até o degrau 101: uma junção em T em cada ponta.
     let _ = app.dispatch_command("AEWIRE");
     for (x, y) in [(50.0, 0.0), (50.0, -20.0)] {
         let r = app.tabs[i].active_cmd.as_mut().expect("AEWIRE runs").on_point(glam::DVec3::new(x, y, 0.0));
@@ -326,10 +326,10 @@ fn aewire_and_its_dots_undo_and_redo_as_one_step() {
     assert_eq!((wires(&app), dots(&app)), (wires1, dots1), "REDO brings both back");
 }
 
-// ── A dialog answered while another drawing is shown ─────────────────────
+// ── Uma caixa de diálogo respondida enquanto outro desenho é exibido ─────
 
-/// Drawing A with AEPROPERTIES's dialog open, drawing B shown with AEWIRE
-/// running in it.
+/// Desenho A com a caixa de diálogo do AEPROPERTIES aberta, desenho B
+/// exibido com o AEWIRE em execução nele.
 fn dialog_in_a_while_b_wires() -> (OpenCADStudio, usize, usize) {
     let (mut app, a) = app();
     app.push_test_document();
@@ -342,7 +342,7 @@ fn dialog_in_a_while_b_wires() -> (OpenCADStudio, usize, usize) {
     assert_eq!(app.tabs[a].active_cmd.as_ref().map(|c| c.name()), Some("AEPROPERTIES"));
     let owner = app.plugins.plugin_dialog_state.as_ref().and_then(|s| s.tab_id);
     assert_eq!(owner, Some(app.tabs[a].id), "the dialog belongs to A");
-    // The dialog stays up as B is brought forward.
+    // A caixa de diálogo continua aberta quando B é trazido à frente.
     app.active_tab = b;
     (app, a, b)
 }
@@ -385,8 +385,8 @@ fn closing_the_dialogs_drawing_drops_the_dialog() {
     assert_eq!(command(&app, b), Some("AEWIRE"), "B's command keeps running");
 }
 
-/// A late answer to a dialog whose drawing went away without the close
-/// path seeing it is dropped, not handed to the drawing shown.
+/// Uma resposta tardia a uma caixa de diálogo cujo desenho sumiu sem que o
+/// caminho de fechamento a visse é descartada, não entregue ao desenho exibido.
 #[test]
 fn an_answer_for_a_closed_drawing_is_dropped() {
     for submit in [true, false] {
@@ -403,9 +403,9 @@ fn an_answer_for_a_closed_drawing_is_dropped() {
     }
 }
 
-/// The dialog was dropped with its drawing; a submit or a cancel already
-/// on its way arrives after: it answers nothing, and the command of the
-/// drawing shown keeps running.
+/// A caixa de diálogo foi descartada com seu desenho; um envio ou
+/// cancelamento já a caminho chega depois: não responde a nada, e o comando
+/// do desenho exibido continua rodando.
 #[test]
 fn a_late_answer_after_closing_the_dialogs_drawing_is_ignored() {
     for submit in [true, false] {
@@ -421,9 +421,9 @@ fn a_late_answer_after_closing_the_dialogs_drawing_is_ignored() {
     }
 }
 
-/// Signal dialogs use a different queue from AEPROPERTIES. Reordering tabs
-/// while the modal is open must still resolve both its owner and the visible
-/// drawing by identity, for submission and cancellation alike.
+/// Os diálogos de sinal usam uma fila diferente da do AEPROPERTIES.
+/// Reordenar abas com o modal aberto ainda precisa resolver tanto o dono
+/// quanto o desenho visível pela identidade, tanto no envio quanto no cancelamento.
 #[test]
 fn a_signal_dialog_after_tab_reordering_only_answers_its_owner() {
     for submit in [true, false] {
@@ -457,23 +457,23 @@ fn a_signal_dialog_after_tab_reordering_only_answers_its_owner() {
     }
 }
 
-/// AEWIRENO places a number on every network the engine numbers, a wire not
-/// yet connected to any component included (the reports list it), and says
-/// why when nothing is placed: no network to number at all is not "every
-/// network already has its number".
+/// AEWIRENO põe um número em toda rede que o motor numera, incluindo um fio
+/// ainda não conectado a nenhum componente (os relatórios o listam), e diz
+/// por que quando nada é colocado: não haver rede nenhuma a numerar não é o
+/// mesmo que "toda rede já tem seu número".
 #[test]
 fn wire_numbers_reach_loose_wires_and_say_why_nothing_was_placed() {
     let last = |app: &OpenCADStudio| app.command_line.history.last().map(|e| e.text.clone()).unwrap_or_default();
     let (mut app, i) = app();
     app.electrical(i, Request::WireNumbers { all: false, fixed: false });
     assert_eq!(last(&app), crate::t!("No wire network to number: draw the wires on a wire layer first.").to_string());
-    // Rails and empty rungs take no number either.
+    // Trilhos e degraus vazios também não recebem número.
     app.electrical(i, Request::InsertLadder(ladder()));
     app.electrical(i, Request::WireNumbers { all: false, fixed: false });
     assert!(app.electrical_snapshot(i).wire_numbers.is_empty());
     assert_eq!(last(&app), crate::t!("No wire network to number: draw the wires on a wire layer first.").to_string());
 
-    // A wire away from the ladder, connected to nothing.
+    // Um fio longe da escada, ligado a nada.
     let mut l = Line::from_points(v3(p(0.0, 100.0)), v3(p(60.0, 100.0)));
     l.common.layer = "WIRES".into();
     app.el_add(i, vec![EntityType::Line(l)]);
@@ -499,9 +499,9 @@ fn wire_at(app: &mut OpenCADStudio, i: usize, a: P2, b: P2) {
     app.el_add(i, vec![EntityType::Line(wire)]);
 }
 
-/// Erasing several components of one series run in one request heals the
-/// wire across every gap: one continuous network, and UNDO/REDO take the
-/// whole erase back and bring it back (audit ELE-AUD-20261210-01).
+/// Apagar vários componentes de uma mesma sequência em série numa única
+/// requisição recompõe o fio em todos os vãos: uma rede contínua, e
+/// UNDO/REDO desfazem e refazem o apagamento inteiro (auditoria ELE-AUD-20261210-01).
 #[test]
 fn erasing_series_components_together_heals_the_whole_wire() {
     let (mut app, i) = app();
@@ -528,9 +528,9 @@ fn erasing_series_components_together_heals_the_whole_wire() {
     assert_eq!(s.schematic.networks().len(), 1);
 }
 
-/// "New wires only" keeps the numbers already on the drawing, pinned or
-/// not, and never gives one of them to another network; the audit reports
-/// a number repeated on two networks (audit ELE-AUD-20261210-02).
+/// "Só fios novos" mantém os números que já estão no desenho, fixados ou
+/// não, e nunca dá um deles a outra rede; a auditoria relata um número
+/// repetido em duas redes (auditoria ELE-AUD-20261210-02).
 #[test]
 fn new_only_numbering_never_reuses_a_number_already_drawn() {
     let (mut app, i) = app();
@@ -545,13 +545,13 @@ fn new_only_numbering_never_reuses_a_number_already_drawn() {
     labels.sort();
     labels.dedup();
     assert_eq!(labels.len(), 2, "two networks, two numbers: {:?}", s.wire_numbers);
-    // The report lists what the drawing shows.
+    // O relatório lista o que o desenho mostra.
     let report = el::reports::Report::build(el::reports::ReportKind::WireFromTo, &s.schematic);
     let mut listed: Vec<String> = report.rows.iter().map(|r| r[0].clone()).collect();
     listed.sort();
     assert_eq!(listed, labels);
 
-    // A repeated (non-fixed) number is an audit error.
+    // Um número repetido (não fixo) é um erro de auditoria.
     let n = s.wire_numbers.iter().find(|n| n.text != old).unwrap().clone();
     app.electrical(i, Request::EditWireNumber { key: n.handle.value(), text: old.clone(), fixed: false });
     let s = app.electrical_snapshot(i);
@@ -559,8 +559,8 @@ fn new_only_numbering_never_reuses_a_number_already_drawn() {
     assert!(issues.iter().any(|x| x.code == "DUP_WIRENO"), "{issues:?}");
 }
 
-/// A number the user typed (not pinned) is what the wire From/To report
-/// lists, until a renumber-all replaces it (audit ELE-AUD-20261210-03).
+/// Um número que o usuário digitou (não fixado) é o que o relatório De/Para
+/// de fios lista, até que uma renumeração geral o substitua (auditoria ELE-AUD-20261210-03).
 #[test]
 fn the_wire_report_lists_an_edited_unpinned_number() {
     let (mut app, i) = app();
@@ -574,7 +574,7 @@ fn the_wire_report_lists_an_edited_unpinned_number() {
     let report = el::reports::Report::build(el::reports::ReportKind::WireFromTo, &s.schematic);
     assert_eq!(report.rows[0][0], "USER-77", "{}", report.to_csv());
 
-    // Renumbering everything replaces an unpinned number.
+    // Renumerar tudo substitui um número não fixado.
     app.electrical(i, Request::WireNumbers { all: true, fixed: false });
     let s = app.electrical_snapshot(i);
     assert_eq!(s.wire_numbers.len(), 1);

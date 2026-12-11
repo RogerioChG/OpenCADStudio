@@ -1,6 +1,6 @@
-//! The Electrical Components pallet on real drawings: rows read from the
-//! drawing, state kept per document tab, actions carried out on the drawing
-//! that owns the component, and refresh through the post-commit hook.
+//! A paleta Componentes Elétricos em desenhos reais: linhas lidas do
+//! desenho, estado mantido por guia de documento, ações executadas no desenho
+//! dono do componente e atualização pelo gancho pós-commit.
 
 use super::*;
 use crate::ui::messages::{HistoryMsg, TabMsg};
@@ -8,8 +8,8 @@ use crate::ui::window::electrical_panel::{branches, filtered, listed, GroupBy, N
 use el::geom::p;
 use ocs_electrical as el;
 
-/// A new drawing in a tab of its own (the New tab path), made current;
-/// returns its tab id.
+/// Um novo desenho numa guia própria (o caminho da guia Novo), tornado atual;
+/// retorna o id da guia.
 fn new_drawing(app: &mut OpenCADStudio) -> u64 {
     let tabs = app.tabs.len();
     let _ = app.update(Message::Tab(TabMsg::New));
@@ -21,8 +21,8 @@ fn index_of(app: &OpenCADStudio, id: u64) -> usize {
     app.tabs.iter().position(|tab| tab.id == id).expect("the drawing is open")
 }
 
-/// Insert component `symbol` tagged `tag` at `x` on drawing `id`, in
-/// installation `inst` and location `loc`; returns its key.
+/// Insere o componente `symbol` com a tag `tag` em `x` no desenho `id`, na
+/// instalação `inst` e localização `loc`; retorna sua chave.
 fn insert(app: &mut OpenCADStudio, id: u64, symbol: &str, tag: &str, x: f64, inst: &str, loc: &str) -> u64 {
     let i = index_of(app, id);
     let before: Vec<u64> = app.electrical_snapshot(i).schematic.components.iter().map(|c| c.key).collect();
@@ -49,7 +49,7 @@ fn insert(app: &mut OpenCADStudio, id: u64, symbol: &str, tag: &str, x: f64, ins
         .expect("the new component")
 }
 
-/// The rows the pallet shows for drawing `id`.
+/// As linhas que a paleta mostra para o desenho `id`.
 fn shown(app: &OpenCADStudio, id: u64) -> Rc<Vec<ComponentRow>> {
     tab_rows(&app.tabs[index_of(app, id)])
 }
@@ -80,9 +80,9 @@ fn close(app: &mut OpenCADStudio, id: u64) {
     assert!(app.tabs.iter().all(|tab| tab.id != id), "the drawing closed");
 }
 
-/// Two drawings: A with a coil and a push button in PLANT, B with a pilot
-/// light in its own installation. B is current; nothing is selected. The
-/// family codes follow the drawing's standard (IEC by default: `K`, `S`).
+/// Dois desenhos: A com uma bobina e um botão de pressão em PLANT, B com uma
+/// lâmpada de sinalização na sua própria instalação. B é o atual; nada está
+/// selecionado. Os códigos de família seguem o padrão do desenho (IEC por padrão: `K`, `S`).
 fn two_drawings() -> (OpenCADStudio, u64, u64, u64, u64) {
     let mut app = OpenCADStudio::new_for_test();
     let a = new_drawing(&mut app);
@@ -92,7 +92,7 @@ fn two_drawings() -> (OpenCADStudio, u64, u64, u64, u64) {
     assert_ne!(a, b, "two drawings");
     let light = insert(&mut app, b, "HLT1", "LT9", 50.0, "SHED", "BOX");
     assert_eq!(app.tabs[app.active_tab].id, b);
-    // Inserting selects the new component; start with nothing selected.
+    // Inserir seleciona o novo componente; começa sem nada selecionado.
     for tab in &mut app.tabs {
         tab.scene.session.selection_set.selected.clear();
     }
@@ -107,18 +107,18 @@ fn the_rows_and_the_tree_come_from_the_drawing() {
         rows.iter().map(|r| (r.tag.as_str(), r.installation.as_str(), r.location.as_str())).collect();
     assert!(tags.contains(&("CR1", "PLANT", "MCC1")), "{tags:?}");
     assert!(tags.contains(&("PB1", "PLANT", "DESK")), "{tags:?}");
-    // Each row carries its family code, one per kind of device.
+    // Cada linha carrega seu código de família, um por tipo de dispositivo.
     let families: Vec<&str> = rows.iter().map(|r| r.family.as_str()).collect();
     assert!(families.iter().all(|f| !f.is_empty()) && families[0] != families[1], "{families:?}");
     assert_eq!(rows.len(), 2);
     let cr = rows.iter().find(|r| r.key == coil).expect("the coil by its handle");
     assert_eq!(cr.description, "CR1 DESC");
     assert_eq!(cr.symbol, "HCR1");
-    // B lists only its own component.
+    // B lista só o seu próprio componente.
     let rows_b = shown(&app, b);
     assert_eq!(rows_b.iter().map(|r| r.key).collect::<Vec<_>>(), vec![light]);
 
-    // The tree of A: one installation over two locations.
+    // A árvore de A: uma instalação sobre duas localizações.
     let st = state(&app, a);
     let visible = filtered(&rows, "");
     let tree: Vec<(u16, String, usize)> =
@@ -134,7 +134,7 @@ fn the_filter_narrows_the_list() {
     let st = state(&app, a);
     let visible = filtered(&rows, &st.filter);
     assert_eq!(listed(&visible, st).iter().map(|r| r.key).collect::<Vec<_>>(), vec![coil]);
-    // By family, choosing a family branch lists its components.
+    // Por família, escolher um ramo de família lista seus componentes.
     send(&mut app, ElectricalPanelMsg::Filter { doc: a, text: String::new() });
     send(&mut app, ElectricalPanelMsg::GroupBy { doc: a, group_by: GroupBy::Family });
     let pb_family = rows.iter().find(|r| r.tag == "PB1").map(|r| r.family.clone()).expect("PB1");
@@ -152,12 +152,12 @@ fn each_drawing_keeps_its_own_filter_folds_and_selection() {
     send(&mut app, ElectricalPanelMsg::Fold { doc: a, node: Node::Installation("PLANT".into()) });
     send(&mut app, ElectricalPanelMsg::Select { doc: a, key: coil });
     send(&mut app, ElectricalPanelMsg::Select { doc: b, key: light });
-    // A's state never shows in B.
+    // O estado de A nunca aparece em B.
     let sb = state(&app, b);
     assert_eq!(sb.filter, "");
     assert!(sb.folded.is_empty());
     assert_eq!(sb.selected, Some(light));
-    // Switching to A shows A's state and rows, and back again B's.
+    // Mudar para A mostra o estado e as linhas de A, e de volta, os de B.
     let _ = app.update(Message::Tab(TabMsg::Switch(index_of(&app, a))));
     assert_eq!(app.tabs[app.active_tab].id, a);
     let sa = state(&app, a);
@@ -180,7 +180,7 @@ fn drawn_for_another_drawing_the_pallet_reads_it_again() {
     assert!(app.tabs[ib].electrical.panel.state.rows.borrow().is_some(), "B was read");
     let _ = app.electrical_panel_view(ElectricalPanelKind::Components, &app.tabs[ia], 300.0, chrome);
     assert!(app.tabs[ia].electrical.panel.state.rows.borrow().is_some(), "A was read");
-    // Back to B: its cache is dropped and read again.
+    // De volta a B: seu cache é descartado e lido de novo.
     let before = tab_rows(&app.tabs[ib]);
     let _ = app.electrical_panel_view(ElectricalPanelKind::Components, &app.tabs[ib], 300.0, chrome);
     assert!(!Rc::ptr_eq(&before, &tab_rows(&app.tabs[ib])), "B read again");
@@ -193,7 +193,7 @@ fn the_pallet_follows_edits_and_undo_through_the_commit_hook() {
     let _ = app.update(Message::Tab(TabMsg::Switch(index_of(&app, a))));
     let first = shown(&app, a);
     assert_eq!(first.len(), 2);
-    // Unchanged drawing: the same rows, not read again.
+    // Desenho sem mudança: as mesmas linhas, sem nova leitura.
     assert!(Rc::ptr_eq(&first, &shown(&app, a)));
     let b_rows = shown(&app, b);
     insert(&mut app, a, "HLT1", "LT5", 180.0, "PLANT", "DESK");
@@ -231,7 +231,7 @@ fn zoom_to_runs_on_the_drawing_that_owns_the_component() {
     let (mut app, a, b, coil, _light) = two_drawings();
     let ib = index_of(&app, b);
     app.tabs[ib].scene.session.selection_set.selected.clear();
-    // B is current; the item was drawn for A.
+    // B é o atual; o item foi desenhado para A.
     send(&mut app, ElectricalPanelMsg::ZoomTo { doc: a, key: coil });
     assert_eq!(app.tabs[app.active_tab].id, a, "A comes forward");
     assert_eq!(selected(&app, a), vec![coil]);
@@ -247,7 +247,7 @@ fn edit_component_opens_its_dialog_on_the_owner_drawing() {
     assert_eq!(app.active_tab, ia);
     assert_eq!(app.tabs[ia].active_cmd.as_ref().map(|c| c.name()), Some("AEEDITCOMPONENT"));
     assert!(app.tabs[index_of(&app, b)].active_cmd.is_none());
-    // While a command runs there, Edit is refused instead of replacing it.
+    // Enquanto um comando roda lá, Editar é recusado em vez de substituí-lo.
     send(&mut app, ElectricalPanelMsg::Edit { doc: a, key: coil });
     assert_eq!(app.tabs[ia].active_cmd.as_ref().map(|c| c.name()), Some("AEEDITCOMPONENT"));
 }
@@ -274,7 +274,7 @@ fn a_closed_drawing_takes_its_state_and_drops_its_messages() {
     send(&mut app, ElectricalPanelMsg::Select { doc: b, key: light });
     close(&mut app, a);
     let active = app.tabs[app.active_tab].id;
-    // Messages drawn for A before it closed arrive late: they do nothing.
+    // Mensagens desenhadas para A antes de ela fechar chegam tarde: não fazem nada.
     send(&mut app, ElectricalPanelMsg::Filter { doc: a, text: "X".into() });
     send(&mut app, ElectricalPanelMsg::ZoomTo { doc: a, key: coil });
     send(&mut app, ElectricalPanelMsg::Edit { doc: a, key: coil });
@@ -297,10 +297,10 @@ fn aecomponentview_opens_the_pallet_and_the_dock_closes_it() {
     assert!(!app.dock_panel_wanted(COMPONENTS));
 }
 
-/// Regression: B has AEPROPERTIES open with values not yet confirmed and
-/// the user is on A, which is idle. Edit Component (and Zoom to) on A's
-/// pallet must not take the place of B's dialog: there is one dialog for
-/// the whole program.
+/// Regressão: B tem o AEPROPERTIES aberto com valores ainda não confirmados e
+/// o usuário está em A, que está ocioso. Editar Componente (e Zoom para) na
+/// paleta de A não pode tomar o lugar da caixa de diálogo de B: há uma caixa
+/// de diálogo para o programa inteiro.
 #[test]
 fn an_open_dialog_of_another_drawing_is_not_replaced() {
     let (mut app, a, b, coil, _light) = two_drawings();
@@ -311,12 +311,12 @@ fn an_open_dialog_of_another_drawing_is_not_replaced() {
     {
         let dialog = app.plugins.plugin_dialog_state.as_mut().expect("B's dialog is open");
         assert_eq!(dialog.tab_id, Some(b));
-        // A value typed but not confirmed.
+        // Um valor digitado mas não confirmado.
         let field = dialog.text_values.keys().next().cloned().expect("a text field");
         dialog.text_values.insert(field, "UNCONFIRMED".into());
     }
     let before = app.plugins.plugin_dialog_state.clone();
-    // The user goes to A, leaving B's dialog open.
+    // O usuário vai para A, deixando aberta a caixa de diálogo de B.
     app.active_tab = index_of(&app, a);
     let ia = app.active_tab;
     assert!(app.tabs[ia].active_cmd.is_none(), "A is idle");
@@ -329,7 +329,7 @@ fn an_open_dialog_of_another_drawing_is_not_replaced() {
     assert!(app.tabs[ia].active_cmd.is_none(), "no editor was opened on A");
     assert!(selected(&app, a).is_empty(), "no zoom/selection on A");
     assert_eq!(app.active_tab, ia);
-    // The refusal is said on the command line.
+    // A recusa é informada na linha de comando.
     let said = format!("{:?}", app.command_line.history);
     assert!(said.contains("Finish or cancel the open dialog first."), "{said}");
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a validation with dated, revision-scoped evidence (no environment dump).
+"""Roda uma validação com evidência datada e limitada à revisão (sem despejar o ambiente).
 
 python3 docs/mechanical/fixtures/f0/run_validation.py LABEL COMMAND [ARGS...]
 """

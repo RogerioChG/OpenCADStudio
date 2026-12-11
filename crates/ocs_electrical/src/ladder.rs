@@ -1,42 +1,42 @@
-//! Ladders: two vertical rails, rungs at a fixed spacing, and a line
-//! reference number beside every rung (AELADDER). A ladder is what gives a
-//! point of the schematic its line reference — the basis of reference-mode
-//! component tags, wire numbers and cross-references.
+//! Escadas: dois trilhos verticais, degraus com espaçamento fixo e um número
+//! de referência de linha ao lado de cada degrau (AELADDER). A escada é o que
+//! dá a um ponto do esquema sua referência de linha — a base das tags de
+//! componente no modo por referência, dos números de fio e das referências cruzadas.
 
 use crate::geom::{p, HAlign, Prim, P2};
 use crate::record::Record;
 use crate::settings::fmt_num;
 
-/// One ladder.
+/// Uma escada.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ladder {
-    /// Top of the left rail (the first rung's left end).
+    /// Topo do trilho esquerdo (a extremidade esquerda do primeiro degrau).
     pub origin: P2,
     pub width: f64,
     pub spacing: f64,
     pub rungs: u32,
     pub first_ref: u32,
     pub increment: u32,
-    /// The rail reference numbers are drawn on (`false` hides them).
+    /// O trilho em que os números de referência são desenhados (`false` os oculta).
     pub show_refs: bool,
-    /// Rung lines are drawn between the rails.
+    /// Linhas de degrau são desenhadas entre os trilhos.
     pub draw_rungs: bool,
-    /// 1 or 3 (3 draws a three-phase bus: three rails, no rungs).
+    /// 1 ou 3 (3 desenha um barramento trifásico: três trilhos, sem degraus).
     pub phases: u8,
 }
 
 impl Ladder {
-    /// The y of rung `i` (0-based).
+    /// O y do degrau `i` (a partir de 0).
     pub fn rung_y(&self, i: u32) -> f64 {
         self.origin.y - self.spacing * i as f64
     }
 
-    /// The line reference of rung `i`.
+    /// A referência de linha do degrau `i`.
     pub fn rung_ref(&self, i: u32) -> u32 {
         self.first_ref + self.increment * i
     }
 
-    /// The last line reference of the ladder.
+    /// A última referência de linha da escada.
     pub fn last_ref(&self) -> u32 {
         self.rung_ref(self.rungs.saturating_sub(1))
     }
@@ -45,7 +45,7 @@ impl Ladder {
         self.rung_y(self.rungs.saturating_sub(1))
     }
 
-    /// The rung index nearest to `y`, if `y` is within the ladder.
+    /// O índice do degrau mais próximo de `y`, se `y` estiver dentro da escada.
     pub fn rung_at(&self, pt: P2) -> Option<u32> {
         let margin_x = self.spacing.max(self.width * 0.05);
         if pt.x < self.origin.x - margin_x || pt.x > self.origin.x + self.width + margin_x {
@@ -59,12 +59,12 @@ impl Ladder {
         Some(i.min(self.rungs.saturating_sub(1)))
     }
 
-    /// The line reference at `pt`, if `pt` is within the ladder.
+    /// A referência de linha em `pt`, se `pt` estiver dentro da escada.
     pub fn line_ref_at(&self, pt: P2) -> Option<u32> {
         self.rung_at(pt).map(|i| self.rung_ref(i))
     }
 
-    /// The y of line reference `r`, if the ladder has it.
+    /// O y da referência de linha `r`, se a escada a tiver.
     pub fn y_of_ref(&self, r: u32) -> Option<f64> {
         if r < self.first_ref || (r - self.first_ref) % self.increment != 0 {
             return None;
@@ -73,8 +73,8 @@ impl Ladder {
         (i < self.rungs).then(|| self.rung_y(i))
     }
 
-    /// The ladder's geometry: rails, optional rungs, reference numbers.
-    /// The rails run half a spacing beyond the first and last rung.
+    /// A geometria da escada: trilhos, degraus opcionais, números de referência.
+    /// Os trilhos se estendem meio espaçamento além do primeiro e do último degrau.
     pub fn geometry(&self, text_h: f64) -> Vec<(LadderPart, Prim)> {
         let mut out = Vec::new();
         let top = self.origin.y + self.spacing / 2.0;
@@ -126,32 +126,32 @@ impl Ladder {
         r
     }
 
-    /// The displacements that carry one of this ladder's own parts onto
-    /// `found` (a line or text read from the drawing); empty when none fits.
-    /// Texts are compared at the height they were found with.
+    /// Os deslocamentos que levam uma das partes desta escada até `found`
+    /// (uma linha ou texto lido do desenho); vazio quando nenhum serve.
+    /// Os textos são comparados na altura com que foram encontrados.
     pub fn part_offsets(&self, found: &Prim) -> Vec<P2> {
         PartIndex::new(self).fits(found).into_iter().map(|(o, _)| crate::record::offset_of_key(o)).collect()
     }
 
-    /// Tell apart the ladders that share this ladder's record: the ladder
-    /// itself and its copies. A plain COPY copies the record unchanged and
-    /// moves only the geometry, so the parts found (each with its entity's
-    /// handle) are sorted into instances, each a displacement from where
-    /// the record places the ladder plus one part per slot (rail,
-    /// reference number).
+    /// Distingue as escadas que compartilham o registro desta escada: a
+    /// própria escada e suas cópias. Um COPY simples copia o registro sem
+    /// mudanças e move só a geometria, então as partes encontradas (cada uma
+    /// com o handle de sua entidade) são separadas em instâncias, cada uma um
+    /// deslocamento a partir de onde o registro posiciona a escada mais uma
+    /// parte por slot (trilho, número de referência).
     ///
-    /// Instances are taken one at a time: the displacement that fits the
-    /// most slots, and on a tie the one made of the oldest entities (its
-    /// slots' lowest handles, compared in order) — COPY makes new handles,
-    /// so the original comes first. Each of its slots takes the
-    /// lowest-handle part still free that fits it. This sorts out parts
-    /// that fit two instances, such as the shared rail of a copy placed
-    /// exactly one ladder width away, and copies made in place.
+    /// As instâncias são tomadas uma de cada vez: o deslocamento que serve em
+    /// mais slots e, em caso de empate, o formado pelas entidades mais antigas
+    /// (os menores handles de seus slots, comparados em ordem) — o COPY cria
+    /// handles novos, então o original vem primeiro. Cada um de seus slots
+    /// pega a parte livre de menor handle que serve nele. Isso resolve partes
+    /// que servem em duas instâncias, como o trilho compartilhado de uma
+    /// cópia posta exatamente a uma largura de escada, e cópias feitas no lugar.
     ///
-    /// `None` for a part no instance takes (nothing of the ladder fits
-    /// it), and [`PartPlace::ambiguous`] for an instance another placement
-    /// of the very same entities fits as well: the caller must not guess
-    /// their identity.
+    /// `None` para uma parte que nenhuma instância pega (nada da escada serve
+    /// nela), e [`PartPlace::ambiguous`] para uma instância em que outro
+    /// posicionamento das mesmíssimas entidades serve igualmente bem: quem
+    /// chama não deve adivinhar a identidade delas.
     pub fn locate_parts(&self, found: &[(u64, Prim)]) -> Vec<Option<PartPlace>> {
         use std::collections::{BTreeMap, BTreeSet};
         let mut index = PartIndex::new(self);
@@ -159,7 +159,7 @@ impl Ladder {
         let mut place: Vec<Option<PartPlace>> = vec![None; found.len()];
         let mut instance = 0u32;
         loop {
-            // Offset → slot → lowest free handle fitting it there.
+            // Deslocamento → slot → menor handle livre que serve ali.
             let mut cand: BTreeMap<(i64, i64), BTreeMap<usize, u64>> = BTreeMap::new();
             for (k, f) in fits.iter().enumerate().filter(|(k, _)| place[*k].is_none()) {
                 for (o, slot) in f {
@@ -177,8 +177,8 @@ impl Ladder {
                 .collect();
             ranked.sort();
             let Some((support, oldest, o)) = ranked.first().cloned() else { break };
-            // Two placements of the very same entities: nothing tells them
-            // apart.
+            // Dois posicionamentos das mesmíssimas entidades: nada os
+            // distingue.
             let ambiguous = ranked.get(1).is_some_and(|(s2, o2, _)| *s2 == support && *o2 == oldest);
             let mut order: Vec<usize> = (0..found.len()).filter(|k| place[*k].is_none()).collect();
             order.sort_by_key(|k| found[*k].0);
@@ -214,27 +214,28 @@ impl Ladder {
     }
 }
 
-/// Where a ladder part found in the drawing belongs (see
+/// A que lugar pertence uma parte de escada encontrada no desenho (veja
 /// [`Ladder::locate_parts`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PartPlace {
-    /// From where the part's record places the ladder.
+    /// A partir de onde o registro da parte posiciona a escada.
     pub offset: P2,
-    /// The ladder instance, numbered oldest first: parts with the same
-    /// number are one ladder (copies in place share an offset, not this).
+    /// A instância da escada, numerada da mais antiga em diante: partes com o
+    /// mesmo número são uma escada (cópias no lugar compartilham um deslocamento, não isto).
     pub instance: u32,
-    /// Another displacement fits the same entities equally well (a lone
-    /// rail left of a copy, lying on a rail of the original).
+    /// Outro deslocamento serve igualmente bem às mesmas entidades (um trilho
+    /// isolado restante de uma cópia, sobre um trilho do original).
     pub ambiguous: bool,
 }
 
-/// A ladder's own lines, and its reference texts by height (made once per
-/// height met), for matching parts found in the drawing. Each line and
-/// text is a slot: its index in the ladder's geometry.
+/// As linhas próprias de uma escada e seus textos de referência por altura
+/// (criados uma vez para cada altura encontrada), para casar partes
+/// encontradas no desenho. Cada linha e texto é um slot: seu índice na
+/// geometria da escada.
 struct PartIndex<'a> {
     ladder: &'a Ladder,
     lines: Vec<(usize, P2, P2)>,
-    /// Text height bits → text → (slot, position) of each reference number.
+    /// Bits da altura do texto → texto → (slot, posição) de cada número de referência.
     texts: std::collections::HashMap<u64, std::collections::HashMap<String, Vec<(usize, P2)>>>,
 }
 
@@ -252,7 +253,7 @@ impl<'a> PartIndex<'a> {
         PartIndex { ladder, lines, texts: Default::default() }
     }
 
-    /// The (displacement key, slot) pairs that fit `found`.
+    /// Os pares (chave de deslocamento, slot) que servem a `found`.
     fn fits(&mut self, found: &Prim) -> Vec<((i64, i64), usize)> {
         use crate::record::offset_key;
         let tol = crate::model::TOL;
@@ -290,7 +291,7 @@ impl<'a> PartIndex<'a> {
     }
 }
 
-/// What a ladder primitive is (each becomes its own entity).
+/// O que uma primitiva de escada é (cada uma vira sua própria entidade).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LadderPart {
     Rail,
@@ -298,12 +299,12 @@ pub enum LadderPart {
     Reference,
 }
 
-/// The line reference of `pt` across all `ladders`; `None` off every ladder.
+/// A referência de linha de `pt` considerando todas as `ladders`; `None` fora de qualquer escada.
 pub fn line_ref(ladders: &[Ladder], pt: P2) -> Option<u32> {
     ladders.iter().find_map(|l| l.line_ref_at(pt))
 }
 
-/// Whether a new ladder's references would overlap an existing ladder's.
+/// Se as referências de uma nova escada se sobreporiam às de uma escada existente.
 pub fn overlapping_refs(ladders: &[Ladder], new: &Ladder) -> Option<u32> {
     let (a0, a1) = (new.first_ref, new.last_ref());
     ladders
@@ -312,8 +313,9 @@ pub fn overlapping_refs(ladders: &[Ladder], new: &Ladder) -> Option<u32> {
         .map(|l| l.first_ref.max(a0))
 }
 
-/// The first reference free after every existing ladder (`fallback` with
-/// none), rounded up to the next hundred like ACADE's next-ladder default.
+/// A primeira referência livre depois de todas as escadas existentes
+/// (`fallback` se não houver nenhuma), arredondada para a próxima centena
+/// como o padrão de próxima escada do ACADE.
 pub fn next_first_ref(ladders: &[Ladder], fallback: u32) -> u32 {
     match ladders.iter().map(|l| l.last_ref()).max() {
         None => fallback,

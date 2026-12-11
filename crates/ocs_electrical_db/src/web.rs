@@ -1,10 +1,10 @@
-//! SQLite/WebAssembly with durable OPFS files, confined to a dedicated worker.
+//! SQLite/WebAssembly com arquivos OPFS duráveis, confinado a um worker dedicado.
 //!
-//! Initialize before using any Sqlite*Store. A missing/unavailable OPFS VFS is
-//! an error: SQLite's default memory VFS is never used by these stores.
-//! SAH pools own their directory exclusively; a second worker fails to acquire
-//! it. Requests in `ocs-electrical-db-worker.js` are serialized, and each
-//! request closes its connection before the next one starts.
+//! Inicialize antes de usar qualquer Sqlite*Store. Um VFS OPFS ausente/indisponível
+//! é erro: o VFS em memória padrão do SQLite nunca é usado por estes armazenamentos.
+//! Os pools SAH são donos exclusivos de sua pasta; um segundo worker não consegue
+//! obtê-la. As requisições em `ocs-electrical-db-worker.js` são serializadas, e
+//! cada requisição fecha sua conexão antes de a próxima começar.
 
 use crate::{Result, StoreError};
 use rsqlite_vfs::VfsFilesManager;
@@ -34,7 +34,7 @@ pub(crate) fn pool() -> Result<OpfsSAHPoolUtil> {
 
 pub(crate) fn ensure_ready() -> Result<()> {
     let pool = pool()?;
-    // Querying the namespace also refuses paused/uninstalled/recovery states.
+    // Consultar o namespace também recusa os estados pausado/desinstalado/recuperação.
     pool.len().map_err(backend)?;
     Ok(())
 }
@@ -54,8 +54,8 @@ impl Drop for BusyGuard {
     }
 }
 
-/// Installs OPFS without clearing existing data. Requires a secure context
-/// and FileSystemSyncAccessHandle in a dedicated Worker; no SAB/COOP required.
+/// Instala o OPFS sem apagar dados existentes. Exige um contexto seguro e
+/// FileSystemSyncAccessHandle num Worker dedicado; não exige SAB/COOP.
 pub async fn initialize() -> Result<()> {
     let _guard = BusyGuard::acquire()?;
     if POOL.with(|pool| pool.borrow().is_some()) {
@@ -81,8 +81,8 @@ pub async fn ocs_db_init() -> std::result::Result<(), JsValue> {
         .map_err(|error| JsValue::from_str(&error.to_string()))
 }
 
-/// Called after the worker queue drains. Close all stores before releasing
-/// the pool lease, so another tab/worker can acquire it immediately.
+/// Chamado depois que a fila do worker esvazia. Fecha todos os armazenamentos
+/// antes de liberar a concessão do pool, para que outra aba/worker possa obtê-la de imediato.
 #[wasm_bindgen]
 pub fn ocs_db_shutdown() -> std::result::Result<(), JsValue> {
     let result = (|| {
@@ -92,16 +92,16 @@ pub fn ocs_db_shutdown() -> std::result::Result<(), JsValue> {
     result.map_err(|error: StoreError| JsValue::from_str(&error.to_string()))
 }
 
-/// JSON RPC envelope. Database failures keep their contract error code;
-/// initialization/capacity failures are also returned as failures, never RAM.
+/// Envelope de RPC JSON. Falhas de banco mantêm seu código de erro do contrato;
+/// falhas de inicialização/capacidade também são retornadas como falhas, nunca RAM.
 #[wasm_bindgen]
 pub async fn ocs_db_request(request: &str) -> String {
     let outcome = async {
         let _guard = BusyGuard::acquire()?;
         let pool = pool()?;
         let used = pool.len().map_err(backend)?;
-        // Reserve slots for a new DB, rollback journal, migration backup and
-        // VACUUM's temporary files. Permanent files/backups are never evicted.
+        // Reserva slots para um BD novo, o journal de rollback, o backup da
+        // migração e os arquivos temporários do VACUUM. Arquivos/backups permanentes nunca são removidos.
         pool.ensure_capacity(used + 8).await.map_err(backend)?;
         let request = serde_json::from_str(request)
             .map_err(|error| StoreError::Invalid(error.to_string()))?;

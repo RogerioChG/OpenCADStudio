@@ -1,17 +1,18 @@
-//! Live associativity (F2.1) entry point: the Electrical observer of the
-//! host's post-commit hook (`history::commit_hook`).
+//! Ponto de entrada da associatividade ao vivo (F2.1): o observador da
+//! Elétrica no gancho pós-commit do hospedeiro (`history::commit_hook`).
 //!
-//! For now it only finds out whether a closed step touched electrical
-//! objects — anything carrying the `OCS_ELECTRICAL` XDATA record, and block
-//! references the drawing reader treats as electrical (components, wire
-//! numbers, signal arrows, dots, the `WD_M` settings block) — and logs it.
-//! No update rule runs yet.
+//! Por enquanto só descobre se um passo fechado tocou objetos elétricos —
+//! qualquer coisa que leve o registro XDATA `OCS_ELECTRICAL`, e referências
+//! de bloco que o leitor de desenho trata como elétricas (componentes,
+//! números de fio, setas de sinal, pontos, o bloco de configuração `WD_M`) —
+//! e registra isso no log. Nenhuma regra de atualização roda ainda.
 //!
-//! The check is O(k) in the k entities the step changed: one document
-//! lookup and a look at the entity's own record and attributes each, never
-//! a walk of the drawing. Lines on wire layers are not classified here: the
-//! wire layers are a project setting (`WD_M`), and reading it is a drawing
-//! walk; the update rules will carry the settings they need.
+//! A verificação é O(k) nas k entidades que o passo mudou: uma consulta ao
+//! documento e uma olhada no registro e nos atributos da própria entidade,
+//! nunca uma varredura do desenho. Linhas nas camadas de fio não são
+//! classificadas aqui: as camadas de fio são uma configuração do projeto
+//! (`WD_M`), e lê-la é uma varredura do desenho; as regras de atualização
+//! levarão as configurações de que precisam.
 
 use std::cell::{Cell, RefCell};
 
@@ -22,7 +23,7 @@ use super::drawing;
 use crate::app::history::commit_hook::{CommitDelta, CommitObserver, CommitOrigin};
 use crate::app::OpenCADStudio;
 
-/// What the observer saw last.
+/// O que o observador viu por último.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(in crate::app) struct LiveHit {
     pub tab_id: u64,
@@ -33,30 +34,30 @@ pub(in crate::app) struct LiveHit {
 }
 
 thread_local! {
-    /// Deltas that touched electrical objects, on this (the UI) thread.
+    /// Deltas que tocaram objetos elétricos, nesta thread (a da interface).
     static HITS: Cell<u64> = const { Cell::new(0) };
     static LAST: RefCell<Option<LiveHit>> = const { RefCell::new(None) };
 }
 
-/// How many deltas touched electrical objects so far.
+/// Quantos deltas tocaram objetos elétricos até agora.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(in crate::app) fn hits() -> u64 {
     HITS.with(Cell::get)
 }
 
-/// The electrical part of the last delta that touched electrical objects.
+/// A parte elétrica do último delta que tocou objetos elétricos.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(in crate::app) fn last_hit() -> Option<LiveHit> {
     LAST.with(|last| last.borrow().clone())
 }
 
-/// `X?TERMnn`: a connection point attribute.
+/// `X?TERMnn`: um atributo de ponto de conexão.
 fn is_connection_tag(tag: &str) -> bool {
     let b = tag.as_bytes();
     b.len() >= 7 && b[0].eq_ignore_ascii_case(&b'X') && b[1].is_ascii_digit() && b[2..6].eq_ignore_ascii_case(b"TERM")
 }
 
-/// Whether `e` is an electrical object.
+/// Se `e` é um objeto elétrico.
 pub(in crate::app) fn is_electrical(e: &EntityType) -> bool {
     if e.common().extended_data.get_record(el::record::APP).is_some() {
         return true;
@@ -72,8 +73,8 @@ pub(in crate::app) fn is_electrical(e: &EntityType) -> bool {
     {
         return true;
     }
-    // A component, as the drawing reader takes it: a tag attribute, or an
-    // ACADE symbol name with connection points.
+    // Um componente, como o leitor de desenho o entende: um atributo de tag,
+    // ou um nome de símbolo ACADE com pontos de conexão.
     let tagged = ins
         .attributes
         .iter()
@@ -138,7 +139,7 @@ mod tests {
         let _ = app.update(Message::CommandLine(CommandLineMsg::Submit));
     }
 
-    /// A drawing with one relay coil; the hook has delivered its insertion.
+    /// Um desenho com uma bobina de relé; o gancho entregou sua inserção.
     fn with_coil() -> (OpenCADStudio, usize, Handle) {
         let mut app = OpenCADStudio::new_for_test();
         let _ = app.automation_op(r#"{"op":"new"}"#);
@@ -172,7 +173,7 @@ mod tests {
         assert!(hit.modified.contains(&coil), "{hit:?}");
         assert!(hit.added.is_empty() && hit.removed.is_empty(), "{hit:?}");
 
-        // UNDO delivers the same handle, read-only.
+        // UNDO entrega o mesmo handle, somente leitura.
         let _ = app.update(Message::History(HistoryMsg::Undo));
         assert_eq!(hits(), before + 2);
         let hit = last_hit().unwrap();

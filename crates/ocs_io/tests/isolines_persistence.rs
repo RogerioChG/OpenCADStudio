@@ -1,4 +1,4 @@
-//! Proposed IO integration probes; not executed in the codec-only proof.
+//! Sondas de integração de IO propostas; não executadas na prova só de codec.
 #![cfg(not(target_arch = "wasm32"))]
 use ocs_io::io::{load_bytes, load_file, save, save_to_bytes};
 use document::{Document, DxfVersion};
