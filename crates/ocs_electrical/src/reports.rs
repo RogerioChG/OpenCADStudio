@@ -265,6 +265,17 @@ mod tests {
     }
 
     #[test]
+    fn csv_keeps_english_header_and_utf8_accents_without_bom() {
+        // O cabeçalho fica em inglês (formato de troca do AutoCAD Electrical); os dados
+        // saem em UTF-8 como estão. O código não grava BOM.
+        let r = Report { kind: ReportKind::WireFromTo, header: strs(&["WIRENO", "FROM", "TO", "WIRE LAYER"]), rows: vec![strs(&["101", "Botoeira ação", "Relé", "FIOS"])] };
+        let csv = r.to_csv();
+        assert!(csv.starts_with("WIRENO,FROM,TO,WIRE LAYER\r\n"));
+        assert!(csv.contains("101,Botoeira ação,Relé,FIOS"));
+        assert!(!csv.as_bytes().starts_with(b"\xEF\xBB\xBF"));
+    }
+
+    #[test]
     fn parse_kinds() {
         assert_eq!(ReportKind::parse("bom"), Some(ReportKind::BillOfMaterials));
         assert_eq!(ReportKind::parse("wires"), Some(ReportKind::WireFromTo));

@@ -1,7 +1,8 @@
 //! Gerenciador de Projetos da Elétrica. As mensagens carregam uma época do projeto, para que
 //! callbacks/controles antigos nunca atuem em outro projeto. Nenhum armazenamento fica na interface.
 use std::collections::HashSet;
-use iced::{Element,Length,widget::{column,container}};
+use iced::{Element,Length,Padding,widget::{column,container,row,text}};
+use crate::ui::style::kit_metrics as km;
 use crate::ui::{kit,message::Message,dock::{PanelId,ElectricalPanelKind,Chrome}};
 
 #[derive(Debug,Clone)]
@@ -18,10 +19,13 @@ pub enum ProjectMsg {
     Recent {epoch:u64,path:String},
     Recover {epoch:u64,id:String},
     Planned {epoch:u64,id:String},
+    /// Prévia de uma folha, lida em segundo plano. Não ocupa o projeto: a lista
+    /// não muda de forma enquanto a prévia carrega, e o duplo clique continua valendo.
+    Preview {epoch:u64,id:String,preview:Option<Preview>},
     Done(u64),
 }
 impl ProjectMsg {pub fn epoch(&self)->u64 {match self {
-    Self::Command{epoch,..}|Self::Select{epoch,..}|Self::Open{epoch,..}|Self::Fold{epoch,..}|Self::Filter{epoch,..}|Self::Page{epoch,..}|Self::Field{epoch,..}|Self::FormPage{epoch,..}|Self::Submit{epoch}|Self::Cancel{epoch}|Self::Recent{epoch,..}|Self::Recover{epoch,..}|Self::Planned{epoch,..}=>*epoch,Self::Done(epoch)=>*epoch,
+    Self::Command{epoch,..}|Self::Select{epoch,..}|Self::Open{epoch,..}|Self::Fold{epoch,..}|Self::Filter{epoch,..}|Self::Page{epoch,..}|Self::Field{epoch,..}|Self::FormPage{epoch,..}|Self::Submit{epoch}|Self::Cancel{epoch}|Self::Recent{epoch,..}|Self::Recover{epoch,..}|Self::Planned{epoch,..}|Self::Preview{epoch,..}=>*epoch,Self::Done(epoch)=>*epoch,
 }}}
 #[derive(Debug,Default)]
 pub struct State {pub selected:Option<String>,pub selected_function:Option<String>,pub folded:HashSet<String>,pub filter:String,pub page:usize,pub form:Option<Form>,pub choose_project:bool}
@@ -70,58 +74,100 @@ fn stored_project_picker<'a>(epoch:u64,state:&'a State,projects:Vec<(String,Stri
  isolated_tab_page(&format!("electrical-project-picker:{epoch}"),0,picker.into())
 }
 
+/// Botões numa linha que quebra quando o painel é estreito: em pt-BR os rótulos são
+/// mais longos, e uma linha fixa cortava "Compactar", "Remover do projeto" etc.
+fn wrapped<'a>(buttons:Vec<Element<'a,Message>>)->Element<'a,Message>{
+ container(row(buttons).spacing(km::TOOL_GAP).align_y(iced::Center).wrap().vertical_spacing(km::TOOL_GAP))
+  .width(Length::Fill).padding(Padding::ZERO.top(km::TOOL_GAP)).into()
+}
+/// [`wrapped`] com o recuo de uma faixa da paleta (fora das áreas de rolagem).
+fn bar<'a>(buttons:Vec<Element<'a,Message>>)->Element<'a,Message>{
+ container(wrapped(buttons)).width(Length::Fill).padding(Padding::ZERO.left(km::GRID_INSET_L).right(km::GRID_INSET_R)).into()
+}
+/// Texto secundário numa linha, cortado no meio (caminhos).
+fn muted_middle<'a>(value:String)->Element<'a,Message>{
+ kit::one_line_middle(text(value)).size(crate::ui::style::text::UI_SMALL).line_height(crate::ui::style::text::line())
+  .style(|theme:&iced::Theme|iced::widget::text::Style{color:Some(crate::ui::style::chrome::muted(theme))}).width(Length::Fill).into()
+}
+/// Rótulo de campo de formulário numa linha própria, que pode quebrar: nada de "Nome do novo proje…".
+fn field_label<'a>(label:String)->Element<'a,Message>{
+ text(label).size(crate::ui::style::text::UI).line_height(crate::ui::style::text::line())
+  .wrapping(iced::widget::text::Wrapping::Word).width(Length::Fill).into()
+}
+
 pub fn view<'a>(epoch:u64,state:&'a State,model:Model,width:f32,chrome:Chrome)->Element<'a,Message>{
  let id=PanelId::Electrical(ElectricalPanelKind::Project);
  let title=crate::ui::dock::title_bar(id,crate::t!("Electrical Project Manager").into_owned(),chrome);
  let ready=!model.busy;
  let mut header=vec![button(epoch,"AENEWPROJECT","New",ready),button(epoch,"AEOPENPROJECT","Open",ready),button(epoch,"AECLOSEPROJECT","Close",ready&&model.name.is_some())];
  if model.name.is_none(){header.push(button(epoch,"AEIMPORTWDP","Import WDP",ready));}
- let mut body=column![kit::band(kit::toolbar(header))];
- if let Some(error)=model.error {body=body.push(kit::band(kit::footer_text(error)));}
- if model.busy {body=body.push(kit::band(kit::footer_text(crate::t!("Project operation in progress").into_owned())));}
+ let mut body=column![bar(header)];
+ // Erro e "em andamento" ficam sempre no mesmo filho da coluna: se entrassem e saíssem
+ // como filhos próprios, tudo abaixo mudaria de posição na árvore de widgets e o iced
+ // perderia o estado das linhas (o primeiro clique de um duplo clique, o foco de um campo).
+ let mut notes=column![];
+ if let Some(error)=model.error {notes=notes.push(kit::band(kit::footer_text(error)));}
+ if model.busy {notes=notes.push(kit::band(kit::footer_text(crate::t!("Project operation in progress").into_owned())));}
+ body=body.push(notes);
  if state.choose_project{
    body=body.push(stored_project_picker(epoch,state,model.available_projects,ready));
    return kit::palette(title,body,width);
  }
  if let Some(form)=&state.form {
    body=body.push(kit::band(kit::name_text(form.title.clone())));
-   if !form.tabs.is_empty(){body=body.push(kit::tabs(form.tabs.iter().enumerate().map(|(page,title)|(crate::t!(title.as_str()).into_owned(),msg(ProjectMsg::FormPage{epoch,page}))).collect(),form.page));}
+   if !form.tabs.is_empty(){
+     // Abas do formulário em botões que quebram de linha: as seis abas das
+     // Propriedades do projeto não cabem lado a lado no painel.
+     body=body.push(bar(form.tabs.iter().enumerate().map(|(page,title)|kit::text_button(crate::t!(title.as_str()).into_owned(),Some(msg(ProjectMsg::FormPage{epoch,page})),page==form.page)).collect()));
+   }
    let mut fields=column![];
    for (index,field) in form.fields.iter().enumerate().filter(|(_,field)|form.tabs.is_empty()||field.page==form.page){
-     let name=kit::name_text(crate::t!(field.label.as_str()).into_owned());
-     if field.options.is_empty(){
-       fields=fields.push(kit::row_view(name,kit::search_field("",&field.value,move|value|msg(ProjectMsg::Field{epoch,index,value})).into(),false,None));
+     let name=field_label(crate::t!(field.label.as_str()).into_owned());
+     let control:Element<'a,Message>=if field.options.is_empty(){
+       kit::search_field("",&field.value,move|value|msg(ProjectMsg::Field{epoch,index,value})).into()
      }else{
-       // Campo de escolha: a linha mostra a opção atual e, abaixo, um botão por opção
-       // (a escolhida em destaque). Grava o valor da opção, nunca o rótulo traduzido.
-       let chosen=field.options.iter().find(|(value,_)|field.value.trim().eq_ignore_ascii_case(value)).map(|(_,label)|crate::t!(label.as_str()).into_owned()).unwrap_or_default();
-       fields=fields.push(kit::row_view(name,kit::footer_text(chosen).into(),false,None));
-       fields=fields.push(kit::toolbar(field.options.iter().map(|(value,label)|kit::text_button(crate::t!(label.as_str()).into_owned(),ready.then(||msg(ProjectMsg::Field{epoch,index,value:value.clone()})),field.value.trim().eq_ignore_ascii_case(value))).collect()));
-     }
+       // Campo de escolha: um botão por opção (a escolhida em destaque). Grava o
+       // valor da opção, nunca o rótulo traduzido.
+       wrapped(field.options.iter().map(|(value,label)|kit::text_button(crate::t!(label.as_str()).into_owned(),ready.then(||msg(ProjectMsg::Field{epoch,index,value:value.clone()})),field.value.trim().eq_ignore_ascii_case(value))).collect())
+     };
+     fields=fields.push(container(column![name,control].spacing(2)).padding(Padding::ZERO.top(km::TOOL_GAP)));
    }
    let page_id=format!("electrical-project:{epoch}:{}",form.command);
    let fields=isolated_tab_page(&page_id,form.page,fields.into());
-   body=body.push(kit::scroll_area(fields)).push(kit::toolbar(vec![kit::text_button(crate::t!("Apply").into_owned(),ready.then(||msg(ProjectMsg::Submit{epoch})),true),kit::text_button(crate::t!("Cancel").into_owned(),ready.then(||msg(ProjectMsg::Cancel{epoch})),false)]));
+   body=body.push(kit::scroll_area(fields)).push(bar(vec![kit::text_button(crate::t!("Apply").into_owned(),ready.then(||msg(ProjectMsg::Submit{epoch})),true),kit::text_button(crate::t!("Cancel").into_owned(),ready.then(||msg(ProjectMsg::Cancel{epoch})),false)]));
    return kit::palette(title,body,width);
  }
  let Some(name)=model.name else {
    body=body.push(kit::empty_state(crate::t!("Create or open an electrical project.").into_owned()));
-   let mut recents=column![];for path in model.recent{let caption=path.clone();recents=recents.push(kit::tree_row(caption).on_press(msg(ProjectMsg::Recent{epoch,path})).view());}
+   // Projetos recentes como os documentos recentes da tela inicial: o nome em
+   // destaque e, abaixo, a pasta cortada no meio; o caminho inteiro fica na dica.
+   let mut recents=column![].spacing(4);let mut shown=0;
+   for path in model.recent{
+     let file=std::path::Path::new(&path);
+     let name=file.file_stem().map(|s|s.to_string_lossy().into_owned()).filter(|s|!s.trim().is_empty()).unwrap_or_else(||path.clone());
+     let folder=file.parent().map(|p|p.to_string_lossy().into_owned()).unwrap_or_default();
+     let row=iced::widget::button(column![kit::name_text(name),muted_middle(folder)].spacing(2))
+       .width(Length::Fill).padding(6).style(kit::text_button_style(false))
+       .on_press_maybe(ready.then(||msg(ProjectMsg::Recent{epoch,path:path.clone()})));
+     recents=recents.push(kit::tooltip(row,path.clone(),kit::TipPosition::Bottom));
+     shown+=1;
+   }
+   if shown>0{body=body.push(kit::band(kit::name_text(crate::t!("Recent projects").into_owned())));}
    body=body.push(kit::scroll_area(recents));return kit::palette(title,body,width);
  };
- body=body.push(kit::band(kit::name_text(name))).push(kit::band(kit::footer_text(model.source)));
- body=body.push(kit::toolbar(vec![button(epoch,"AEPROJECTPROPERTIES","Properties",ready),button(epoch,"AESAVEPROJECT","Save project",ready),button(epoch,"AEREBUILDINDEX","Rebuild index",ready)]));
+ body=body.push(kit::band(kit::name_text(name))).push(kit::band(muted_middle(model.source)));
+ body=body.push(bar(vec![button(epoch,"AEPROJECTPROPERTIES","Properties",ready),button(epoch,"AESAVEPROJECT","Save project",ready),button(epoch,"AEREBUILDINDEX","Rebuild index",ready)]));
  body=body.push(kit::tabs(vec![(crate::t!("Sheets").into_owned(),msg(ProjectMsg::Page{epoch,page:0})),(crate::t!("Planned Functions").into_owned(),msg(ProjectMsg::Page{epoch,page:1})),(crate::t!("Pending Tasks").into_owned(),msg(ProjectMsg::Page{epoch,page:2}))],state.page));
  body=body.push(kit::band(kit::search_field(&crate::t!("Filter"),&state.filter,move|text|msg(ProjectMsg::Filter{epoch,text}))));
  let mut content=column![];
  match state.page {
   1=>{
-   content=content.push(kit::toolbar(vec![button(epoch,"AEPLANFUNCTION","New function",ready),button(epoch,"AEPLACEFUNCTION","Place function",ready&&state.selected_function.is_some()),button(epoch,"AEUNPLACEFUNCTION","Unplace function",ready&&state.selected_function.is_some())]));
+   content=content.push(wrapped(vec![button(epoch,"AEPLANFUNCTION","New function",ready),button(epoch,"AEPLACEFUNCTION","Place function",ready&&state.selected_function.is_some()),button(epoch,"AEUNPLACEFUNCTION","Unplace function",ready&&state.selected_function.is_some())]));
    for function in model.functions{let id=function.id;content=content.push(kit::tree_row(format!("{} {}",if function.placed{"●"}else{"○"},function.description)).selected(state.selected_function.as_ref()==Some(&id)).on_press(msg(ProjectMsg::Planned{epoch,id})).view());}
   }
   2=>{for task in model.tasks{content=content.push(kit::tree_row(task.description).on_press(msg(ProjectMsg::Recover{epoch,id:task.id})).view());}}
   _=>{
-   content=content.push(kit::toolbar(vec![button(epoch,"AEADDDRAWINGS","Add drawings",ready),button(epoch,"AENEWSHEET","New sheet",ready),button(epoch,"AEADDCURRENT","Add current",ready)]));
+   content=content.push(wrapped(vec![button(epoch,"AEADDDRAWINGS","Add drawings",ready),button(epoch,"AENEWSHEET","New sheet",ready),button(epoch,"AEADDCURRENT","Add current",ready)]));
    let mut folders=std::collections::BTreeMap::<String,Vec<SheetRow>>::new();
    for folder in model.folders{folders.entry(folder).or_default();}
    for sheet in model.sheets{if state.filter.is_empty()||format!("{} {} {}",sheet.number,sheet.description,sheet.path).to_lowercase().contains(&state.filter.to_lowercase()){folders.entry(sheet.folder.clone()).or_default().push(sheet);}}
@@ -132,15 +178,15 @@ pub fn view<'a>(epoch:u64,state:&'a State,model:Model,width:f32,chrome:Chrome)->
        content=content.push(kit::tree_row(label).depth(1).selected(state.selected.as_ref()==Some(&id)).on_press(msg(ProjectMsg::Select{epoch,id:id.clone()})).on_double_click(msg(ProjectMsg::Open{epoch,id})).view());
      }}
    }
-   content=content.push(kit::toolbar(vec![button(epoch,"AEPREV","Previous",ready),button(epoch,"AENEXT","Next",ready),button(epoch,"AESHEETPROPERTIES","Sheet properties",ready&&state.selected.is_some())]));
-   content=content.push(kit::toolbar(vec![button(epoch,"AEMOVESHEETUP","Move up",ready&&state.selected.is_some()),button(epoch,"AEMOVESHEETDOWN","Move down",ready&&state.selected.is_some()),button(epoch,"AEREMOVESHEET","Remove from project",ready&&state.selected.is_some())]));
+   content=content.push(wrapped(vec![button(epoch,"AEPREV","Previous",ready),button(epoch,"AENEXT","Next",ready),button(epoch,"AESHEETPROPERTIES","Sheet properties",ready&&state.selected.is_some())]));
+   content=content.push(wrapped(vec![button(epoch,"AEMOVESHEETUP","Move up",ready&&state.selected.is_some()),button(epoch,"AEMOVESHEETDOWN","Move down",ready&&state.selected.is_some()),button(epoch,"AEREMOVESHEET","Remove from project",ready&&state.selected.is_some())]));
    for (label,value) in model.details{content=content.push(kit::row_view(kit::name_text(crate::t!(label.as_str()).into_owned()),kit::footer_text(value),false,None));}
    if let Some(preview)=model.preview{let image:Element<'a,Message>=match preview{Preview::Image(handle)=>iced::widget::image(handle).height(180).into(),Preview::Schematic(handle)=>iced::widget::svg(handle).height(180).into()};content=content.push(image);}
   }
  }
  body=body.push(container(kit::scroll_area(content)).height(Length::Fill));
- body=body.push(kit::toolbar(vec![button(epoch,"AEPROJUPDATE","Update project",ready),button(epoch,"AESURF","Surfer",ready),button(epoch,"AEZIPPROJECT","Package",ready)]));
- body=body.push(kit::toolbar(vec![button(epoch,"AECOPYPROJECT","Copy project",ready),button(epoch,"AEIMPORTWDP","Import WDP",ready),button(epoch,"AEEXPORTWDP","Export WDP",ready)]));
+ body=body.push(bar(vec![button(epoch,"AEPROJUPDATE","Update project",ready),button(epoch,"AESURF","Surfer",ready),button(epoch,"AEZIPPROJECT","Package",ready)]));
+ body=body.push(bar(vec![button(epoch,"AECOPYPROJECT","Copy project",ready),button(epoch,"AEIMPORTWDP","Import WDP",ready),button(epoch,"AEEXPORTWDP","Export WDP",ready)]));
  body=body.push(kit::footer(kit::footer_text(model.status)));
  kit::palette(title,body,width)
 }

@@ -3880,6 +3880,7 @@ bg={bg_ms:.1}ms n={view_count}"
             column![
                 doc_tab_bar(
                     &self.tabs,
+                    &self.electrical_tab_captions(),
                     self.active_tab,
                     self.doc_tabs_ui.hovered_doc_tab,
                     self.doc_tabs_ui.doc_tab_menu,
@@ -4114,6 +4115,7 @@ bg={bg_ms:.1}ms n={view_count}"
             if self.panels_shown.show_file_tabs && self.doc_tabs_ui.file_tabs_above_docks {
                 col = col.push(doc_tab_bar(
                     &self.tabs,
+                    &self.electrical_tab_captions(),
                     self.active_tab,
                     self.doc_tabs_ui.hovered_doc_tab,
                     self.doc_tabs_ui.doc_tab_menu,
@@ -5290,6 +5292,8 @@ fn tab_bar_button_style(theme: &Theme, status: button::Status) -> button::Style 
 /// keep their drag-to-reorder; the row wraps only when the tabs overflow.
 pub(super) fn doc_tab_bar<'a>(
     tabs: &'a [DocumentTab],
+    // OpenCAD: rótulo de folha de projeto elétrico por aba ("Folha 2 – Comando 2").
+    captions: &[Option<String>],
     active_tab: usize,
     hovered_tab: Option<usize>,
     menu_open: bool,
@@ -5347,7 +5351,9 @@ pub(super) fn doc_tab_bar<'a>(
             chrome::tab_text
         };
         // The whole file name, always: no shortening, so no tooltip either.
-        let name = tab.tab_display_name();
+        // OpenCAD: a project sheet shows its number and description; the file name goes to the tooltip.
+        let caption = captions.get(idx).cloned().flatten();
+        let name = caption.clone().unwrap_or_else(|| tab.tab_display_name());
         let mut title = row![].spacing(km::TAB_INNER_GAP).align_y(iced::Center);
         if tab.dirty {
             title = title.push(menu::dot(km::DIRTY_DOT, tab_text));
@@ -5367,6 +5373,10 @@ pub(super) fn doc_tab_bar<'a>(
                 text_color: tab_text(theme),
                 ..Default::default()
             });
+        let title_btn: Element<'_, Message> = match caption {
+            Some(_) => crate::ui::kit::tooltip(title_btn, tab.tab_display_name(), crate::ui::kit::TipPosition::Bottom),
+            None => title_btn.into(),
+        };
         let title_btn: Element<'_, Message> =
             crate::ui::wrap_bar::ReorderTab::document(idx, drag_targets.clone(), title_btn).into();
         let close: fn(&Theme) -> Color = if is_active {

@@ -91,6 +91,16 @@ pub(crate) const TEMPLATES: &[&str] = &[
     "Unsupported WDP entry: {line}",
     "Project source exceeds remaining byte budget: {path}",
     "Project destination already exists: {path}",
+    // ocs_electrical (`Settings::set`), mostradas pelas Propriedades do projeto
+    "{key}: a positive number is expected, got '{v}'",
+    "{key}: a whole number is expected, got '{v}'",
+    "{key}: IEC or JIC",
+    "{key}: R (line reference) or S (sequential)",
+    "{key}: the format must contain %N",
+    "{key}: ABOVE, INLINE or BELOW",
+    "unknown setting '{other}'",
+    // ocs_io (desenho modelo de uma folha nova)
+    "Unsupported file format: .{ext}",
 ];
 
 /// Profundidade máxima das mensagens dentro de mensagens.

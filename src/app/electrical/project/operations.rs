@@ -5,14 +5,21 @@ impl OpenCADStudio {
  pub(super) fn project_preview(&mut self,id:String)->Task<Message>{
   let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};let Some(sheet)=session.manifest.sheets.iter().find(|s|s.id.to_string()==id).cloned()else{return Task::none();};
   let snapshot=self.project_snapshots(&session).into_iter().find(|s|s.sheet==sheet.id);
-  self.project_task(async move{let bytes=session.repo.read(&sheet.path).await?;
+  // A prévia só lê: não ocupa o projeto (sem `busy`, sem trocar a época). Assim a lista
+  // de folhas não muda entre os dois cliques de um duplo clique, que então abre a folha.
+  let epoch=self.palettes.electrical.project.epoch;
+  let message_id=id.clone();
+  Task::perform(async move{let bytes=session.repo.read(&sheet.path).await?;
    let preview=if snapshot.as_ref().is_none_or(|s|!s.dirty){dwg_thumbnailer::extract_bytes(&bytes,256).map(|image|ui::Preview::Image(iced::widget::image::Handle::from_rgba(image.width(),image.height(),image.into_raw())))}else{None};
    let preview=match preview{Some(preview)=>preview,None=>{
     let doc=match snapshot{Some(s)=>s.doc,None=>drawings::parse(&sheet.path,bytes).await?};let schematic=super::super::drawing::read(&doc).schematic;
     let mut primitives:Vec<_>=schematic.wires.iter().map(|w|ocs_electrical::geom::Prim::Line{a:w.a,b:w.b}).collect();
     for component in &schematic.components{if let Some((symbol,vertical))=ocs_electrical::symbols::find(&component.symbol){primitives.extend(symbol.oriented(vertical).prims.iter().map(|p|p.transformed(0.0,schematic.settings.symbol_scale,component.at,true)));}}
     let svg=ocs_electrical::svg::render(&primitives,&[],"#0066aa",&ocs_electrical::svg::Style::tile(240.0));ui::Preview::Schematic(iced::widget::svg::Handle::from_memory(svg.into_bytes()))
-   }};Ok(Completion{preview:Some((id,preview)),..Default::default()})})
+   }};Ok::<_,String>(preview)},move|result|{
+    if let Err(error)=&result{log::warn!("Electrical sheet preview failed: {error}");}
+    Message::ElectricalProject(ProjectMsg::Preview{epoch,id:message_id.clone(),preview:result.ok()})
+   })
  }
  pub(super) fn project_open(&mut self,path:Option<String>)->Task<Message>{
    if path.as_ref().is_some_and(|path|self.palettes.electrical.project.session.as_ref().is_some_and(|s|s.repo.manifest==*path)){self.palettes.electrical.project.state.choose_project=false;return Task::none();}
@@ -47,6 +54,9 @@ impl OpenCADStudio {
        for field in &form.fields {
         if field.page==0||field.value.trim().is_empty(){continue;}
         if let Err(error)=settings.set(&field.key,&field.value){
+         // O nome do campo na tela, com a chave do AutoCAD Electrical entre parênteses
+         // ("Escala do símbolo (FEATURE_SCL): …"); o resto é traduzido por messages::localize.
+         let error=error.replacen(field.key.as_str(),&format!("{} ({})",crate::t!(field.label.as_str()),field.key),1);
          if let Some(active)=self.palettes.electrical.project.state.form.as_mut(){active.page=field.page;}
          self.palettes.electrical.project.error=Some(error.clone());
          self.el_error(error);return Task::none();
@@ -145,7 +155,7 @@ impl OpenCADStudio {
  }
  pub(super) fn project_import_package(&mut self)->Task<Message>{
   self.project_task(async move {
-   let Some(file)=rfd::AsyncFileDialog::new().add_filter(crate::t!("OpenCAD Project Package").into_owned(),&["zip"]).pick_file().await else{return Ok(Completion::default());};
+   let Some(file)=rfd::AsyncFileDialog::new().add_filter(crate::t!("OpenCAD Project Package").into_owned(),&["zip","ZIP"]).pick_file().await else{return Ok(Completion::default());};
    let bytes=file.read().await;
    let files=project::package::decode(&bytes)?;
    let manifest=Manifest::parse(&files["project.ocep"])?;
@@ -164,7 +174,7 @@ impl OpenCADStudio {
    let (bytes,warnings)=copy::capture(&session,&pattern).await?;
    let path=if path.trim().is_empty(){match rfd::AsyncFileDialog::new().set_file_name(format!("{name}.ocep")).save_file().await{Some(file)=>file.path().to_string_lossy().into_owned(),None=>return Ok(Completion::default())}}else{path};
    let copy=Repository::new(path)?.copy_independent(&bytes,name).await?;
-   let mut status=crate::t!("Independent project copy created").into_owned();if !warnings.is_empty(){status.push('\n');status.push_str(&warnings.join("\n"));}Ok(Completion::session(copy,Ok(status)).await)
+   let mut status=crate::t!("Independent project copy created").into_owned();if !warnings.is_empty(){status.push('\n');status.push_str(&copy::user_warnings(&warnings).join("\n"));}Ok(Completion::session(copy,Ok(status)).await)
   })
  }
  pub(super) fn project_import_wdp(&mut self)->Task<Message>{
@@ -181,7 +191,7 @@ impl OpenCADStudio {
   if mode=="merge"&&session.is_none(){self.el_error(crate::t!("Open a project before choosing WDP merge.").into_owned());return Task::none();}
   let name=values.get("name").cloned().unwrap_or_default();let path=values.get("path").cloned().unwrap_or_default();
   self.project_task(async move{
-   let selection={let Some(file)=rfd::AsyncFileDialog::new().add_filter(crate::t!("AutoCAD Electrical Project").into_owned(),&["wdp"]).pick_file().await else{return Ok(Completion::default());};Some(wdp_import::acquire_native(file.path())?)};
+   let selection={let Some(file)=rfd::AsyncFileDialog::new().add_filter(crate::t!("AutoCAD Electrical Project").into_owned(),&["wdp","WDP"]).pick_file().await else{return Ok(Completion::default());};Some(wdp_import::acquire_native(file.path())?)};
    let Some(mut selection)=selection else{return Ok(Completion::default());};
    let name=if name.trim().is_empty(){selection.name.clone()}else{name};
    let base=if mode=="merge"{session.as_ref().map(|s|&s.manifest)}else{None};

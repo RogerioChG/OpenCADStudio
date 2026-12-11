@@ -202,6 +202,6 @@ impl OpenCADStudio {
  }
  pub(super) fn project_archive(&mut self)->Task<Message>{
   let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session){return Task::none();}
-  self.project_task(async move{let (recovery_path,warnings)=archive_portable(&session).await?;let path=session.repo.manifest.clone();let close_error=session.close().await.err();drop(session);let mut status=crate::tf!("Project removed; recovery ZIP: {recovery_path}. Drawings and permanent databases were retained.").into_owned();if !warnings.is_empty(){status.push('\n');status.push_str(&warnings.join("\n"));}Ok(Completion{close:true,removed_recent:Some(path),status,error:close_error,..Default::default()})})
+  self.project_task(async move{let (recovery_path,warnings)=archive_portable(&session).await?;let path=session.repo.manifest.clone();let close_error=session.close().await.err();drop(session);let mut status=crate::tf!("Project removed; recovery ZIP: {recovery_path}. Drawings and permanent databases were retained.").into_owned();if !warnings.is_empty(){status.push('\n');status.push_str(&copy::user_warnings(&warnings).join("\n"));}Ok(Completion{close:true,removed_recent:Some(path),status,error:close_error,..Default::default()})})
  }
 }
