@@ -1,7 +1,7 @@
 //! Adaptador do documento mecânico. O dicionário nomeado do documento é a autoridade.
-//! Chame as mutações dentro do escopo de histórico de instantâneo completo do host
+//! Chame as mutações dentro do escopo de histórico de instantâneo completo do hospedeiro
 //! (entidades E estrutura). Cada operação prepara as mudanças e depois reaplica as imagens
-//! das entidades pelas APIs de Document, para que o registrador de primeiro toque do host as veja.
+//! das entidades pelas APIs de Document, para que o registrador de primeiro toque do hospedeiro as veja.
 
 mod balloon;
 mod copy;
@@ -66,7 +66,7 @@ pub struct Diagnostic {
 }
 
 /// Reaplica pelo documento ao vivo: substituir o documento inteiro contornaria
-/// o registrador do host e perderia as entidades recém-adicionadas no desfazer.
+/// o registrador do hospedeiro e perderia as entidades recém-adicionadas no desfazer.
 pub(crate) fn commit_document(session: &mut Session, mut staged: Document) {
     let removed: Vec<_> = session
         .document
@@ -134,7 +134,7 @@ fn transaction_with_policy<T>(
 }
 
 /// Toda geração/renovação é concluída neste único candidato antes da
-/// publicação. O host já precisa ter uma captura de histórico de entidades+estrutura.
+/// publicação. O hospedeiro já precisa ter uma captura de histórico de entidades+estrutura.
 fn captured_transaction<T>(
     session:&mut Session,policy:RepresentationPolicy,
     f:impl FnOnce(&mut Document,&mut MechanicalDocument,&str)->Result<T,MechanicalError>,
@@ -150,13 +150,13 @@ fn captured_transaction<T>(
     let work=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||{
         let value=f(&mut staged,&mut model,&session.current_layout)?;
         let report=finish_captured_representations(&mut staged,&model,&tables_before,policy)?;
-        // Um reparo só de representação não pode normalizar bytes de STATE/blocos.
+        // Um reparo só de representação não pode normalizar bytes de STATE ou dos fragmentos de texto (chunks).
         let domain_changed=model!=before_model;
         if domain_changed {store_document(&mut staged,&model)?;}
         Ok::<_,MechanicalError>((value,RepresentationReport{domain_changed,..report}))
     }));
     let (value,report)=work.map_err(|_|MechanicalError::message("Mechanical candidate generation unwound; live drawing and history preserved"))??;
-    // No-op/NotApplicable nunca toca o registrador ao vivo nem os sinalizadores de sujo da Session.
+    // No-op/NotApplicable nunca toca o registrador ao vivo nem os sinalizadores de estado modificado (dirty) da Session.
     if staged!=session.document {commit_document(session,staged);}
     Ok((value,report))
 }
@@ -651,7 +651,7 @@ pub fn create_parts_list(
 ) -> Result<Handle, MechanicalError> {
     create_parts_list_with_headers(session, position, HEADERS.map(str::to_owned))
 }
-/// O host fornece os rótulos traduzidos uma vez; as atualizações seguintes mantêm os
+/// O hospedeiro fornece os rótulos traduzidos uma vez; as atualizações seguintes mantêm os
 /// cabeçalhos do desenho, inclusive edições intencionais do usuário.
 pub fn create_parts_list_with_headers(
     session: &mut Session,
@@ -803,7 +803,7 @@ pub(crate) fn sync_derived(
                     }
                 }
             }
-            None => continue, // preserva a evidência órfã para auditoria; nunca inventa um handle substituto
+            None => continue, // preserva a evidência órfã para auditoria; nunca inventa um identificador substituto
             _ => {
                 return Err(MechanicalError::message(
                     "Mechanical parts list has incompatible CAD type/columns",

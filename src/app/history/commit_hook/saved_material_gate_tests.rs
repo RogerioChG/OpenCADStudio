@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 // Canoniza os dois lados pelo mesmo codec DWG real. Compara todo o material de
 // entidades/objetos/blocos/tabelas, incluindo atributos, objetos de ação,
-// representações anônimas, handles e sinalizadores. Relógios do cabeçalho, prévias e
+// representações anônimas, identificadores e sinalizadores. Relógios do cabeçalho, prévias e
 // a contabilidade do arquivo de origem ficam de fora; sondas específicas do cabeçalho são à parte.
 fn material(doc: &document::Document) -> Value {
     let bytes = crate::io::save_to_bytes(doc, "dwg", doc.version).unwrap();
@@ -722,7 +722,7 @@ fn file_saveas_rebase_and_xref_path_replay_cannot_certify_a_different_reference_
             std::fs::write(old.join(name), &source_bytes).unwrap();
         }
         // Um destino-sombra torna observável a mudança do destino resolvido,
-        // em vez de depender só de um status de arquivo ausente após um replay ruim.
+        // em vez de depender só de um status de arquivo ausente após uma reaplicação incorreta do histórico.
         let mut shadow = source.clone();
         shadow
             .add_entity(EntityType::Line(Line::from_points(

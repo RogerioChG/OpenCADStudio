@@ -170,7 +170,7 @@ mod tests {
     fn crossing_excludes_tees() {
         let x = proper_crossing(p(0.0, 0.0), p(10.0, 0.0), p(5.0, -5.0), p(5.0, 5.0), 1e-6);
         assert_eq!(x, Some(p(5.0, 0.0)));
-        // Uma junção em T: o segundo segmento termina sobre o primeiro.
+        // Uma derivação em T: o segundo segmento termina sobre o primeiro.
         assert!(proper_crossing(p(0.0, 0.0), p(10.0, 0.0), p(5.0, 0.0), p(5.0, 5.0), 1e-6).is_none());
     }
 

@@ -227,7 +227,7 @@ fn a_command_delivers_its_delta_once_after_it_closed() {
     assert!(deltas.iter().all(|d| d.origin == CommitOrigin::Edit));
     assert!(deltas.iter().all(|d| d.tab_id == app.tabs[app.active_tab].id));
 
-    // Desfazer: os mesmos handles voltam como removidos, só para leitura.
+    // Desfazer: os mesmos identificadores voltam como removidos, só para leitura.
     SEEN.with(|seen| seen.borrow_mut().clear());
     let _ = app.update(Message::History(HistoryMsg::Undo));
     let deltas = seen();
@@ -744,8 +744,8 @@ fn undo_before_delivery_still_releases_the_deferred_byte_trim() {
     super::super::TEST_HISTORY_LIMITS.with(|l| l.set(None));
 }
 
-/// Um replay e uma Edit posterior podem entrar na fila numa só fronteira de mensagem. Entregar
-/// o replay anterior não pode liberar a suspensão de corte da origem posterior.
+/// Uma reaplicação do histórico (replay) e uma edição Edit posterior podem entrar na fila numa só fronteira de mensagem. Entregar
+/// a reaplicação anterior não pode liberar a suspensão de corte da origem posterior.
 #[test]
 fn a_mixed_undo_and_edit_batch_keeps_the_later_atom_whole() {
     const LIMIT: usize = 65_536;
@@ -835,7 +835,7 @@ fn commit_hook_cost() {
     app.tabs[i].history.commit_hook = queued;
     // Despacho: classificação mais cada observador registrado (o observador de
     // teste deste arquivo clona o delta inteiro; o elétrico consulta
-    // cada handle).
+    // cada identificador).
     let started = Instant::now();
     SEEN.with(|seen| seen.borrow_mut().clear());
     app.finish_all_pending_history();

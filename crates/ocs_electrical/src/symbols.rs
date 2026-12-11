@@ -178,7 +178,7 @@ impl Symbol {
 
     /// Se é uma bobina cujos contatos são desenhados como seus filhos
     /// (bobinas de relé, temporizador e contator de partida de motor). Um motor,
-    /// uma lâmpada sinalizadora ou um disjuntor é um pai sem contatos, seja qual
+    /// um sinaleiro ou um disjuntor é um pai sem contatos, seja qual
     /// for a letra da família.
     pub fn is_coil(&self) -> bool {
         self.role == Role::Parent && self.contact.is_none() && COIL_FAMILIES_JIC.contains(&self.family_jic)

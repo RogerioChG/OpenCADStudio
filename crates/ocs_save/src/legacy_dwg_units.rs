@@ -49,7 +49,7 @@ fn entries(units: i16) -> Vec<XRecordEntry> {
 }
 
 /// Chame num instantâneo de salvamento antes de passá-lo ao gravador DWG bruto.
-/// Não muda unidades, geometria, MEASUREMENT nem handles preexistentes. Registros
+/// Não muda unidades, geometria, MEASUREMENT nem identificadores preexistentes. Registros
 /// futuros ou corrompidos são rejeitados antes da alteração, inclusive antes da alocação.
 pub fn prepare_legacy_dwg_units(doc: &mut Document) -> Result<(), String> {
     if doc.version != DxfVersion::AC1014 {

@@ -2,7 +2,7 @@
 //!
 //! - [`SqliteLogicalStore`] e [`SqliteCatalogStore`] são permanentes: `open`
 //!   nunca cria um arquivo, as migrações fazem cópia de segurança antes e
-//!   revertem em caso de falha (veja [`migrate`]).
+//!   revertem em caso de falha (veja o módulo interno `migrate`).
 //! - [`SqliteIndexStore`] é derivado: `open` o cria quando ausente e o
 //!   reinicia quando sua versão de esquema difere; ele informa
 //!   [`crate::IndexState::Empty`] até ser reconstruído.

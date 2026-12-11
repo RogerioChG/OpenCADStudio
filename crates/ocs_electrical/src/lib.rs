@@ -1,4 +1,4 @@
-//! O motor por trás da guia **Elétrica** da faixa de opções do OpenCAD Studio:
+//! O motor por trás da guia **Elétrica** da faixa de opções do OpenCAD:
 //! esquemas de comando à maneira do AutoCAD Electrical — escadas com
 //! referências de linha, uma biblioteca de símbolos de blocos com atributos,
 //! tags de componentes, fios e números de fio, referências cruzadas pai/filho,

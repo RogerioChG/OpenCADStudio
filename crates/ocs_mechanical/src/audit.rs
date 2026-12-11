@@ -92,7 +92,7 @@ impl MechanicalDocument {
         ];
         // Uma entidade de CAD tem exatamente um dono mecânico. Mantém o primeiro dono
         // na ordem do documento, para que todo conflito posterior aponte para ele. Os
-        // índices de registro distinguem registros corrompidos com ID duplicado; handles
+        // índices de registro distinguem registros corrompidos com ID duplicado; identificadores
         // duplicados dentro de um único registro não representam donos distintos.
         let mut bindings = BTreeMap::<EntityId, (&str, u64, usize)>::new();
         for (kind, entries) in groups {

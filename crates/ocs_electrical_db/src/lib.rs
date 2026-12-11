@@ -1,4 +1,4 @@
-//! Armazenamento dos projetos da Elétrica do OpenCAD Studio (plano F0.7, §5.1, §5.3).
+//! Armazenamento dos projetos da Elétrica do OpenCAD (plano F0.7, §5.1, §5.3).
 //!
 //! Três bancos de dados, três contratos ([`store`]):
 //!

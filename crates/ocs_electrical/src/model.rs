@@ -15,7 +15,7 @@ pub const TOL: f64 = 1e-3;
 /// Um componente posicionado (uma inserção de símbolo).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Component {
-    /// O handle da inserção.
+    /// O identificador da inserção.
     pub key: u64,
     /// Nome do bloco / da biblioteca (`HCR1`, `VPB11`).
     pub symbol: String,
@@ -68,7 +68,7 @@ pub struct Wire {
     /// Um número de fio que o usuário fixou (`EL_WIRENO FIX`).
     pub fixed: Option<String>,
     /// O número de fio não fixado desenhado neste fio, se houver: a numeração
-    /// só-de-novos o mantém e os relatórios o listam até uma renumeração.
+    /// apenas de novos fios o mantém e os relatórios o listam até uma renumeração.
     pub label: Option<String>,
     pub layer: String,
 }
@@ -94,7 +94,7 @@ pub struct Schematic {
     pub links: Vec<(P2, P2)>,
 }
 
-/// Union-find da construção de referência par a par.
+/// Estrutura de conjuntos disjuntos (union-find) da construção de referência par a par.
 #[cfg(test)]
 struct Dsu(Vec<usize>);
 
@@ -273,7 +273,7 @@ impl Schematic {
     }
 
     /// O número de fio que cada rede tem agora: seu número fixado, senão
-    /// o não fixado desenhado nela, senão o número que a numeração só-de-novos
+    /// o não fixado desenhado nela, senão o número que a numeração apenas de novos fios
     /// lhe dá, nunca um já desenhado em outra rede. É isto que o desenho
     /// mostra e os relatórios listam.
     pub fn current_wire_numbers(&self, nets: &[Network]) -> Vec<Option<String>> {
@@ -363,7 +363,7 @@ impl Schematic {
         }
     }
 
-    /// Pontos onde três ou mais braços de fio se encontram (conexões em T),
+    /// Pontos onde três ou mais braços de fio se encontram (derivações em T),
     /// onde se desenha um ponto de conexão.
     pub fn tee_points(&self) -> Vec<P2> {
         let mut out: Vec<P2> = Vec::new();
@@ -420,7 +420,7 @@ impl Schematic {
 }
 
 /// Divide o segmento `a`–`b` em torno do trecho `[p1, p2]` que está sobre ele (um
-/// componente solto sobre um fio): os pedaços que ficam fora do trecho, em
+/// componente inserido sobre um fio): os pedaços que ficam fora do trecho, em
 /// ordem a partir de `a`. Pedaços menores que a tolerância são descartados.
 pub fn split_around(a: P2, b: P2, p1: P2, p2: P2) -> Vec<(P2, P2)> {
     let (_, t1) = seg_dist(p1, a, b);

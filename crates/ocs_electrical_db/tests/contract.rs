@@ -419,7 +419,7 @@ fn main_function_must_exist<H: Harness>(h: &mut H) {
 /// que outra seja eleita.
 fn main_function_cannot_leave_its_device<H: Harness>(h: &mut H) {
     let mut store = h.logical(&g(100));
-    // A função antes da eleição do seu dispositivo, num mesmo lote.
+    // A função antes de ser eleita como principal do seu dispositivo, num mesmo lote.
     store
         .apply(&[
             LogicalOp::PutDevice(device(1, "-K1", None)),

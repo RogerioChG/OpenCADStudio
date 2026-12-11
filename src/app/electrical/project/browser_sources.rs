@@ -4,7 +4,7 @@
 use super::*;
 use crate::io::xref::project_sources::{self as sources,ProjectSource,ProjectSourceLimits,ProjectSourceKey};
 
-// Localiza só os erros conhecidos exatos deste protocolo na fronteira do host.
+// Localiza só os erros conhecidos exatos deste protocolo na fronteira do hospedeiro.
 // Diagnósticos do repositório, da ponte e desconhecidos/do SO ficam independentes da interface.
 pub(super) fn source_error(source:&str,error:String)->String{
  match error.as_str(){

@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OccurrenceCopy {
     pub occurrence_id: String,
-    /// Mapeamento explícito de origem para destino; handles numéricos da origem
+    /// Mapeamento explícito de origem para destino; identificadores numéricos da origem
     /// nunca podem ser interpretados como associações do destino sem consultar este mapa.
     pub handle_map: BTreeMap<Handle, Handle>,
 }
@@ -46,7 +46,7 @@ pub fn copy_occurrence(
 /// Importa uma ocorrência folha usando igualdade de conteúdo para reaproveitar
 /// a definição. Códigos idênticos sozinhos não estabelecem identidade. As
 /// entidades existentes do destino e suas associações continuam valendo mesmo
-/// quando seus handles numéricos locais coincidem com handles da origem.
+/// quando seus identificadores numéricos locais coincidem com identificadores da origem.
 pub fn copy_occurrence_between(
     source: &Session,
     target: &mut Session,
@@ -358,8 +358,8 @@ fn copy_document(
         super::apply_metric_profile(&mut prepared)?;
         staged = prepared.document;
     }
-    // Handles numéricos disjuntos tornam observável a reutilização acidental de
-    // handles da origem, mesmo quando o destino estava vazio no início. A alocação é O(1).
+    // Identificadores numéricos disjuntos tornam observável a reutilização acidental de
+    // identificadores da origem, mesmo quando o destino estava vazio no início. A alocação é O(1).
     let source_floor = source
         .entities()
         .map(|entity| entity.common().handle.value())
@@ -525,7 +525,7 @@ fn copy_document(
         staged.header.measurement = source.header.measurement;
     }
     model.refresh_bom().map_err(MechanicalError::from_error)?;
-    // A atualização derivada dos balões valida IDs do destino e auto-handles.
+    // A atualização derivada dos balões valida IDs do destino e identificadores próprios.
     // Carimba todo marcador copiado antes de atualizar; todas as edições continuam preparadas.
     stamp_model(&mut staged, &model)?;
     for (handle, source_id) in components {

@@ -5,7 +5,7 @@ use rustc_hash::FxHashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-// A alocação é monotônica; o conteúdo atual não é. A reprodução restaura um token
+// A alocação é monotônica; o conteúdo atual não é. A reaplicação restaura um token
 // antigo. A alocação única por processo também evita ABA após reset do HistoryState.
 fn new_content_token() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -133,7 +133,7 @@ impl Checkpoint {
         if state.persistent {
             self.current = if undo { state.before } else { state.after };
         } else {
-            // A reprodução só de sessão não pode mudar a identidade do documento atual,
+            // A reaplicação só de sessão não pode mudar a identidade do documento atual,
             // mesmo que um salvamento estável tenha sido confirmado depois desta entrada.
             state.before = self.current;
             state.after = self.current;
@@ -237,8 +237,8 @@ impl OpenCADStudio {
     }
 
     pub(super) fn preserve_unknown_dirty_before(&mut self, i: usize) {
-        // O flag legado "sujo antes" indica trabalho anterior desconhecido. Ele não
-        // pode ser certificado como limpo só porque um token de inicialização ainda corresponde.
+        // O sinalizador legado de estado modificado anterior (dirty-before) indica trabalho anterior desconhecido. O estado não
+        // pode ser considerado sem alterações pendentes só porque um token de inicialização ainda corresponde.
         self.tabs[i]
             .history
             .checkpoint
@@ -270,8 +270,8 @@ impl OpenCADStudio {
             state.current = state.fresh();
         }
         // Escopos abertos/retidos ainda não podem certificar um limite salvo alcançável.
-        // Nunca afirme igualdade para eles: use um ponto salvo opaco, e permaneça
-        // conservadoramente sujo até que um salvamento estável estabeleça um.
+        // Nunca afirme igualdade para eles: use um ponto salvo opaco, e mantenha, por precaução,
+        // o estado modificado até que um salvamento estável estabeleça um.
         let content = if stable { state.current } else { state.fresh() };
         ContentVersion {
             tab_id: tab.id,
@@ -381,7 +381,7 @@ impl OpenCADStudio {
     }
 
     pub(in crate::app) fn adopt_loaded_content(&mut self, i: usize, path: &Path) -> bool {
-        // Reparos/recuperação que abriram sujos de propósito continuam não salvos.
+        // Documentos abertos com estado modificado por reparo/recuperação continuam não salvos.
         let clean = !self.tabs[i].dirty;
         self.reset_installed_content_checkpoint(i, path, clean)
     }

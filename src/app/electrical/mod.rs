@@ -35,7 +35,7 @@ pub(super) enum Request {
     /// Gravar as configurações do projeto no bloco `WD_M`.
     Settings(el::settings::Settings),
     InsertLadder(el::ladder::Ladder),
-    /// Abrir a caixa de diálogo Inserir componente para `symbol` solto em `at`.
+    /// Abrir a caixa de diálogo Inserir componente para `symbol` inserido em `at`.
     ComponentDialog { symbol: String, at: P2 },
     InsertComponent { symbol: String, at: P2, values: Vec<(String, String)> },
     /// Abrir a caixa de diálogo Editar componente.
@@ -477,7 +477,7 @@ impl OpenCADStudio {
         self.el_undo(i, "AEERASECOMP");
         let mut erase: Vec<Handle> = comps.iter().map(|c| h(c.key)).collect();
         // Fios reparados ainda não presentes no desenho, sob chaves substitutas acima
-        // de todo handle: o próximo componente da mesma sequência se repara sobre eles,
+        // de todo identificador: o próximo componente da mesma sequência se repara sobre eles,
         // de modo que uma série de componentes apagados deixa um só fio contínuo.
         let mut add: Vec<(u64, EntityType)> = Vec::new();
         let mut next_pending = u64::MAX;
@@ -714,8 +714,8 @@ impl OpenCADStudio {
         self.el_say(crate::t!("Rung %{reference} drawn.", reference = l.rung_ref(r)));
     }
 
-    /// Põe um ponto em toda junção em T que não tem um e remove pontos que
-    /// já não estão sobre uma junção em T.
+    /// Põe um ponto em toda derivação em T que não tem um e remove pontos que
+    /// já não estão sobre uma derivação em T.
     pub(super) fn el_dot_tees(&mut self, i: usize, report: bool) {
         let snap = self.electrical_snapshot(i);
         let tees = snap.schematic.tee_points();

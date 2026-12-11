@@ -211,7 +211,7 @@ impl MechanicalDocument {
                 row.item_number = *number;
                 continue;
             }
-            // No MAX, usa uma lacuna livre em vez de dar a volta ou entrar em pânico.
+            // No MAX, usa um número livre em uma lacuna para evitar transbordamento ou falha de execução (panic).
             let number = if let Some(number) = next {
                 number
             } else {

@@ -1,4 +1,4 @@
-//! Reprodução pública com DWG sintético: a reprodução do histórico precisa preservar
+//! Reprodução pública com DWG sintético: a reaplicação do histórico precisa preservar
 //! a apresentação de TABLE criada pelo autor e a imagem resolvida, não só as strings da BOM.
 use super::*;
 use document::{entities::Table, objects::ObjectType, Document};
@@ -598,7 +598,7 @@ fn width_property_case(failures: &mut Vec<String>) {
     }
 
     // A edição normal de propriedades pode legitimamente ajustar a altura das linhas.
-    // A reprodução precisa restaurar cada estado exato do autor, incluindo essas alturas resultantes.
+    // A reaplicação do histórico precisa restaurar cada estado exato do autor, incluindo essas alturas resultantes.
     for (name, a, b) in [("undo", &before, &undone), ("redo", &applied, &redone)] {
         if a.author != b.author {
             failures.push(format!("width: {name} changed authored data"));

@@ -18,7 +18,7 @@ fn fixture(origin: Vector3) -> (Document, Handle) {
     table.base_style = Some(base);
     table.set_cell_text(0, 0, "12");
     table.set_cell_text(0, 1, "Chapa");
-    // Um handle de imagem pendente não é uma imagem incorporada. A única
+    // Um identificador de imagem pendente não é uma imagem incorporada. A única
     // evidência de posicionamento aqui é a geometria de conteúdo em linha já protegida.
     table.block_record_handle = Some(Handle::new(0x7fff));
     for (col, y) in [(0, -6.25), (1, -8.75)] {
@@ -687,7 +687,7 @@ fn generated_without_anchors(active: bool, fill: bool) -> (Document, Handle) {
     t.block_name.clear();
     for cell in &mut t.rows[0].cells { cell.contents[0].geometry = None; }
     if fill {
-        // A geração nativa de preenchimento lê diretamente a sobreposição efetiva da célula.
+        // A geração nativa de preenchimento lê diretamente a substituição efetiva da célula.
         let mut style = document::entities::CellStyle::new();
         style.property_flags = document::entities::CellStylePropertyFlags::BACKGROUND_COLOR;
         style.fill_enabled = true;
@@ -754,7 +754,7 @@ fn resource_after_generation_native_nochange_renews_effects_in_cells_and_active_
 #[test]
 fn native_nochange_never_reattests_adulterated_or_foreign_members() {
     // Todas as modificações abaixo ficam de fora das chaves nativas (ou da ordem
-    // de pertinência, que o nativo ordena). Um resultado de igualdade NÃO pode aprová-las.
+    // de pertencimento, que o nativo ordena). Um resultado de igualdade NÃO pode aprová-las.
     for tamper in 0..6 {
         let (mut doc,h) = generated_without_anchors(true,true);
         let block = picture_record(&doc,&table(&doc,h)).unwrap().clone();
@@ -885,8 +885,8 @@ fn background_cascade_disabled_and_absent_match_direct_fill_without_flattening()
         // 0 nenhum; 1 base; 2 linha>base; 3 coluna>linha; 4 célula>coluna;
         // 5 célula selecionada desativada; 6 propriedade ausente segue adiante;
         // 7/8 coluna/linha selecionada desativada; 9 base desativada;
-        // 10/11/12 sem sobreposição -> papel legado de título/cabeçalho/dados do TableStyle;
-        // 13..17 papel/linha nomeado moderno, célula>coluna>linha e recurso para id inválido.
+        // 10/11/12 sem substituição -> tipo de linha legado de título/cabeçalho/dados do TableStyle;
+        // 13..17 estilo moderno nomeado por tipo de linha/linha, célula>coluna>linha e alternativa para id inválido (fallback).
         if (1..10).contains(&case) {
             let base=t.base_style.as_mut().unwrap();base.property_flags|=document::entities::CellStylePropertyFlags::BACKGROUND_COLOR;
             base.fill_enabled=case!=9;base.background_color=colors[0];
@@ -1062,7 +1062,7 @@ fn active_picture_handle_without_codec_name_keeps_integral_proof_and_allows_next
     let before=table(&doc,h);
     let block=picture_record(&doc,&before).unwrap().handle;
     assert_eq!(before.block_record_handle,Some(block));assert!(!before.block_name.is_empty());
-    // A saída real do leitor DWG observada em host005 tem handle ativo mas não
+    // A saída real do leitor DWG observada em host005 tem identificador ativo mas não
     // tem o nome redundante. Isso não altera nenhum dado de autoria nem de membro/prova.
     let mut unnamed=before.clone();unnamed.block_name.clear();publish(&mut doc,h,unnamed.clone());
     assert_eq!(picture_record(&doc,&unnamed).unwrap().handle,block);

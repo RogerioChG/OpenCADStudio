@@ -1,5 +1,5 @@
 //! Prefixos de linha WDP em Unicode. Entradas de propriedade desconhecidas são preservadas
-//! literalmente nos padrões do manifesto (WDP:<prefix>); a exportação relata os dados só nativos.
+//! literalmente nos padrões do manifesto (`WDP:<prefix>`); a exportação informa os dados exclusivos do formato nativo.
 use std::collections::BTreeMap;
 use crate::{Manifest,Sheet,Result};
 

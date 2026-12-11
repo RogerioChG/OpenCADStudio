@@ -9,9 +9,9 @@
 //! Persistir um armazenamento em memória é explícito:
 //! [`MemoryLogicalStore::to_snapshot`] (e os equivalentes de catálogo/índice)
 //! produzem um envelope JSON versionado que `from_snapshot` lê de volta,
-//! recusando outros tipos e versões mais novas. A compilação web guarda esses
-//! instantâneos no armazenamento do navegador (veja [`crate::web`]);
-//! [`MemoryLogicalStore::generation`] avisa o host quando é hora de gravar.
+//! recusando outros tipos e versões mais novas. A implementação web legada guarda esses
+//! instantâneos no armazenamento do navegador (`crate::web`, fora da compilação atual);
+//! [`MemoryLogicalStore::generation`] avisa o hospedeiro quando é hora de gravar.
 
 use std::collections::BTreeMap;
 

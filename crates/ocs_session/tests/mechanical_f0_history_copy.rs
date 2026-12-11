@@ -1,6 +1,6 @@
 //! Fixtures MEC-001 criadas pelo autor. Elas exercitam o gravador de mutações
-//! real da sessão e do documento; o pequeno auxiliar de reexecução é o
-//! protocolo de instantâneo do host, não uma segunda implementação mecânica.
+//! real da sessão e do documento; o pequeno auxiliar de reaplicação do histórico é o
+//! protocolo de instantâneo do hospedeiro, não uma segunda implementação mecânica.
 #[path = "../../../docs/mechanical/fixtures/f0/fixture.rs"]
 mod codec_fixture;
 
@@ -196,7 +196,7 @@ fn second_view_is_one_physical_occurrence_and_can_be_cancelled() {
     });
     assert_eq!(mec::bom(&session).unwrap()[0].quantity, 1);
     assert_eq!(model(&session).views.len(), 2);
-    step.replay(&mut session); // o cancelamento pelo host usa o mesmo instantâneo completo
+    step.replay(&mut session); // o cancelamento pelo hospedeiro usa o mesmo instantâneo completo
     assert_eq!(session.document, before);
     assert_eq!(model(&session).views.len(), 1);
 }
@@ -495,7 +495,7 @@ fn semantic_intra_document_copy_remaps_every_projection_and_is_one_history_step(
 }
 
 /// Uma linha de BOM realmente nova recebe a formatação padrão e altura
-/// suficiente para seu conteúdo quebrado. Linhas mantidas pelo autor são verificadas à parte abaixo.
+/// suficiente para seu conteúdo com quebra de linha. Linhas de autoria preservadas são verificadas à parte abaixo.
 fn fresh_copied_row_height(table: &document::entities::Table, doc: &Document, row: usize) -> f64 {
     assert!(table.columns.iter().all(|column| column.width == 25.0));
     assert_eq!(table.base_style.as_ref().unwrap().text_height, 2.5);
@@ -512,7 +512,7 @@ fn fresh_copied_row_height(table: &document::entities::Table, doc: &Document, ro
     assert_ne!(height, 13.0, "new row must not inherit source height");
     assert_ne!(height, 9.0, "new row must not inherit destination height");
     // Inspeciona de forma independente os quads de glifos tesselados (incluindo o
-    // preenchimento do atlas), em vez de só o auxiliar de layout. Mantém estilos/larguras efetivos.
+    // espaçamento interno do atlas (padding)), em vez de só o auxiliar de layout. Mantém estilos/larguras efetivos.
     for column in 0..7 {
         let label = table.cell_text(row, column).unwrap_or_default();
         if label.is_empty() {

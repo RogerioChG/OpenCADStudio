@@ -14,13 +14,13 @@
 //! desenhados no AutoCAD Electrical que o leitor reconhece (componentes,
 //! números de fio, setas de sinal, fios nas camadas de fio) — e renova ids
 //! encontrados em mais de um objeto. Um COPY simples copia o XDATA, então
-//! uma cópia repete o GUID do original: o objeto mais antigo (menor handle)
+//! uma cópia repete o GUID do original: o objeto mais antigo (menor identificador)
 //! fica com ele e os outros recebem novos; as partes de uma escada copiada
 //! são distinguidas das do original pelo deslocamento e compartilham um
 //! GUID novo (com o registro movido para onde estão, e um nome livre).
 //!
 //! Ainda não feito: renovar o GUID no momento do COPY. O gancho pós-commit
-//! (`live.rs`, F0.3/F2.1) vê os handles adicionados de um passo de COPY; a
+//! (`live.rs`, F0.3/F2.1) vê os identificadores adicionados de um passo de COPY; a
 //! regra a acrescentar lá é "uma entidade adicionada cujo GUID outra
 //! entidade já carrega recebe um novo" (o mesmo planejador,
 //! [`el::record::assign_ids`], limitado às entidades do passo). Até lá,
@@ -109,7 +109,7 @@ mod tests {
         el::ladder::Ladder { origin: p(x, 0.0), width: 200.0, spacing: 20.0, rungs: 4, first_ref: 100, increment: 1, show_refs: true, draw_rungs: true, phases: 1 }
     }
 
-    /// Handle → registro de toda entidade que tem um.
+    /// Identificador → registro de toda entidade que tem um.
     fn records(app: &OpenCADStudio, i: usize) -> HashMap<Handle, el::record::Record> {
         app.tabs[i].scene.session.document.entities().filter_map(|e| Some((e.common().handle, drawing::record_of(e)?))).collect()
     }

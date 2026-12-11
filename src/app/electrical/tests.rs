@@ -158,7 +158,7 @@ fn demo_drawing() {
     eprintln!("{r:?}");
 }
 
-/// Um componente solto sobre um fio numerado não deixa número em cima dele,
+/// Um componente inserido sobre um fio numerado não deixa número em cima dele,
 /// e renumerar todos os fios não deixa nenhum número obsoleto para trás.
 #[test]
 fn no_wire_number_is_left_on_a_component() {
@@ -287,7 +287,7 @@ fn wire_numbers_and_signal_arrows_undo_and_redo_as_one_step() {
     assert_eq!(steps(&app, i), before + 1);
 }
 
-/// AEWIRE faz commit dos fios à medida que avança e põe pontos nas junções
+/// AEWIRE faz commit dos fios à medida que avança e põe pontos nas derivações
 /// em T quando termina: os fios e seus pontos são um passo de desfazer.
 #[test]
 fn aewire_and_its_dots_undo_and_redo_as_one_step() {
@@ -295,7 +295,7 @@ fn aewire_and_its_dots_undo_and_redo_as_one_step() {
     app.electrical(i, Request::InsertLadder(ladder()));
     let wires = |app: &OpenCADStudio| app.electrical_snapshot(i).schematic.wires.len();
     let dots = |app: &OpenCADStudio| app.electrical_snapshot(i).dots.len();
-    // AEDOTTEE põe ponto em toda junção em T do desenho, inclusive as da
+    // AEDOTTEE põe ponto em toda derivação em T do desenho, inclusive as da
     // própria escada: cada degrau desenhado encontra os dois trilhos, 4 degraus x 2 pontas.
     app.electrical(i, Request::DotTees);
     let dots0 = dots(&app);
@@ -306,7 +306,7 @@ fn aewire_and_its_dots_undo_and_redo_as_one_step() {
     app.finish_all_pending_history();
     let (wires0, before) = (wires(&app), steps(&app, i));
 
-    // Um fio do degrau 100 até o degrau 101: uma junção em T em cada ponta.
+    // Um fio do degrau 100 até o degrau 101: uma derivação em T em cada ponta.
     let _ = app.dispatch_command("AEWIRE");
     for (x, y) in [(50.0, 0.0), (50.0, -20.0)] {
         let r = app.tabs[i].active_cmd.as_mut().expect("AEWIRE runs").on_point(glam::DVec3::new(x, y, 0.0));

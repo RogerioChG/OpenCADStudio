@@ -175,7 +175,7 @@ fn dv3(q: DVec3) -> P2 {
     p(q.x, q.y)
 }
 
-/// Fios de pré-visualização das primitivas (textos deixados de fora).
+/// Contornos de pré-visualização das primitivas (textos deixados de fora).
 fn preview(prims: &[Prim]) -> Vec<WireModel> {
     let mut out = Vec::new();
     let f = |q: P2| [q.x as f32, q.y as f32, 0.0f32];

@@ -173,7 +173,7 @@ mod tests {
         assert!(hit.modified.contains(&coil), "{hit:?}");
         assert!(hit.added.is_empty() && hit.removed.is_empty(), "{hit:?}");
 
-        // UNDO entrega o mesmo handle, somente leitura.
+        // UNDO entrega o mesmo identificador, somente leitura.
         let _ = app.update(Message::History(HistoryMsg::Undo));
         assert_eq!(hits(), before + 2);
         let hit = last_hit().unwrap();

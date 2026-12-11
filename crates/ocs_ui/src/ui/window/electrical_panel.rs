@@ -28,7 +28,7 @@ use crate::ui::message::Message;
 /// Um componente elétrico como a paleta o lista.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ComponentRow {
-    /// O handle da referência de bloco do componente.
+    /// O identificador da referência de bloco do componente.
     pub key: u64,
     pub tag: String,
     /// Código da família (`CR`, `PB`, `LT`).

@@ -80,8 +80,8 @@ fn close(app: &mut OpenCADStudio, id: u64) {
     assert!(app.tabs.iter().all(|tab| tab.id != id), "the drawing closed");
 }
 
-/// Dois desenhos: A com uma bobina e um botão de pressão em PLANT, B com uma
-/// lâmpada de sinalização na sua própria instalação. B é o atual; nada está
+/// Dois desenhos: A com uma bobina e um botão de pressão em PLANT, B com um
+/// sinaleiro na sua própria instalação. B é o atual; nada está
 /// selecionado. Os códigos de família seguem o padrão do desenho (IEC por padrão: `K`, `S`).
 fn two_drawings() -> (OpenCADStudio, u64, u64, u64, u64) {
     let mut app = OpenCADStudio::new_for_test();

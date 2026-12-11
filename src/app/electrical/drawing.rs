@@ -64,7 +64,7 @@ pub(super) struct Snapshot {
     pub wire_numbers: Vec<WireNumberRef>,
     pub dots: Vec<(Handle, P2)>,
     pub settings_insert: Option<Handle>,
-    /// Handle do componente → se sua tag é fixa (`TAG1F`).
+    /// Identificador do componente → se sua tag é fixa (`TAG1F`).
     pub fixed_tags: HashMap<u64, bool>,
 }
 
@@ -357,7 +357,7 @@ pub(super) fn stamp_added(e: &mut EntityType) {
 
 /// Toda entidade que é, ou deveria ser, um objeto elétrico, com seu registro
 /// atual, do jeito que a migração de ids (`AEASSIGNIDS`) as vê, e os
-/// handles da entidade de cada posição. As partes de uma escada cuja instância
+/// identificadores da entidade de cada posição. As partes de uma escada cuja instância
 /// não pode ser determinada (veja [`LadderPartRef::undecided`]) ficam de fora,
 /// junto com todas as partes que compartilham seu registro, e são listadas no
 /// fim: seus ids não podem ser adivinhados.
@@ -675,7 +675,7 @@ pub(super) fn settings_insert(doc: &document::Document, existing: Option<Handle>
 
 /// Os fios a substituir para que um símbolo cujos pinos são `p1`, `p2` fique
 /// sobre eles: o fio sob os dois pinos é cortado em volta do símbolo (o
-/// AutoCAD Electrical quebra o fio sobre o qual um componente é solto).
+/// AutoCAD Electrical quebra o fio sobre o qual um componente é inserido).
 pub(super) fn break_wire(s: &Schematic, p1: P2, p2: P2) -> Option<(u64, Vec<(P2, P2)>, String)> {
     let w = s.wires.iter().find(|w| el::geom::on_segment(p1, w.a, w.b, el::model::TOL) && el::geom::on_segment(p2, w.a, w.b, el::model::TOL))?;
     Some((w.key, el::model::split_around(w.a, w.b, p1, p2), w.layer.clone()))

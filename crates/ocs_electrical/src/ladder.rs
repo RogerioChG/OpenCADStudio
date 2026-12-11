@@ -17,7 +17,7 @@ pub struct Ladder {
     pub rungs: u32,
     pub first_ref: u32,
     pub increment: u32,
-    /// O trilho em que os números de referência são desenhados (`false` os oculta).
+    /// Indica se os números de referência dos degraus são exibidos (`false` os oculta).
     pub show_refs: bool,
     /// Linhas de degrau são desenhadas entre os trilhos.
     pub draw_rungs: bool,
@@ -136,15 +136,15 @@ impl Ladder {
     /// Distingue as escadas que compartilham o registro desta escada: a
     /// própria escada e suas cópias. Um COPY simples copia o registro sem
     /// mudanças e move só a geometria, então as partes encontradas (cada uma
-    /// com o handle de sua entidade) são separadas em instâncias, cada uma um
+    /// com o identificador de sua entidade) são separadas em instâncias, cada uma um
     /// deslocamento a partir de onde o registro posiciona a escada mais uma
     /// parte por slot (trilho, número de referência).
     ///
     /// As instâncias são tomadas uma de cada vez: o deslocamento que serve em
     /// mais slots e, em caso de empate, o formado pelas entidades mais antigas
-    /// (os menores handles de seus slots, comparados em ordem) — o COPY cria
-    /// handles novos, então o original vem primeiro. Cada um de seus slots
-    /// pega a parte livre de menor handle que serve nele. Isso resolve partes
+    /// (os menores identificadores de seus slots, comparados em ordem) — o COPY cria
+    /// identificadores novos, então o original vem primeiro. Cada um de seus slots
+    /// pega a parte livre de menor identificador que serve nele. Isso resolve partes
     /// que servem em duas instâncias, como o trilho compartilhado de uma
     /// cópia posta exatamente a uma largura de escada, e cópias feitas no lugar.
     ///
@@ -159,7 +159,7 @@ impl Ladder {
         let mut place: Vec<Option<PartPlace>> = vec![None; found.len()];
         let mut instance = 0u32;
         loop {
-            // Deslocamento → slot → menor handle livre que serve ali.
+            // Deslocamento → slot → menor identificador livre que serve ali.
             let mut cand: BTreeMap<(i64, i64), BTreeMap<usize, u64>> = BTreeMap::new();
             for (k, f) in fits.iter().enumerate().filter(|(k, _)| place[*k].is_none()) {
                 for (o, slot) in f {

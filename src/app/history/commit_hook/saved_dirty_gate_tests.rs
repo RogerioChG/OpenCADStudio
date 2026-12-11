@@ -1,4 +1,4 @@
-//! Um estado salvo pertence à versão gravada, não ao bit de sujo de um instantâneo antigo.
+//! Um estado salvo pertence à versão gravada, não ao bit de estado modificado (dirty) de um instantâneo antigo.
 use super::*;
 use crate::ui::messages::{SaveMsg, TabMsg};
 use iced::futures::StreamExt;
@@ -89,7 +89,7 @@ fn close_after_save_b_then_undo_a_requires_the_unsaved_prompt() {
         let bytes_b = std::fs::read(&f.path).unwrap();
         let _ = f.app.update(Message::History(HistoryMsg::UndoMany(1)));
         assert_eq!(lines(&f.app.tabs[i].scene.session.document), f.a);
-        // Chega ao Close mesmo quando o oráculo de sujo separado falharia.
+        // Chega ao Close mesmo quando o oráculo separado de estado modificado falharia.
         let _ = f.app.update(Message::Tab(TabMsg::Close(id)));
         assert_eq!(std::fs::read(&f.path).unwrap(), bytes_b);
         assert!(f.app.tabs.iter().any(|tab| tab.id == id), "A must remain available for the close decision");
@@ -104,7 +104,7 @@ fn redo_to_the_confirmed_saved_b_is_clean() {
         let bytes_b = std::fs::read(&f.path).unwrap();
         let _ = f.app.update(Message::History(HistoryMsg::UndoMany(1)));
         assert_eq!(lines(&f.app.tabs[i].scene.session.document), f.a);
-        // Caracteriza o Redo independentemente da asserção de sujo do Undo.
+        // Caracteriza o Redo independentemente da asserção de estado modificado do Undo.
         let _ = f.app.update(Message::History(HistoryMsg::RedoMany(1)));
         assert_eq!(lines(&f.app.tabs[i].scene.session.document), f.b);
         assert_eq!(std::fs::read(&f.path).unwrap(), bytes_b);

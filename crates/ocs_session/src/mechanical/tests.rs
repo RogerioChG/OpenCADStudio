@@ -251,7 +251,7 @@ fn assert_table_cell_glyphs_fit(session: &Session, handle: Handle, row: usize, c
     );
     // O ajustador usa a altura da linha mais as mesmas margens efetivas
     // superior/inferior do layout. Isso é diferente da folga medida do quad
-    // do atlas: seu preenchimento transparente não é contorno de tinta nem margem de desenho.
+    // do atlas: sua margem interna transparente (padding) não é contorno de tinta nem margem de desenho.
     let before = table.clone();
     let needed = ocs_model::entities::table::minimum_row_heights(table, &session.document);
     assert_eq!(table, &before);
@@ -1085,7 +1085,7 @@ fn captured_update_not_applicable_future_is_pure_and_late_integrity_error_aborts
     let report=update_captured(&mut session).unwrap();session.document.end_entity_change_recording();
     assert_eq!(report.not_applicable.len(),2);assert!(report.rebuilt.is_empty());assert_eq!(session.document,exact);assert!(!session.layer_table_dirty);assert!(rec.take_before_images().is_empty());
     // A primeira lista pode de fato reparar; um membro editado na segunda deve
-    // abortar o candidato inteiro, sem publicar handles/prova/STATE da primeira lista.
+    // abortar o candidato inteiro, sem publicar identificadores/prova/STATE da primeira lista.
     let mut session=captured_test_fixture();let m=model(&session);let h=Handle::new(m.parts_lists[1].entity_id);
     let Some(EntityType::Table(t))=session.document.get_entity(h) else {panic!()};
     let b=session.document.block_records.get(&t.block_name).unwrap();

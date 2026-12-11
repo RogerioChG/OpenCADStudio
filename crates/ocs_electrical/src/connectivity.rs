@@ -103,7 +103,7 @@ impl<T: Copy + PartialEq> Grid<T> {
 }
 
 /// Uma mudança nos fios, componentes e ligações de sinal de um esquema. As chaves
-/// são os handles das entidades e devem ser únicas entre os fios e entre os
+/// são os identificadores das entidades e devem ser únicas entre os fios e entre os
 /// componentes.
 #[derive(Debug, Clone, Default)]
 pub struct Delta {

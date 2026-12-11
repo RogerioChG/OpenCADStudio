@@ -3,7 +3,7 @@
 //!
 //! O armazenamento nunca inventa GUIDs: os chamadores os geram (o lado do desenho
 //! já grava `ID=<GUID>` no XDATA, plano F0.2) e o armazenamento os mantém
-//! inalterados. Handles e tags nunca são chaves (plano §5.3.1).
+//! inalterados. Identificadores e tags nunca são chaves (plano §5.3.1).
 
 use std::fmt;
 use std::str::FromStr;

@@ -27,7 +27,7 @@ fn app() -> OpenCADStudio {
     app
 }
 /// Estabelece um ponto de verificação real por SaveAs público antes de medir a
-/// próxima edição. Mantenha o diretório devolvido vivo no chamador durante a reexecução.
+/// próxima edição. Mantenha o diretório devolvido vivo no chamador durante a reaplicação do histórico.
 fn saved_mechanical_test_baseline(app: &mut OpenCADStudio) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("mechanical-saved-baseline.dwg");
@@ -40,7 +40,7 @@ fn saved_mechanical_test_baseline(app: &mut OpenCADStudio) -> tempfile::TempDir 
     assert!(!app.tabs[i].dirty, "successful persisted baseline must be clean: {result}");
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("baseline bytes {}: {e}", path.display()));
     assert!(bytes.len() > 6 && bytes.starts_with(b"AC10"), "baseline must contain a real DWG: {} ({} bytes)", path.display(), bytes.len());
-    // Leitor headless, não um segundo editor/App: sem segunda concessão (lease) de posse.
+    // Leitor sem interface gráfica, não um segundo editor/App: sem segunda concessão (lease) de posse.
     let readback = crate::io::load_file(&path)
         .unwrap_or_else(|e| panic!("baseline readback {}: {e}", path.display()));
     let live = &app.tabs[i].scene.session.document;
@@ -77,7 +77,7 @@ fn saved_mechanical_test_baseline(app: &mut OpenCADStudio) -> tempfile::TempDir 
 
 /// Transfere um desenho realmente salvo para o próximo editor pela operação
 /// pública de fechar. A automação do Protocol1 leva a tarefa TabClose devolvida até a
-/// conclusão; não há mutação manual de concessão/token/modificado nem descarte do App.
+/// conclusão; não há mutação manual de concessão, token ou estado modificado (dirty) nem descarte do App.
 fn close_saved_mechanical_editor(app: &mut OpenCADStudio, path: &std::path::Path) {
     let i = app.active_tab;
     let id = app.tabs[i].id;
@@ -746,7 +746,7 @@ fn genuine_table_handles(app:&OpenCADStudio)->Vec<Handle> {
 }
 fn fixture_background_members(doc:&document::Document,h:Handle)->usize {
     let Some(EntityType::Table(t))=doc.get_entity(h) else {panic!()};
-    // Imagens ativas da TABLE são resolvidas pelo handle, como faz o renderizador
+    // Imagens ativas da TABLE são resolvidas pelo identificador, como faz o renderizador
     // real de block_ref. O leitor pode legitimamente deixar block_name vazio.
     let block = if let Some(handle) = t.block_record_handle {
         doc.block_records.iter().find(|record| record.handle == handle)
@@ -758,7 +758,7 @@ fn fixture_background_members(doc:&document::Document,h:Handle)->usize {
     block.entity_handles.iter().filter(|member|matches!(doc.get_entity(**member),Some(EntityType::Solid(_)))).count()
 }
 fn assert_replayed_document_values(actual:&document::Document,expected:&document::Document) {
-    // A reexecução do delta de entidades pode fazer swap-remove/append no armazenamento
+    // A reaplicação do delta de entidades pode fazer swap-remove/append no armazenamento
     // plano; a ordem do vetor e o índice correspondente não são a ordem do desenho. Prova
     // cada valor pela identidade, mais a estrutura exata (incluindo pertença/ordem nos blocos,
     // NOD/STATE/provas, recursos, alocador e cabeçalho) sem normalizá-la.

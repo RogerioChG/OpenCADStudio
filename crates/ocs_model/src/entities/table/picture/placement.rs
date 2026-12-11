@@ -271,7 +271,7 @@ impl Context {
             )
             .and_then(|h| doc.text_styles.iter().find(|s| s.handle == h));
             // A geração nativa resolve a identidade/nome do estilo, enquanto fonte,
-            // fator de largura, oblíquo e glifos são lidos ao vivo pelo renderizador.
+            // fator de largura, ângulo de inclinação e glifos são lidos ao vivo pelo renderizador.
             // Mantenha os primeiros na receita e os últimos na prova de efeito.
             if !effects {
                 resources.push(json!({"style":ts.map(|s| (s.handle, &s.name))}));
@@ -356,7 +356,7 @@ impl Context {
             )
             .and_then(|h| doc.text_styles.iter().find(|s| s.handle == h));
             // A geração nativa resolve a identidade/nome do estilo, enquanto fonte,
-            // fator de largura, oblíquo e glifos são lidos ao vivo pelo renderizador.
+            // fator de largura, ângulo de inclinação e glifos são lidos ao vivo pelo renderizador.
             // Mantenha os primeiros na receita e os últimos na prova de efeito.
             if !effects {
                 resources.push(json!({"style":ts.map(|s| (s.handle, &s.name))}));
@@ -551,7 +551,7 @@ fn common_image(doc: &Document, e: &EntityType, source: Handle, resources: bool,
     let mut image = serde_json::to_value(c).ok()?;
     let map = image.as_object_mut()?;
     // As referências None/Some são representadas pelo mesmo registro de tabela resolvido;
-    // entity_mode None/owned0 é representado por dono/pertinência verificados.
+    // entity_mode None/owned0 é representado por dono/pertencimento verificados.
     for key in [
         "raw_record",
         "extended_data",
@@ -665,9 +665,9 @@ pub(super) fn picture_record<'a>(doc: &'a Document, t: &Table) -> Option<&'a doc
     let named = (!t.block_name.is_empty())
         .then(|| crate::entities::block_ref::block_record_by_name(doc, &t.block_name)).flatten();
     if let Some(handle) = t.block_record_handle {
-        // O renderizador/leitor real de TABLE vincula as imagens ativas pelo handle;
+        // O renderizador/leitor real de TABLE vincula as imagens ativas pelo identificador;
         // o DWG pode omitir o nome redundante. Nem um nome conflitante fornecido
-        // nem um handle ausente/ambíguo podem autenticar outro bloco.
+        // nem um identificador ausente/ambíguo podem autenticar outro bloco.
         let mut records = doc.block_records.iter().filter(|b| b.handle == handle);
         let block = records.next()?;
         if records.next().is_some() || (!t.block_name.is_empty() && named.is_none_or(|b| b.handle != handle)) {
@@ -1272,7 +1272,7 @@ fn uninterpreted_payload_field(input:&Value,typed:&Value)->bool {
     }
 }
 /// O chamador já é dono de um candidato não publicado/captura estrutural completa.
-/// A3 nunca é interpretado como as4: sua prova antiga exata precisa ser validada antes.
+/// A projeção 3 nunca é interpretada como a 4: sua prova antiga exata precisa ser validada antes.
 pub(super) fn migrate_projection_in_candidate(doc:&mut Document,h:Handle)->Result<bool,TablePlacementError> {
     let mut p=match read_record(doc,h)? {
         PlacementRecord::Known(_,p)=>p,

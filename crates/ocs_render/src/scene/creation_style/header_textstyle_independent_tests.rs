@@ -55,7 +55,7 @@ fn equivalent_textstyle_literal_survives_while_real_or_invalid_references_take_w
     assert_eq!(doc.header, expected, "real override changes only the intended text-style pair");
 
     // Pares inválidos do cabeçalho não podem obter equivalência de mesmo registro nem só
-    // pelo nome nem só pelo handle. Um estilo desejado válido os substitui.
+    // pelo nome nem só pelo identificador. Um estilo desejado válido os substitui.
     for arm in 0..4 {
         let (mut doc, style, standard, standard_name, other, other_name) = fixture();
         let (handle, literal_name) = match arm {
@@ -74,7 +74,7 @@ fn equivalent_textstyle_literal_survives_while_real_or_invalid_references_take_w
     }
 
     // Se o par desejado for conflitante, ele não pode autorizar a preservação de um
-    // literal válido do cabeçalho. Isto afirma a busca por handle do gravador existente;
+    // literal válido do cabeçalho. Isto afirma a busca por identificador do gravador existente;
     // não prescreve uma nova política de reparo de referências inválidas.
     let (mut doc, mut style, standard, name, _, other_name) = fixture();
     doc.header.dim_text_style_handle = Handle::NULL;
@@ -87,7 +87,7 @@ fn equivalent_textstyle_literal_survives_while_real_or_invalid_references_take_w
     write_header_dim_vars(&mut doc, &style);
     assert_eq!(doc.header, expected, "conflicting desired name cannot grant equivalence");
 
-    // Verifica a mesma restrição para um handle desejado órfão. Preserva o
+    // Verifica a mesma restrição para um identificador desejado órfão. Preserva o
     // comportamento de gravação anterior em vez de inventar semântica de formato/zero.
     let (mut doc, mut style, _, name, _, _) = fixture();
     doc.header.dim_text_style_handle = Handle::NULL;

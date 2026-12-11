@@ -17,7 +17,7 @@
 //! escada) ou nenhum registro; [`assign_ids`] planeja a migração
 //! (`AEASSIGNIDS`): objetos sem GUID ganham um, e um GUID encontrado em mais
 //! de um objeto (deixado por um COPY simples, que copia o XDATA) fica com o
-//! objeto mais antigo (menor handle) e é renovado nos outros.
+//! objeto mais antigo (menor identificador) e é renovado nos outros.
 
 use crate::geom::P2;
 
@@ -183,7 +183,7 @@ pub const NAME: &str = "NAME";
 /// de ids a enxerga.
 #[derive(Debug, Clone)]
 pub struct IdSlot {
-    /// O handle da entidade: um handle menor é uma entidade mais antiga.
+    /// O identificador da entidade: um identificador menor é uma entidade mais antiga.
     pub key: u64,
     /// O registro que ela carrega, se houver.
     pub record: Option<Record>,
@@ -243,7 +243,7 @@ pub fn offset_of_key(k: (i64, i64)) -> P2 {
 ///
 /// - Objetos mantêm um GUID que já possuem; ids legados e ausentes ganham um
 ///   novo.
-/// - Um GUID em vários objetos fica com o mais antigo (menor handle) e é
+/// - Um GUID em vários objetos fica com o mais antigo (menor identificador) e é
 ///   renovado nos outros (as cópias).
 /// - Entidades de um tipo compartilhado ([`SHARED_KINDS`]) são um objeto
 ///   quando têm o mesmo id e campos **e** o mesmo [`IdSlot::offset`] e
@@ -476,7 +476,7 @@ mod tests {
             .collect()
     }
 
-    /// O que o host faz: agrupa as partes por registro (nome à parte), localiza
+    /// O que o hospedeiro faz: agrupa as partes por registro (nome à parte), localiza
     /// as partes de cada grupo, cria os slots de id.
     fn ladder_slots(found: &[(u64, crate::geom::Prim, Record)]) -> Vec<IdSlot> {
         let mut groups: Vec<(Record, Vec<usize>)> = Vec::new();
@@ -520,7 +520,7 @@ mod tests {
         let ladder = crate::ladder::Ladder { origin: p(0.0, 100.0), width: 200.0, spacing: 20.0, rungs: 3, first_ref: 100, increment: 1, show_refs, draw_rungs: false, phases: 1 };
         let rec = if legacy { ladder.to_record("L1") } else { ladder.to_record(&guid).with(NAME, "L1") };
         let n = ladder_parts(&ladder, p(0.0, 0.0)).len();
-        // Handles: o original 10.., a cópia c em 100 * (c + 1)..
+        // Identificadores: o original 10.., a cópia c em 100 * (c + 1)..
         let mut found: Vec<(u64, crate::geom::Prim, Record)> = Vec::new();
         for (c, d) in std::iter::once(p(0.0, 0.0)).chain(moves.iter().copied()).enumerate() {
             let base = if c == 0 { 10 } else { 100 * c as u64 };

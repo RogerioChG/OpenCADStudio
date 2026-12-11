@@ -37,8 +37,8 @@ pub enum Standard {
     Jic,
 }
 
-/// Propriedades do desenho + padrões do projeto (a caixa de diálogo Drawing
-/// Properties do ACADE e o bloco `WD_M`).
+/// Propriedades do desenho + padrões do projeto (a caixa de diálogo Propriedades
+/// do desenho do ACADE e o bloco `WD_M`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     // ── Desenho ─────────────────────────────────────────────────────────

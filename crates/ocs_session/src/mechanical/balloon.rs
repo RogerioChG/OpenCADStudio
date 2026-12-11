@@ -19,7 +19,7 @@ fn xy_normal(normal: Vector3) -> bool {
 }
 
 /// Limites reais dos glifos do modelo em coordenadas XY do desenho, incluindo
-/// fonte, justificação, largura, oblíquo, rotação e sinalizadores de espelhamento resolvidos.
+/// fonte, justificação, largura, ângulo de inclinação, rotação e sinalizadores de espelhamento resolvidos.
 /// O enquadramento mecânico hoje suporta TEXT/círculos paralelos ao XY do desenho.
 pub fn balloon_text_bounds(
     doc: &Document,

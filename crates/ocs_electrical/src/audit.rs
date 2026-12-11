@@ -227,7 +227,7 @@ mod tests {
     fn an_iec_motor_is_not_a_coil_without_contacts() {
         let s = Schematic { components: vec![lib_comp(1, "HMO1", "M", "M1"), lib_comp(2, "VMO1", "MTR", "MTR2")], ..Default::default() };
         assert!(no_child(&s).is_empty(), "{:?}", no_child(&s));
-        // Também não o são um disjuntor (IEC `Q`), uma lâmpada sinalizadora ou um fusível.
+        // Também não o são um disjuntor (IEC `Q`), um sinaleiro ou um fusível.
         let s = Schematic {
             components: vec![lib_comp(1, "HCB1", "Q", "Q1"), lib_comp(2, "HLT1", "P", "P1"), lib_comp(3, "HFU1", "F", "F1"), lib_comp(4, "HPB11", "S", "S1")],
             ..Default::default()

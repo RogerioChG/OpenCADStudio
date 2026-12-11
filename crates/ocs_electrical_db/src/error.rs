@@ -22,7 +22,7 @@ pub enum StoreError {
     /// Criar um banco por cima de um arquivo existente.
     AlreadyExists(PathBuf),
     /// O arquivo é um banco de outro tipo (ou nem é um dos nossos).
-    /// `found` é `None` quando ele não carrega nenhum id de aplicação do OpenCAD Studio.
+    /// `found` é `None` quando ele não carrega nenhum id de aplicação do OpenCAD.
     WrongKind {
         expected: DbKind,
         found: Option<DbKind>,

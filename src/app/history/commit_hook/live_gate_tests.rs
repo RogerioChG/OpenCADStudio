@@ -250,8 +250,8 @@ fn live_cancellation_preserves_pending_held_and_outer_scope_history() {
         assert_eq!(seen().len(), 1);
         assert_eq!(seen()[0].added, vec![foreign]);
         assert!(!app.tabs[i].history.commit_hook.trim_deferred);
-        // O modelo mantém de propósito os handles apagados no pertencimento ao bloco
-        // para restauração barata. O armazenamento plano é a autoridade; a reprodução não pode
+        // O modelo mantém de propósito os identificadores apagados no pertencimento ao bloco
+        // para restauração barata. O armazenamento plano é a autoridade; a reaplicação não pode
         // duplicar esse vínculo de dono mantido.
         let memberships = app.tabs[i].scene.session.document.block_records.iter()
             .flat_map(|record| &record.entity_handles).filter(|handle| **handle == live).count();

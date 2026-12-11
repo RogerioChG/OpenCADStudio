@@ -6,10 +6,10 @@
 //!
 //! 1. **Registro.** Toda nova entrada de desfazer passa por
 //!    [`OpenCADStudio::push_undo_entry`]; [`OpenCADStudio::note_commit`]
-//!    copia as mudanças de entidades da entrada (handle + tipo, mais a imagem
+//!    copia as mudanças de entidades da entrada (identificador + tipo, mais a imagem
 //!    anterior compartilhada do que foi modificado ou removido — um clone de
 //!    `Arc`, nunca uma cópia profunda) para a [`CommitQueue`] da aba. UNDO e
-//!    REDO registram as entradas que reproduzem por meio de
+//!    REDO registram as entradas que reaplicam por meio de
 //!    [`OpenCADStudio::note_history_replay`].
 //! 2. **Despacho.** Na fronteira de mensagem, depois que
 //!    [`OpenCADStudio::finish_all_pending_history`] fechou todo escopo que
@@ -27,10 +27,10 @@
 //! tabela de referências cruzadas) acompanhem o estado restaurado. Os
 //! observadores NÃO podem editar o desenho nessas origens: o que um observador
 //! derivou da edição original foi fundido no passo dessa edição (veja abaixo),
-//! então a reprodução já o restaura; uma edição aqui também limparia a pilha
+//! então a reaplicação já o restaura; uma edição aqui também limparia a pilha
 //! de refazer. Uma edição seguida de UNDO/REDO antes do despacho na fronteira
-//! é incorporada ao aviso da reprodução (seu passo pode já não estar no topo
-//! da pilha), então é entregue com a origem da reprodução, nunca como um
+//! é incorporada ao aviso da reaplicação (seu passo pode já não estar no topo
+//! da pilha), então é entregue com a origem da reaplicação, nunca como um
 //! [`CommitOrigin::Edit`] editável.
 //!
 //! # Edições de observadores e recursão
@@ -65,7 +65,7 @@
 //! foi calculada a partir de todas elas.
 //!
 //! A entrada de criação de uma entidade ao vivo fica temporariamente sem
-//! imagem posterior final. Seu aviso de Edit espera o handle/entrada
+//! imagem posterior final. Seu aviso de Edit espera o identificador/entrada
 //! explícito ser finalizado. Isso também pode reter fontes anteriores
 //! consolidadas; o cancelamento retira só a entrada ao vivo, então essas
 //! fontes ainda são entregues. Segmentos de LINE e entradas do COPY sem
@@ -79,7 +79,7 @@
 //!
 //! O registro é O(k) nas k entidades que o passo mudou — o próprio passo já
 //! alocou uma tupla por mudança — com um clone de `Arc` por entidade
-//! modificada/removida. O despacho ordena os k handles uma vez
+//! modificada/removida. O despacho ordena os k identificadores uma vez
 //! (O(k log k)); sem observador registrado nada é registrado, e uma
 //! fronteira sem aviso pendente custa uma verificação de vazio por aba.
 
@@ -119,7 +119,7 @@ pub(in crate::app) struct CommitDelta {
     /// Presentes antes, ausentes depois. Em ordem crescente, sem repetição.
     pub removed: Vec<Handle>,
     /// O estado, antes do delta, de toda entidade modificada ou removida,
-    /// em ordem crescente de handle (compartilhado com a entrada do histórico, não copiado).
+    /// em ordem crescente de identificador (compartilhado com a entrada do histórico, não copiado).
     pub before: Vec<(Handle, Arc<EntityType>)>,
     /// O passo também mudou tabelas ou objetos (camadas, blocos, grupos) ou
     /// restaurou o estado do documento inteiro: um observador que depende
@@ -136,7 +136,7 @@ impl CommitDelta {
             .map(|index| &self.before[index].1)
     }
 
-    /// Todo handle que o delta tocou.
+    /// Todo identificador que o delta tocou.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn touched(&self) -> impl Iterator<Item = Handle> + '_ {
         self.added
@@ -164,7 +164,7 @@ fn has_observers() -> bool {
 #[derive(Debug)]
 struct Notice {
     origin: CommitOrigin,
-    /// Entradas de desfazer empilhadas desde que este aviso de edição abriu (0 para reproduções).
+    /// Entradas de desfazer empilhadas desde que este aviso de edição abriu (0 para reaplicações).
     entries: usize,
     changes: Vec<(Handle, ChangeKind)>,
     before: Vec<(Handle, Arc<EntityType>)>,
@@ -202,7 +202,7 @@ pub(in crate::app) struct CommitQueue {
     /// Entradas empilhadas nesta aba enquanto ela despacha.
     pushed_while_dispatching: usize,
     /// Um corte de fonte adiado até a entrega, mesmo que um desfazer no meio
-    /// transforme seu aviso de Edit em um aviso de reprodução somente leitura.
+    /// transforme seu aviso de Edit em um aviso de reaplicação somente leitura.
     trim_deferred: bool,
     /// Imagens posteriores adiadas, ligadas à sua entrada-fonte real, não ao topo.
     live_sources: Vec<(Handle, usize)>,
@@ -261,9 +261,9 @@ impl CommitQueue {
         entries: impl Iterator<Item = (Handle, Option<Arc<EntityType>>, bool)>,
         structure_changed: bool,
     ) {
-        // Uma edição seguida de uma reprodução: o passo da edição pode já não
+        // Uma edição seguida de uma reaplicação: o passo da edição pode já não
         // estar no topo, então nada pode ser fundido nele — incorpora todo
-        // aviso ao da reprodução.
+        // aviso ao da reaplicação.
         if origin != CommitOrigin::Edit {
             self.live_sources.clear();
             if let Some(first) = self.notices.first_mut() {
@@ -356,7 +356,7 @@ impl OpenCADStudio {
         self.tabs[i].history.commit_hook.live_sources.retain(|(existing, _)| *existing != handle);
     }
 
-    /// Uma reprodução precisa levar a imagem atual real mesmo quando
+    /// Uma reaplicação precisa levar a imagem atual real mesmo quando
     /// interrompe um gesto ao vivo antes de Enter/Esc. Continua sendo uma notificação somente leitura.
     pub(super) fn finish_deferred_live_history(&mut self, i: usize) {
         let handles: Vec<_> = self.tabs[i].history.commit_hook.live_sources.iter()
@@ -420,7 +420,7 @@ impl OpenCADStudio {
     }
 
     /// Chamado logo depois que uma entrada fechada foi descartada ou
-    /// substituída, ao contrário da reprodução (relatada por `note_history_replay`).
+    /// substituída, ao contrário da reaplicação (relatada por `note_history_replay`).
     pub(super) fn forget_discarded_commit(&mut self, i: usize) {
         let undo_index = self.tabs[i].history.undo_stack.len();
         self.forget_discarded_commit_at(i, undo_index);
@@ -445,7 +445,7 @@ impl OpenCADStudio {
         }
     }
 
-    /// Registra uma entrada que UNDO (`undo` true) ou REDO reproduziu na aba `i`.
+    /// Registra uma entrada que UNDO (`undo` true) ou REDO reaplicou na aba `i`.
     pub(in crate::app) fn note_history_replay(
         &mut self,
         i: usize,
@@ -493,8 +493,8 @@ impl OpenCADStudio {
                 continue;
             }
             // Mantém avisos posteriores visíveis à guarda de corte. Uma
-            // reprodução pode preceder um novo Edit na mesma fronteira; entregar
-            // essa reprodução não pode expulsar a fonte posterior antes de seus observadores rodarem.
+            // reaplicação pode preceder um novo Edit na mesma fronteira; entregar
+            // essa reaplicação não pode expulsar a fonte posterior antes de seus observadores rodarem.
             while i < self.tabs.len() && !self.tabs[i].history.commit_hook.notices.is_empty() {
                 let queue = &self.tabs[i].history.commit_hook;
                 if queue.notices[0].origin == CommitOrigin::Edit && !queue.live_sources.is_empty() {
@@ -519,8 +519,8 @@ impl OpenCADStudio {
         } = notice;
         let net = super::net_entity_changes(&changes);
         let (added, modified, removed) = split_changes(net);
-        // A primeira imagem anterior de cada handle vence (o estado antes de
-        // todo o delta consolidado); guarda só handles modificados e removidos.
+        // A primeira imagem anterior de cada identificador vence (o estado antes de
+        // todo o delta consolidado); guarda só identificadores modificados e removidos.
         before.sort_by_key(|(handle, _)| *handle);
         before.dedup_by_key(|(handle, _)| *handle);
         before.retain(|(handle, _)| {
@@ -583,7 +583,7 @@ impl OpenCADStudio {
             );
         }
         // Libera exatamente o corte que adiamos, inclusive com zero escritas ou
-        // com uma fonte desfeita antes da entrega. Uma reprodução comum somente
+        // com uma fonte desfeita antes da entrega. Uma reaplicação comum somente
         // leitura não adiou nada; cortá-la agora expulsaria seu átomo de refazer.
         if deferred_trim || pushed > 0 {
             self.trim_history(i);

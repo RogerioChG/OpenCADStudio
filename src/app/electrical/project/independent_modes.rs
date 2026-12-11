@@ -66,7 +66,7 @@ fn fm_expected_tags(doc: &Document, snapshot: &drawing::Snapshot, start: u32, re
         assert!(!snapshot.fixed_tags.get(&c.key).copied().unwrap_or(false), "these fixtures do not impose fixed-tag policy");
         // O motor começa as famílias sequenciais em 1. Representa a sobreposição de
         // início confirmada na interface reservando números menores SÓ DESTA família.
-        // Os testes de recurso R usam início 1, evitando uma sobreposição de recurso não declarada.
+        // Os testes da alternativa sequencial (fallback) do modo R usam início 1, evitando substituir essa alternativa sem previsão no contrato.
         if settings.tag_mode == ocs_electrical::settings::TagMode::Sequential {
             for n in 1..start { taken.insert(settings.expand(&settings.tag_format, &c.family, &n.to_string()).to_ascii_uppercase()); }
         }

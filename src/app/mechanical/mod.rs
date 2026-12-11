@@ -1,4 +1,4 @@
-//! Casca mecânica: operações diretas e síncronas da Session, vinculadas ao id de uma aba.
+//! Camada de integração mecânica: operações diretas e síncronas da Session, vinculadas ao id de uma aba.
 use crate::app::{Message, OpenCADStudio};
 use crate::command::CadCommand;
 use crate::modules::mechanical::{

@@ -56,7 +56,7 @@ fn picture_fill_color(color: document::Color) -> document::Color {
 }
 
 // Espelha a seleção direta de preenchimento da TABLE, incluindo estilos nomeados de
-// célula/coluna/linha antes do recurso de papel legado. Uma substituição selecionada
+// célula/coluna/linha antes da alternativa pelo tipo de linha legado (fallback). Uma substituição selecionada
 // desativada vence; a ausência de BACKGROUND_COLOR é diferente de um preenchimento
 // explicitamente desativado.
 fn effective_background(
@@ -167,7 +167,7 @@ fn prepared_source(table: &Table, document: &Document) -> Table {
                     _ => staged_style.margin_bottom = margin,
                 }
             }
-            // MTEXT nativo e células diretas compartilham a âncora de recurso que
+            // MTEXT nativo e células diretas compartilham a âncora alternativa que
             // considera o atlas; só esta imagem temporária recebe o deslocamento derivado.
             if let Some(shift)=anchor_shifts.get(&(ri,ci)) {
                 let vertical=(alignment-1).div_euclid(3);
@@ -361,9 +361,9 @@ pub fn refresh_table_picture_in_candidate(
     }
     if placement::migrate_projection_in_candidate(document,handle)? {
         let context=placement::context_for(document,handle);
-        // A3-para-4 muda a identidade de interpretação. Força o construtor público
-        // nativo sob captura, nunca infere paridade exata das suas chaves de atualização
-        // arredondadas/None e nunca apenas refaz o hash da imagem antiga como as4.
+        // A migração da projeção 3 para a 4 muda a identidade de interpretação. Força o
+        // construtor público nativo sob captura; nunca infere paridade exata das suas chaves
+        // de atualização arredondadas/None nem refaz o hash da imagem antiga como projeção 4.
         return regenerate_picture(document,handle,preserve_cells,context,true,true);
     }
     let mut context=placement::context_for(document,handle);
@@ -409,7 +409,7 @@ fn regenerate_picture(
         if force {doc.build_table_block(h,Vec::new()).is_some()} else {doc.refresh_table_block(h)}
     }) {
         // Um None nativo não é uma equivalência íntegra nem um certificado de reparo.
-        // Nenhuma renovação de prova é permitida neste recurso só de geração.
+        // Nenhuma renovação de prova é permitida neste caminho alternativo apenas de geração (fallback).
         if validate_output && !picture_background_matches(document,handle) {
             return Err(TablePlacementError(format!("TABLE {handle}: native builder did not repair background; candidate discarded")));
         }
