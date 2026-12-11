@@ -63,6 +63,12 @@ impl Completion {
 }
 
 impl OpenCADStudio {
+ pub(in crate::app) fn project_release_for_exit(&mut self){
+  let host=&mut self.palettes.electrical.project;
+  // Uma conclusão pronta ainda não entregue também pode reter a sessão.
+  host.pending=Arc::new(Mutex::new(None));
+  host.session=None;
+ }
  pub(in crate::app) fn project_control_state(&self)->serde_json::Value{
   let host=&self.palettes.electrical.project;
   json!({"enabled":true,"epoch":host.epoch,"busy":host.busy,"status":host.status,"error":host.error,"visible":host.open,"selected":host.state.selected,"selected_function":host.state.selected_function,"open_picker":host.state.choose_project,"available_projects":host.browser_projects,

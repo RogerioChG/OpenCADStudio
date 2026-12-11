@@ -13,7 +13,7 @@ pub struct Session {
     pub manifest:Manifest,
     pub manifest_hash:String,
     pub tasks:Vec<db::PendingTask>,
-    _lease:Arc<std::fs::File>,
+    _lease:Arc<crate::lease::ProjectLease>,
 }
 
 impl Repository {
@@ -149,7 +149,7 @@ impl Repository {
         let lease=self.acquire()?;
         self.load(lease).await
     }
-    pub(crate) async fn load(self,lease:Arc<std::fs::File>)->Result<Session> {
+    pub(crate) async fn load(self,lease:Arc<crate::lease::ProjectLease>)->Result<Session> {
         let bytes=self.read(self.filename()?).await?;
         let manifest=Manifest::parse(&bytes)?;
         let owner=self.logical(&manifest,json!({"op":"project_id"})).await.map_err(|e|format!("Project requires recovery; permanent data was not recreated: {e}"))?;
@@ -160,13 +160,9 @@ impl Repository {
             .map_err(|e|format!("Permanent project data was preserved; derived index could not be invalidated on reopen: {e}"))?;
         Ok(session)
     }
-    pub(crate) fn acquire(&self)->Result<Arc<std::fs::File>> {
+    pub(crate) fn acquire(&self)->Result<Arc<crate::lease::ProjectLease>> {
         if !self.root().is_dir(){return Err("Project directory does not exist".into());}
-        let lock=PathBuf::from(format!("{}.lock",self.manifest));
-        if std::fs::symlink_metadata(&lock).is_ok_and(|m|m.file_type().is_symlink()){return Err("Project lock may not be a symlink".into());}
-        let file=std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(lock).map_err(|e|e.to_string())?;
-        file.try_lock().map_err(|e|format!("Project is in use: {e}"))?;
-        Ok(Arc::new(file))
+        crate::lease::ProjectLease::acquire(PathBuf::from(format!("{}.lock",self.manifest)))
     }
 }
 

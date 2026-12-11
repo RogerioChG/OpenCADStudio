@@ -4,6 +4,7 @@
 
 pub mod manifest;
 pub mod repository;
+mod lease;
 pub mod create_sources;
 pub mod package;
 pub mod wdp;

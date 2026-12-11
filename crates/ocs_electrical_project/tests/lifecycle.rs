@@ -20,6 +20,24 @@ fn project_lease_and_manifest_revision_protect_edits(){
  assert_eq!(session.manifest.revision,1);assert!(session.tasks.iter().all(|t|t.state==db::TaskState::Done));drop(session);
  let session=run(repo(dir.path()).open()).unwrap();assert_eq!(session.manifest.name,"Updated");
 }
+
+#[test]
+fn project_lock_is_removed_only_when_the_last_session_owner_leaves() {
+ let dir=tempfile::tempdir().unwrap();
+ let repository=repo(dir.path());
+ let lock=std::path::PathBuf::from(format!("{}.lock",repository.manifest));
+ let session=run(repository.clone().create(Manifest::new("Lock".into()).unwrap())).unwrap();
+ let worker=session.clone();
+ assert!(lock.exists());
+ run(session.close()).unwrap();drop(session);
+ assert!(lock.exists(),"uma tarefa ainda detém a sessão");
+ assert!(run(repository.clone().open()).is_err());
+ drop(worker);
+ assert!(!lock.exists(),"o último dono deve remover o arquivo da trava");
+ let reopened=run(repository.open()).unwrap();
+ drop(reopened);
+ assert!(!lock.exists());
+}
 #[test]
 fn interrupted_manifest_edit_is_explicit_and_idempotent(){
  let dir=tempfile::tempdir().unwrap();let mut session=run(repo(dir.path()).create(Manifest::new("Before".into()).unwrap())).unwrap();

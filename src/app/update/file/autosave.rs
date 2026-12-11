@@ -572,15 +572,20 @@ impl OpenCADStudio {
     /// has let go of its window and single-instance port; headless runs (no
     /// main window) return to their caller as before.
     fn quit(&mut self) -> Task<Message> {
-        #[cfg(not(any(test, target_arch = "wasm32")))]
-        if self.windows.main_window.is_some()
-            && !crate::app::bootstrap::RESTART_AFTER_EXIT
-                .load(std::sync::atomic::Ordering::Relaxed)
+        #[cfg(not(target_arch = "wasm32"))]
         {
             for tab in &mut self.tabs {
                 drop(tab.edit_lease.take());
             }
             self.pending.pending_save_leases.clear();
+            #[cfg(feature = "electrical-project")]
+            self.project_release_for_exit();
+        }
+        #[cfg(not(any(test, target_arch = "wasm32")))]
+        if self.windows.main_window.is_some()
+            && !crate::app::bootstrap::RESTART_AFTER_EXIT
+                .load(std::sync::atomic::Ordering::Relaxed)
+        {
             crate::plugin::external::shutdown_plugins();
             crate::gpu_backend::disarm_sentinel();
             std::process::exit(0);
