@@ -210,6 +210,23 @@ fn known_update(session: &Session, task: &db::PendingTask) -> Option<project::up
     }
     Some(update)
 }
+/// Os avisos de uma captura como o usuário deve vê-los. As linhas técnicas de
+/// "tarefa opaca" (uma por tarefa, com GUID) viram um resumo só; o detalhe fica
+/// no log e no relatório `reports/` dentro do pacote.
+pub(super) fn user_warnings(warnings: &[String]) -> Vec<String> {
+    // O modelo traduzido, com marcadores no lugar dos valores, separa o texto fixo.
+    let marker = '\u{1}';
+    let model = crate::tf!("Opaque project task {} ({}) preserved; CAD links in its payload could not be verified", marker, marker).into_owned();
+    let fixed: Vec<&str> = model.split(marker).collect();
+    let opaque = |w: &String| fixed.len() == 3 && w.starts_with(fixed[0]) && w.ends_with(fixed[2]) && w.contains(fixed[1]);
+    let count = warnings.iter().filter(|w| opaque(w)).count();
+    let mut out: Vec<String> = warnings.iter().filter(|w| !opaque(w)).cloned().collect();
+    if count > 0 {
+        out.push(crate::t!("%{count} recorded project operation(s) were kept in the package unchanged; their drawing links could not be checked. No action is needed; the details are in the log.", count = count).into_owned());
+    }
+    out
+}
+
 pub(super) async fn capture(
     session: &Session,
     pattern: &str,
@@ -266,7 +283,11 @@ pub(super) async fn capture(
                 }
             }
         } else {
-            warnings.insert(crate::tf!("Opaque project task {} ({}) preserved; CAD links in its payload could not be verified", task.op_id, task.kind).into_owned());
+            // O detalhe técnico vai para o relatório do pacote e para o log; a tela
+            // recebe só o resumo (ver `user_warnings`).
+            let detail = crate::tf!("Opaque project task {} ({}) preserved; CAD links in its payload could not be verified", task.op_id, task.kind).into_owned();
+            log::info!("{detail}");
+            warnings.insert(detail);
         }
     }
     let mut images = vec![];
@@ -470,4 +491,18 @@ pub(super) async fn capture(
     let bytes = project::package::encode(&files)?;
     project::package::decode(&bytes)?;
     Ok((bytes, warnings.into_iter().collect()))
+}
+
+#[cfg(test)]
+mod user_warning_tests {
+    #[test]
+    fn opaque_task_lines_become_one_summary() {
+        let opaque = |id: &str| crate::tf!("Opaque project task {} ({}) preserved; CAD links in its payload could not be verified", id, "manifest").into_owned();
+        let shown = super::user_warnings(&[opaque("g-1"), "Font resource not provided: a.shx".into(), opaque("g-2")]);
+        assert_eq!(shown.len(), 2, "{shown:?}");
+        assert_eq!(shown[0], "Font resource not provided: a.shx");
+        assert!(shown[1].starts_with("2 recorded project operation(s)"), "{shown:?}");
+        assert!(!shown.iter().any(|w| w.contains("g-1") || w.contains("Opaque")));
+        assert!(super::user_warnings(&[]).is_empty());
+    }
 }

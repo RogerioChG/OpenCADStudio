@@ -245,7 +245,7 @@ impl SignalDialog {
             SignalKind::Source => crate::t!("Signal - Source Code"),
             SignalKind::Destination => crate::t!("Signal - Destination Code"),
         };
-        let mut d = DialogDef::new(title);
+        let mut d = super::commands::dialog_def(title);
         d.rows = rows;
         d.width = Some(380.0);
         d
@@ -340,7 +340,7 @@ impl BusCmd {
     }
     fn def(&self) -> DialogDef {
         let num = |id: &str, label: &str, v: f64, min: f64| DialogControl::Number { id: id.into(), label: label.into(), default: v, min: Some(min), max: None, step: None };
-        let mut d = DialogDef::new(crate::t!("Multiple Wire Bus"));
+        let mut d = super::commands::dialog_def(crate::t!("Multiple Wire Bus"));
         d.rows = vec![
             DialogRow::single(num("wires", &crate::t!("Number of wires"), self.wires as f64, 1.0)),
             DialogRow::single(num("spacing", &crate::t!("Spacing"), self.spacing, 0.01)),

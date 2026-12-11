@@ -7,6 +7,7 @@ mod renumber;
 mod copy;
 mod freshness;
 mod checkpoint;
+mod sheet_tabs;
 #[cfg(test)] mod tests;
 
 use std::{collections::BTreeMap,sync::{Arc,Mutex}};
@@ -159,6 +160,8 @@ impl OpenCADStudio {
     }
     self.save_config();return Task::none();
   }
+  // A prévia chega sem ocupar o projeto; vale mesmo com outra operação em andamento.
+  if let ProjectMsg::Preview{id,preview,..}=message{if let Some(preview)=preview{host.preview=Some((id,preview));}return Task::none();}
   if host.busy&&!matches!(&message,ProjectMsg::Field{..}|ProjectMsg::FormPage{..}|ProjectMsg::Cancel{..}|ProjectMsg::Filter{..}|ProjectMsg::Fold{..}|ProjectMsg::Page{..}){return Task::none();}
   match message {
    ProjectMsg::Filter{text,..}=>host.state.filter=text,
@@ -174,7 +177,7 @@ impl OpenCADStudio {
    ProjectMsg::Recent{path,..}=>return self.project_open(Some(path)),
    ProjectMsg::Open{id,..}=>return self.project_open_sheet(&id),
    ProjectMsg::Recover{id,..}=>return self.project_recover(&id),
-   ProjectMsg::Done(_)=>{},
+   ProjectMsg::Done(_)|ProjectMsg::Preview{..}=>{},
   }
   Task::none()
  }
@@ -239,7 +242,7 @@ impl OpenCADStudio {
    "AEADDCURRENT"=>return self.project_add_current(),
    "AEREBUILDINDEX"=>return self.project_rebuild(),
    "AESAVEPROJECT"=>return self.project_save_all(),
-   "AEZIPPROJECT"=>{if self.project_has_dirty(&session){self.el_error(crate::t!("Save project drawings before packaging."));return Task::none();}return self.project_task(async move{let (bytes,warnings)=copy::capture(&session,"").await?;let name=format!("{}.zip",session.manifest.name);let mut status=crate::t!("Project package captured").into_owned();if !warnings.is_empty(){status.push('\n');status.push_str(&warnings.join("\n"));}let mut done=Completion::session(session,Ok(status)).await;done.artifact=Some((name,bytes));Ok(done)});},
+   "AEZIPPROJECT"=>{if self.project_has_dirty(&session){self.el_error(crate::t!("Save project drawings before packaging."));return Task::none();}return self.project_task(async move{let (bytes,warnings)=copy::capture(&session,"").await?;let name=format!("{}.zip",session.manifest.name);let mut status=crate::t!("Project package captured").into_owned();if !warnings.is_empty(){status.push('\n');status.push_str(&copy::user_warnings(&warnings).join("\n"));}let mut done=Completion::session(session,Ok(status)).await;done.artifact=Some((name,bytes));Ok(done)});},
    "AECOPYPROJECT"=>self.project_form(name,"Copy project",vec![("name","Name",crate::tf!("{} copy",session.manifest.name).into_owned(),0),("path","Project file",args.trim_matches('"').into(),0),("pattern","Sheet filename pattern (blank keeps names)",String::new(),0)],vec![]),
    "AEEXPORTWDP"=>return self.project_task(async move{let (bytes,warning)=project::wdp::export(&session.manifest)?;let name=format!("{}.wdp",session.manifest.name);let mut done=Completion::session(session,Ok(warning)).await;done.artifact=Some((name,bytes));Ok(done)}),
    "AEPLANFUNCTION"=>self.project_form(name,"Planned Functions",vec![("tag","Component tag",String::new(),0),("symbol","Symbol","HCR1".into(),0),("description","Description",String::new(),0)],vec![]),

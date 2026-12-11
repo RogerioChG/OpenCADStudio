@@ -46,8 +46,17 @@ fn fields(id: &str, title: &str, controls: Vec<DialogControl>) -> DialogRow {
     DialogRow::single(DialogControl::Fields { id: id.into(), title: Some(title.into()), controls, collapsed: false })
 }
 
-fn dialog(title: &str, rows: Vec<DialogRow>, width: f32) -> DialogDef {
+/// Uma caixa de diálogo da Elétrica com os botões no idioma da interface. O
+/// `DialogDef::new` da API de plugins deixa "OK"/"Cancel" fixos em inglês.
+pub(super) fn dialog_def(title: impl Into<String>) -> DialogDef {
     let mut d = DialogDef::new(title);
+    d.submit_label = crate::tr!("electrical-cmd", "ok");
+    d.cancel_label = crate::t!("Cancel").into_owned();
+    d
+}
+
+fn dialog(title: &str, rows: Vec<DialogRow>, width: f32) -> DialogDef {
+    let mut d = dialog_def(title);
     d.rows = rows;
     d.width = Some(width);
     d
@@ -1217,7 +1226,7 @@ impl ReportView {
                 el::audit::Severity::Warning => crate::tr!("electrical-cmd", "warning"),
                 el::audit::Severity::Info => crate::t!("Info").into_owned(),
             };
-            format!("{sev} [{}] {}", i.code, audit_message(i))
+            audit_label(&sev, i)
         };
         let mut rows = vec![DialogRow::single(DialogControl::StyledText {
             text: if issues.is_empty() { crate::t!("No problems found.").into() } else { crate::t!("%{count} issue(s). Double-click one to zoom to it.", count = issues.len()).into() },
@@ -1372,6 +1381,12 @@ fn report_header(h: &str) -> String {
     }
 }
 
+/// Uma linha da Auditoria elétrica: gravidade, descrição traduzida e, no fim e
+/// entre parênteses, o código (útil para quem conhece os códigos do AutoCAD Electrical).
+fn audit_label(severity: &str, i: &el::audit::Issue) -> String {
+    format!("{severity}: {} ({})", audit_message(i), i.code)
+}
+
 /// A mensagem de uma constatação da auditoria, refeita a partir do seu código e
 /// dos valores que o texto em inglês carrega.
 fn audit_message(i: &el::audit::Issue) -> String {
@@ -1521,3 +1536,27 @@ inventory::submit!(crate::app::commands::AppCommandStart::new(&["AERUNG"], start
 inventory::submit!(crate::app::commands::AppCommandStart::new(&["AEWIRENO"], start_wireno));
 inventory::submit!(crate::app::commands::AppCommandStart::new(&["AESCHEMATICREPORT"], start_report));
 inventory::submit!(crate::app::commands::AppCommandStart::new(&["AEMISSINGCATREPORT"], start_missing_cat));
+
+#[cfg(test)]
+mod interface_tests {
+    use super::*;
+
+    #[test]
+    fn audit_line_shows_the_description_before_the_code() {
+        let issue = el::audit::Issue {
+            severity: el::audit::Severity::Warning,
+            code: "DANGLING_WIRE",
+            message: "Wire end connects to nothing".into(),
+            at: None,
+            key: None,
+        };
+        assert_eq!(audit_label("Warning", &issue), "Warning: Wire end connects to nothing (DANGLING_WIRE)");
+    }
+
+    #[test]
+    fn electrical_dialog_buttons_come_from_the_catalog() {
+        let d = dialog_def("X");
+        assert_eq!(d.cancel_label, crate::t!("Cancel"));
+        assert_eq!(d.submit_label, crate::tr!("electrical-cmd", "ok"));
+    }
+}

@@ -352,6 +352,8 @@ fn electrical_ui_texts_pass_through_the_catalog() {
     ui.extend(sources("crates/ocs_commands/src/modules/electrical", ""));
     let mut crates = sources("crates/ocs_electrical_project/src", "");
     crates.extend(sources("crates/ocs_electrical_db/src", ""));
+    // Os erros de `Settings::set` chegam às Propriedades do projeto como vieram.
+    crates.extend(sources("crates/ocs_electrical/src", "settings"));
     assert!(
         ui.len() >= 15 && crates.len() >= 15,
         "arquivos da Elétrica não encontrados"
@@ -385,8 +387,25 @@ fn electrical_ui_texts_pass_through_the_catalog() {
         let text = production(&full);
         let lits = literals(text);
         let name = path.strip_prefix(root()).unwrap().display().to_string();
+        // `DialogDef::new` deixa "OK"/"Cancel" em inglês: as caixas da Elétrica usam
+        // `commands::dialog_def`, que põe os botões no idioma da interface.
+        if !is_crate {
+            let direct = text.matches("DialogDef::new(").count();
+            let allowed = usize::from(text.contains("fn dialog_def("));
+            if direct > allowed {
+                failures.push(format!("{name}: DialogDef::new direto (use commands::dialog_def)"));
+            }
+        }
         for (k, l) in lits.iter().enumerate() {
             let at = format!("{name}:{}", text[..l.start].lines().count().max(1));
+            // Nome de arquivo sugerido num seletor: nada de palavra fixa em inglês
+            // ("restored.ocep"); use o nome do projeto ou um texto do catálogo.
+            if !is_crate && text[..l.start].trim_end().ends_with("set_file_name(") {
+                let stem = l.value.split('{').next().unwrap_or("").rsplit_once('.').map_or(l.value.as_str(), |(stem, _)| stem);
+                if stem.chars().filter(|c| c.is_ascii_alphabetic()).count() >= 3 {
+                    failures.push(format!("{at}: nome de arquivo fixo {:?} num seletor", l.value));
+                }
+            }
             // chamada tr! com grupo e chave literais
             if !is_crate && text[..l.start].trim_end().ends_with("tr!(") {
                 if let Some(key) = lits.get(k + 1) {

@@ -211,7 +211,8 @@ impl OpenCADStudio {
  pub(super) fn project_add_files(&mut self)->Task<Message>{
   let Some(mut session)=self.palettes.electrical.project.session.clone()else{return Task::none();};
   self.project_task(async move{
-   let Some(files)=rfd::AsyncFileDialog::new().add_filter(crate::t!("CAD drawings").into_owned(),&["dwg","dxf"]).pick_files().await else{return Ok(Completion::default());};
+   // O filtro do GTK diferencia maiúsculas: sem "DWG"/"DXF", arquivos como F0.DWG somem do seletor.
+   let Some(files)=rfd::AsyncFileDialog::new().add_filter(crate::t!("CAD drawings").into_owned(),&["dwg","dxf","DWG","DXF"]).pick_files().await else{return Ok(Completion::default());};
    let result=async{let mut next=session.manifest.clone();for file in files{
     let name=file.file_name();let ext=if name.to_ascii_lowercase().ends_with(".dxf"){"dxf"}else{"dwg"};let id=project::guid()?;
     let mut doc=parse(&name,file.read().await).await?;fresh_copy(&mut doc)?;
