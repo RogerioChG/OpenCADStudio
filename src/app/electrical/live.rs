@@ -760,11 +760,19 @@ mod tests {
         let _ = app.update(Message::History(HistoryMsg::UndoMany(batch)));
         assert_incremental(&app, i);
         let restored = app.electrical_snapshot(i);
-        assert_eq!(restored.schematic.wires, before_batch.schematic.wires);
-        assert_eq!(
-            restored.schematic.components,
-            before_batch.schematic.components
-        );
+        // UNDO pode reinserir handles ao fim do documento. O conteúdo deve
+        // voltar por chave; assert_incremental já conferiu a ordem atual do
+        // cache contra a ordem real do desenho, sem impor a ordem histórica.
+        let mut expected_wires = before_batch.schematic.wires.clone();
+        let mut restored_wires = restored.schematic.wires.clone();
+        expected_wires.sort_by_key(|w| w.key);
+        restored_wires.sort_by_key(|w| w.key);
+        assert_eq!(restored_wires, expected_wires);
+        let mut expected_components = before_batch.schematic.components.clone();
+        let mut restored_components = restored.schematic.components.clone();
+        expected_components.sort_by_key(|c| c.key);
+        restored_components.sort_by_key(|c| c.key);
+        assert_eq!(restored_components, expected_components);
         assert_eq!(restored.schematic.links, before_batch.schematic.links);
         let _ = app.update(Message::History(HistoryMsg::RedoMany(batch)));
         assert_incremental(&app, i);
