@@ -8,6 +8,8 @@ default-run = "OpenCADStudio"
 autotests = false
 
 [features]
+# OpenCAD: o projeto elétrico (Gerenciador de projetos) faz parte do produto.
+default = ["electrical-project"]
 electrical-project = []
 # Opt-in release audit helpers; has no effect in the application executable.
 performance-audit = ["ocs_render/performance-audit"]
