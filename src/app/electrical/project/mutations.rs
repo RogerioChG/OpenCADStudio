@@ -126,7 +126,7 @@ impl OpenCADStudio {
    // Mesmo quando a conclusão no SQLite falhou, reflete todo arquivo realmente
    // publicado; a tarefa durável guarda o resto para recuperação explícita.
    let replacements=published_replacements(&session,&update,&snapshots).await?;
-   let success=result.is_ok();let mut done=Completion::session(session,result).await;done.replacements=replacements;if success{done.update=Some((mode,update));}Ok(done)
+   let success=result.is_ok();let mut done=Completion::mutation(session,result).await;done.replacements=replacements;if success{done.update=Some((mode,update));}Ok(done)
   })
  }
  pub(super) fn project_update_drawings(&mut self,tags:bool,wires:bool,xref:bool,title:bool,start:u32)->Task<Message>{
@@ -156,7 +156,7 @@ impl OpenCADStudio {
    let task:db::PendingTask=serde_json::from_value(session.repo.logical(&session.manifest,json!({"op":"task","guid":id})).await?).map_err(|e|e.to_string())?;let planned:Update=serde_json::from_str(&task.payload).map_err(|e|e.to_string())?;
    if task.state!=db::TaskState::Done{for file in &planned.files{drawings::parse(&file.path,file.after.clone()).await?;}}
    let _leases:Vec<_>=planned.files.iter().filter(|f|!snapshots.iter().any(|s|s.sheet==f.sheet)).map(|f|crate::io::edit_lock::EditLease::acquire(&session.repo.root().join(&f.path)).map_err(|e|e.to_string())).collect::<Result<_,_>>()?;
-   let result=session.recover_update(&id).await;let replacements=match &result{Ok(update)=>published_replacements(&session,update,&snapshots).await?,Err(_)=>vec![]};let mut done=Completion::session(session,result.map(|_|crate::t!("Project operation recovered").into_owned())).await;done.replacements=replacements;Ok(done)})
+   let result=session.recover_update(&id).await;let replacements=match &result{Ok(update)=>published_replacements(&session,update,&snapshots).await?,Err(_)=>vec![]};let mut done=Completion::mutation(session,result.map(|_|crate::t!("Project operation recovered").into_owned())).await;done.replacements=replacements;Ok(done)})
  }
  pub(super) fn project_place_function(&mut self)->Task<Message>{
   let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session){return Task::none();}

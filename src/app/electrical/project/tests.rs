@@ -461,3 +461,18 @@ include!("independent_tag1f.rs");
 
 #[path = "provider_checkpoint_tests.rs"]
 mod provider_checkpoint_tests;
+
+#[path = "validation_freshness_tests.rs"]
+mod validation_freshness_tests;
+
+#[path = "validation_sheet_tests.rs"]
+mod validation_sheet_tests;
+
+#[path = "validation_lock_tests.rs"]
+mod validation_lock_tests;
+
+#[path = "validation_numbering_tests.rs"]
+mod validation_numbering_tests;
+
+#[path = "validation_restore_tests.rs"]
+mod validation_restore_tests;

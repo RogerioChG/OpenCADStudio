@@ -9,6 +9,12 @@ use project::{RewriteContext, SheetRenames};
 #[path = "copy_tests.rs"]
 mod copy_tests;
 
+pub(super) async fn restore_as_new(repo: project::Repository, bytes: &[u8]) -> Result<Session, String> {
+    let name = std::path::Path::new(repo.filename()?).file_stem()
+        .and_then(|stem| stem.to_str()).unwrap_or_default().to_owned();
+    repo.copy_independent(bytes, name).await
+}
+
 fn token(value: &str) -> String {
     let value: String = value
         .chars()

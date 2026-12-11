@@ -99,7 +99,7 @@ fn symlink_project_sources_and_databases_are_refused_without_external_writes() {
 #[test]
 fn invalid_copy_name_must_be_rejected_before_importing_permanent_data() {
  let source=tempfile::tempdir().unwrap();let dest=tempfile::tempdir().unwrap();let s=make(source.path(),0);let archive=run(s.package()).unwrap();
- let result=run(repo(dest.path(),"copy.ocep").copy_independent(&archive,"  ".into()));assert!(result.is_err());let names=std::fs::read_dir(dest.path()).unwrap().map(|p|p.unwrap().file_name().to_string_lossy().into_owned()).collect::<Vec<_>>();assert_eq!(names,vec!["copy.ocep.lock"],"Invalid copy input must not leave an imported/reidentified permanent DB without a manifest");
+ let result=run(repo(dest.path(),"copy.ocep").copy_independent(&archive,"  ".into()));assert!(result.is_err());let names=std::fs::read_dir(dest.path()).unwrap().map(|p|p.unwrap().file_name().to_string_lossy().into_owned()).collect::<Vec<_>>();assert!(names.is_empty(),"Uma cópia inválida não deixa bancos, manifesto nem arquivo de trava");
 }
 
 #[test]

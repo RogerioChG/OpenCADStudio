@@ -69,14 +69,17 @@ impl OpenCADStudio {
        }next.title_block=mapping;
       }
       if let Err(error)=next.validate(){self.el_error(error);return Task::none();}
-      self.project_task(async move{let result=session.save_manifest(next).await.map(|()|crate::t!("Project properties saved").into_owned());Ok(Completion::session(session,result).await)})
+      self.project_task(async move{let result=session.save_manifest(next).await.map(|()|crate::t!("Project properties saved").into_owned());Ok(Completion::mutation(session,result).await)})
     }
     "AENEWSHEET"=>{
      let id=match project::guid(){Ok(id)=>id,Err(error)=>{self.el_error(error);return Task::none();}};
-     let sheet=Sheet{id:id.clone(),path:format!("sheets/{id}.dwg"),number:text("number"),drawing:String::new(),description:text("description"),folder:text("folder"),section:String::new(),subsection:String::new(),overrides:Default::default()};
+     let sheet=Sheet{id:id.clone(),path:format!("sheets/{id}.dwg"),number:text("number"),drawing:String::new(),description:text("description"),folder:text("folder").trim().into(),section:String::new(),subsection:String::new(),overrides:Default::default()};
      let template=text("template");
      self.project_task(async move {
-      let mut next=session.manifest.clone();next.sheets.push(sheet.clone());next.validate()?;
+      let mut next=session.manifest.clone();
+      // A pasta lógica nasce junto com a folha, sem exigir um cadastro prévio.
+      if !sheet.folder.is_empty()&&!next.folders.contains(&sheet.folder){next.folders.push(sheet.folder.clone());}
+      next.sheets.push(sheet.clone());next.validate()?;
       let mut doc=if template.trim().is_empty(){document::Document::new()}else{
        crate::io::load_file(std::path::Path::new(&template))?
       };
@@ -85,7 +88,7 @@ impl OpenCADStudio {
       let bytes=ocs_save::serialize_document(&doc,"dwg")?;
       session.repo.write(&sheet.path,&bytes,None,true).await?;
       let result=session.save_manifest(next).await.map(|()|crate::t!("Project sheet created").into_owned());
-      let path=drawings::source(&session,&sheet);let mut done=Completion::session(session,result).await;
+      let path=drawings::source(&session,&sheet);let mut done=Completion::mutation(session,result).await;
       if done.error.is_none(){done.opened=Some((id.to_string(),path,bytes));}Ok(done)
      })
     }
@@ -101,7 +104,7 @@ impl OpenCADStudio {
        let function=db::Function{guid:id.clone(),device:Some(device.clone()),definition:symbol,role:db::FunctionRole::Main,placement:db::Placement::Unplaced,properties:props};
        let item=db::Device{guid:device,refdes:tag,main_function:Some(id),properties:Default::default()};
        let result=session.apply(vec![db::LogicalOp::PutDevice(item),db::LogicalOp::PutFunction(function)]).await.map(|()|crate::t!("Planned function saved").into_owned());
-       Ok(Completion::session(session,result).await)
+       Ok(Completion::mutation(session,result).await)
       })
     }
     "AESURF"=>self.project_surf(text("tag")),
@@ -135,7 +138,7 @@ impl OpenCADStudio {
  pub(super) fn project_recover(&mut self,id:&str)->Task<Message>{
   let Some(mut session)=self.palettes.electrical.project.session.clone()else{return Task::none();};let id=match db::Guid::parse(id){Ok(id)=>id,Err(_)=>return Task::none()};
   if session.tasks.iter().any(|task|task.op_id==id&&task.kind!="manifest"){return self.project_apply_task(id);}
-  self.project_task(async move{let result=session.recover_manifest(&id).await.map(|()|crate::t!("Project operation recovered").into_owned());Ok(Completion::session(session,result).await)})
+  self.project_task(async move{let result=session.recover_manifest(&id).await.map(|()|crate::t!("Project operation recovered").into_owned());Ok(Completion::mutation(session,result).await)})
  }
  pub(super) fn project_export(&mut self,name:String,bytes:Vec<u8>)->Task<Message>{
   self.project_task(async move {let Some(file)=rfd::AsyncFileDialog::new().set_file_name(&name).save_file().await else{return Ok(Completion::default());};std::fs::write(file.path(),bytes).map_err(|e|e.to_string())?;Ok(Completion{status:crate::t!("Project export saved").into_owned(),..Default::default()})})
@@ -144,8 +147,11 @@ impl OpenCADStudio {
   self.project_task(async move {
    let Some(file)=rfd::AsyncFileDialog::new().add_filter(crate::t!("OpenCAD Project Package").into_owned(),&["zip"]).pick_file().await else{return Ok(Completion::default());};
    let bytes=file.read().await;
-   let path=match rfd::AsyncFileDialog::new().add_filter(crate::t!("OpenCAD Electrical Project").into_owned(),&["ocep"]).set_file_name("restored.ocep").save_file().await{Some(path)=>path.path().to_string_lossy().into_owned(),None=>return Ok(Completion::default())};
-   let session=Repository::new(path)?.restore(&bytes).await?;
+   let files=project::package::decode(&bytes)?;
+   let manifest=Manifest::parse(&files["project.ocep"])?;
+   let name=crate::tf!("{} copy",manifest.name).into_owned();
+   let path=match rfd::AsyncFileDialog::new().add_filter(crate::t!("OpenCAD Electrical Project").into_owned(),&["ocep"]).set_file_name(format!("{name}.ocep")).save_file().await{Some(path)=>path.path().to_string_lossy().into_owned(),None=>return Ok(Completion::default())};
+   let session=copy::restore_as_new(Repository::new(path)?,&bytes).await?;
    Ok(Completion::session(session,Ok(crate::t!("Project package restored").into_owned())).await)
   })
  }
@@ -186,12 +192,12 @@ impl OpenCADStudio {
     wdp_import::import_new(Repository::new(path)?,prepared).await?
    };
    let mut status=if mode=="merge"{crate::t!("WDP merged; native permanent data preserved.").into_owned()}else{crate::t!("Native project imported from WDP.").into_owned()};if !warnings.is_empty(){status.push('\n');status.push_str(&warnings.join("\n"));}
-   Ok(Completion::session(session,Ok(status)).await)
+   Ok(Completion::mutation(session,Ok(status)).await)
   })
  }
  #[cfg(test)]
  pub(super) fn project_import_wdp_data(&mut self,bytes:Vec<u8>,root:std::path::PathBuf)->Task<Message>{
   let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};
-  self.project_task(async move{let mut sources=wdp_import::SourceSet::native_root(&root,bytes.len())?;let prepared=wdp_import::prepare_wdp(&session.manifest.name,&bytes,&mut sources,Some(&session.manifest)).await?;let warnings=prepared.warnings.clone();let session=wdp_import::import_merge(session,prepared).await?;let mut status=crate::t!("WDP imported into the native project; logical data preserved").into_owned();if !warnings.is_empty(){status.push(char::from(10));status.push_str(&warnings.join("\n"));}Ok(Completion::session(session,Ok(status)).await)})
+  self.project_task(async move{let mut sources=wdp_import::SourceSet::native_root(&root,bytes.len())?;let prepared=wdp_import::prepare_wdp(&session.manifest.name,&bytes,&mut sources,Some(&session.manifest)).await?;let warnings=prepared.warnings.clone();let session=wdp_import::import_merge(session,prepared).await?;let mut status=crate::t!("WDP imported into the native project; logical data preserved").into_owned();if !warnings.is_empty(){status.push(char::from(10));status.push_str(&warnings.join("\n"));}Ok(Completion::mutation(session,Ok(status)).await)})
  }
 }

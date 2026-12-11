@@ -219,13 +219,13 @@ impl OpenCADStudio {
     apply_settings(&mut doc,&next.effective(&sheet));let bytes=ocs_save::serialize_document(&doc,ext)?;
     session.repo.write(&sheet.path,&bytes,None,true).await?;next.sheets.push(sheet);
    }session.save_manifest(next).await?;session.stale(crate::t!("Project sheet list changed; rebuild the index").as_ref()).await?;Ok(crate::t!("Drawings copied into the project; source drawings were preserved").into_owned())}.await;
-   Ok(Completion::session(session,result).await)
+   Ok(Completion::mutation(session,result).await)
   })
  }
  pub(super) fn project_add_current(&mut self)->Task<Message>{
   let Some(mut session)=self.palettes.electrical.project.session.clone()else{return Task::none();};let mut doc=self.tabs[self.active_tab].scene.session.document.clone();let name=self.tabs[self.active_tab].tab_title.clone();
   self.project_task(async move{let result=async{fresh_copy(&mut doc)?;let id=project::guid()?;let mut next=session.manifest.clone();let sheet=project::Sheet{id:id.clone(),path:format!("sheets/{id}.dwg"),number:(next.sheets.len()+1).to_string(),drawing:String::new(),description:name,folder:String::new(),section:String::new(),subsection:String::new(),overrides:Default::default()};
-   apply_settings(&mut doc,&next.effective(&sheet));let bytes=ocs_save::serialize_document(&doc,"dwg")?;session.repo.write(&sheet.path,&bytes,None,true).await?;next.sheets.push(sheet);session.save_manifest(next).await?;session.stale(crate::t!("Project sheet list changed; rebuild the index").as_ref()).await?;Ok(crate::t!("Current drawing copied into the project").into_owned())}.await;Ok(Completion::session(session,result).await)})
+   apply_settings(&mut doc,&next.effective(&sheet));let bytes=ocs_save::serialize_document(&doc,"dwg")?;session.repo.write(&sheet.path,&bytes,None,true).await?;next.sheets.push(sheet);session.save_manifest(next).await?;session.stale(crate::t!("Project sheet list changed; rebuild the index").as_ref()).await?;Ok(crate::t!("Current drawing copied into the project").into_owned())}.await;Ok(Completion::mutation(session,result).await)})
  }
  pub(super) fn project_save_all(&mut self)->Task<Message>{
   self.project_save_all_with_close(None)
