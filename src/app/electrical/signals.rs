@@ -68,7 +68,8 @@ pub(super) fn augment(doc: &document::Document, snap: &mut drawing::Snapshot) {
     let links = el::signals::links(&read_arrows(doc));
     if snap.schematic.links != links {
         // Uma projeção externa pode alterar os sinais depois de ler a aba.
-        snap.live_networks = None;
+        // O índice será atualizado com as ligações deste instantâneo na consulta.
+        snap.live_networks.take();
     }
     snap.schematic.links = links;
 }

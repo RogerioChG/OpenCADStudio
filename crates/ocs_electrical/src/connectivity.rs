@@ -567,12 +567,13 @@ impl Connectivity {
 pub struct LiveSchematic {
     schematic: Schematic,
     conn: Connectivity,
+    builds: u64,
 }
 
 impl LiveSchematic {
     pub fn new(schematic: Schematic) -> LiveSchematic {
         let conn = Connectivity::build(&schematic);
-        LiveSchematic { schematic, conn }
+        LiveSchematic { schematic, conn, builds: 1 }
     }
 
     pub fn schematic(&self) -> &Schematic {
@@ -599,8 +600,40 @@ impl LiveSchematic {
         if self.conn.outgrown(&self.schematic) {
             // O desenho cresceu muito além da grade com que foi indexado.
             self.conn = Connectivity::build(&self.schematic);
+            self.builds += 1;
         }
         walked
+    }
+
+    /// Inclui a construção inicial e reconstruções por crescimento da grade.
+    pub fn builds(&self) -> u64 { self.builds }
+
+    /// Atualiza atributos sem tocar a grade e acompanha a ordem do documento.
+    /// As chaves e a geometria devem ter sido sincronizadas por delta antes.
+    pub fn sync_attributes_and_order(&mut self, s: &Schematic) {
+        debug_assert_eq!(self.schematic.wires.len(), s.wires.len());
+        debug_assert_eq!(self.schematic.components.len(), s.components.len());
+        let reorder_w = !self.schematic.wires.iter().map(|w| w.key).eq(s.wires.iter().map(|w| w.key));
+        let reorder_c = !self.schematic.components.iter().map(|c| c.key).eq(s.components.iter().map(|c| c.key));
+        if reorder_w {
+            let positions: HashMap<_, _> = s.wires.iter().enumerate().map(|(i, w)| (w.key, i)).collect();
+            self.schematic.wires.sort_by_key(|w| positions[&w.key]);
+        }
+        if reorder_c {
+            let positions: HashMap<_, _> = s.components.iter().enumerate().map(|(i, c)| (c.key, i)).collect();
+            self.schematic.components.sort_by_key(|c| positions[&c.key]);
+        }
+        for (old, new) in self.schematic.wires.iter_mut().zip(&s.wires) {
+            debug_assert_eq!(old.key, new.key);
+            if old != new { old.clone_from(new); }
+        }
+        for (old, new) in self.schematic.components.iter_mut().zip(&s.components) {
+            debug_assert_eq!(old.key, new.key);
+            if old != new { old.clone_from(new); }
+        }
+        self.schematic.settings.clone_from(&s.settings);
+        self.schematic.ladders.clone_from(&s.ladders);
+        if reorder_w || reorder_c { self.conn.reindex_positions(&self.schematic); }
     }
 
     /// As redes de fios, idênticas a `self.schematic().networks()`.

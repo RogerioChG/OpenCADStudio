@@ -57,8 +57,10 @@ pub(super) struct WireNumberRef {
 #[derive(Debug, Default)]
 pub(super) struct Snapshot {
     pub schematic: Schematic,
-    /// Redes do índice vivo, na ordem deste instantâneo. Ausente em leituras isoladas.
-    pub live_networks: Option<Vec<el::model::Network>>,
+    /// Redes calculadas na primeira consulta deste instantâneo.
+    pub live_networks: std::cell::OnceCell<Vec<el::model::Network>>,
+    /// Índice compartilhado da aba e geração do documento lido.
+    pub live_state: Option<super::live::NetworkSource>,
     /// Todas as entidades de cada escada, por id da escada.
     pub ladder_parts: HashMap<String, Vec<Handle>>,
     /// Os nomes curtos das escadas (`L1`): seu `NAME`, ou um id local legado.
@@ -72,7 +74,12 @@ pub(super) struct Snapshot {
 
 impl Snapshot {
     pub(super) fn networks(&self) -> Vec<el::model::Network> {
-        self.live_networks.clone().unwrap_or_else(|| self.schematic.networks())
+        match &self.live_state {
+            Some((state, generation)) => self.live_networks
+                .get_or_init(|| super::live::networks(state, &self.schematic, *generation))
+                .clone(),
+            None => self.schematic.networks(),
+        }
     }
 }
 
@@ -125,8 +132,25 @@ fn connection_index(tag: &str) -> Option<&str> {
     (b.len() >= 7 && b[0] == b'X' && b[1].is_ascii_digit() && &tag[2..6] == "TERM").then(|| &tag[6..])
 }
 
+#[cfg(test)]
+thread_local! { static READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
+#[cfg(test)]
+pub(super) fn reads() -> u64 { READS.with(std::cell::Cell::get) }
+
 /// Lê o desenho.
 pub(super) fn read(doc: &document::Document) -> Snapshot {
+    read_contents(doc, true)
+}
+
+/// Referências cruzadas dependem de componentes, configurações e escadas;
+/// não precisam alocar fios/números nem resolver ligações de sinal.
+pub(super) fn read_xrefs(doc: &document::Document) -> Schematic {
+    read_contents(doc, false).schematic
+}
+
+fn read_contents(doc: &document::Document, include_wires: bool) -> Snapshot {
+    #[cfg(test)]
+    READS.with(|n| n.set(n.get() + 1));
     let mut snap = Snapshot::default();
     let mut settings = Settings::default();
     // Configurações primeiro: as camadas de fio decidem o que é uma linha.
@@ -150,7 +174,7 @@ pub(super) fn read(doc: &document::Document) -> Snapshot {
             }
         }
         match e {
-            EntityType::Line(l) if settings.is_wire_layer(&l.common.layer) => {
+            EntityType::Line(l) if include_wires && settings.is_wire_layer(&l.common.layer) => {
                 snap.schematic.wires.push(Wire {
                     key: l.common.handle.value(),
                     a: pt(&l.start),
@@ -167,6 +191,7 @@ pub(super) fn read(doc: &document::Document) -> Snapshot {
                     continue;
                 }
                 if name.starts_with("WD_WN") {
+                    if !include_wires { continue; }
                     let a = attributes(ins);
                     snap.wire_numbers.push(WireNumberRef {
                         handle: ins.common.handle,
@@ -177,7 +202,7 @@ pub(super) fn read(doc: &document::Document) -> Snapshot {
                     continue;
                 }
                 if name == DOT {
-                    snap.dots.push((ins.common.handle, pt(&ins.insert_point)));
+                    if include_wires { snap.dots.push((ins.common.handle, pt(&ins.insert_point))); }
                     continue;
                 }
                 if let Some(c) = component(ins, &settings) {
@@ -219,7 +244,7 @@ pub(super) fn read(doc: &document::Document) -> Snapshot {
         }
     }
     // As setas de sinal levam redes de uma origem até seus destinos.
-    super::signals::augment(doc, &mut snap);
+    if include_wires { super::signals::augment(doc, &mut snap); }
     snap
 }
 

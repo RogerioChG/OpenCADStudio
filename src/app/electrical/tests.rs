@@ -582,3 +582,6 @@ fn the_wire_report_lists_an_edited_unpinned_number() {
     let report = el::reports::Report::build(el::reports::ReportKind::WireFromTo, &s.schematic);
     assert_eq!(report.rows[0][0], s.wire_numbers[0].text);
 }
+
+#[path = "f06_bench.rs"]
+mod f06_bench;
