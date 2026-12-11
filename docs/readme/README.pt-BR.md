@@ -1,113 +1,81 @@
 <p align="center">
-  <a href="../../README.md">English</a> · <a href="README.bg.md">Български</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.cs.md">Čeština</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.fr.md">Français</a> · <a href="README.fi.md">Suomi</a> · <a href="README.de.md">Deutsch</a> · <a href="README.el.md">Ελληνικά</a> · <a href="README.hu.md">Magyar</a> · <a href="README.it.md">Italiano</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.lo.md">ລາວ</a> · <a href="README.pl.md">Polski</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.es.md">Español</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.hi.md">हिन्दी</a> · <a href="README.ar.md">العربية</a> · <a href="README.uz.md">Özbekça</a>
+  <a href="../../README.md">English</a> ·
+  <a href="README.pt-BR.md">Português (Brasil)</a>
 </p>
 
-<p align="center"><img src="../../assets/logo.svg" width="112" alt="Logotipo do Open CAD Studio"></p>
-<h1 align="center">Open CAD Studio</h1>
-<p align="center">Desenho 2D e modelagem 3D de código aberto para desktop e web, desenvolvido em Rust.</p>
+<p align="center"><img src="../../assets/logo.svg" width="112" alt="Logotipo do OpenCAD"></p>
+<h1 align="center">OpenCAD</h1>
+<p align="center">Desenho 2D e modelagem 3D de código aberto para o desktop, com abas de Elétrica e Mecânica. Desenvolvido em Rust.</p>
 
 <p align="center">
-  <a href="https://github.com/HakanSeven12/OpenCADStudio/releases/latest"><img alt="Versão mais recente" src="https://img.shields.io/github/v/release/HakanSeven12/OpenCADStudio"></a>
-  <a href="https://github.com/HakanSeven12/OpenCADStudio/releases"><img alt="Downloads das versões" src="https://img.shields.io/github/downloads/HakanSeven12/OpenCADStudio/total"></a>
-  <a href="https://github.com/HakanSeven12/OpenCADStudio/stargazers"><img alt="Estrelas no GitHub" src="https://img.shields.io/github/stars/HakanSeven12/OpenCADStudio"></a>
-  <a href="../../LICENSE"><img alt="Licença GPL-3.0" src="https://img.shields.io/github/license/HakanSeven12/OpenCADStudio"></a>
+  <a href="../../LICENSE"><img alt="Licença GPL-3.0" src="https://img.shields.io/github/license/RogerioChG/OpenCAD"></a>
 </p>
-
-<p align="center">
-  <a href="https://www.opencadstudio.com"><strong>Abrir o aplicativo web</strong></a> ·
-  <a href="https://github.com/HakanSeven12/OpenCADStudio/releases/latest"><strong>Baixar o aplicativo desktop</strong></a> ·
-  <a href="https://github.com/HakanSeven12/OpenCADStudio/discussions"><strong>Participar da discussão</strong></a>
-</p>
-
-<p align="center"><img src="../../site/workspace.png" alt="Área de trabalho do Open CAD Studio" width="100%"></p>
 
 ## Visão geral
 
-Open CAD Studio é um aplicativo multiplataforma para desenho técnico, trabalho com layouts e modelagem de sólidos. Ele lê e grava desenhos DWG e DXF nativamente, com um núcleo de edição compartilhado entre as versões desktop e web.
+O OpenCAD (OCD) é um aplicativo de CAD para desktop, voltado a desenho técnico, montagem de layouts e modelagem de sólidos. Ele lê e grava desenhos DWG e DXF de forma nativa e acrescenta duas abas de disciplina sobre o núcleo de CAD de uso geral:
 
-O projeto está em desenvolvimento ativo. Mantenha cópias de segurança de desenhos de produção importantes e relate problemas reproduzíveis pelo [GitHub Issues](https://github.com/HakanSeven12/OpenCADStudio/issues).
+- **Elétrica** — desenho de esquemas elétricos no estilo do AutoCAD Electrical: projetos, folhas, componentes, fios, diagramas ladder, referências cruzadas e relatórios.
+- **Mecânica** — ferramentas de desenho mecânico, com identidade de peças e lista de materiais.
+
+O OpenCAD é um fork do [OpenCADStudio](https://github.com/HakanSeven12/OpenCADStudio), de HakanSeven12; veja os [Créditos](#créditos).
+
+O projeto está em desenvolvimento ativo. Mantenha cópias de segurança dos desenhos importantes de produção e relate problemas reproduzíveis nas [Issues do GitHub](https://github.com/RogerioChG/OpenCAD/issues).
+
+## Plataformas
+
+- **Linux** — a plataforma suportada hoje (versões em AppImage e compilação a partir do código-fonte).
+- **Windows** — previsto para depois. Os arquivos de empacotamento ficam no repositório (`packaging/windows/`), mas ainda não há versão publicada.
 
 ## Destaques
 
 - **Fluxo de desenho nativo** — abra, edite, recupere e salve arquivos DWG e DXF sem serviço de conversão.
 - **Desenho 2D preciso** — linhas, polilinhas, curvas, splines, hachuras, snaps a objetos, rastreamento, camadas, blocos e referências externas.
-- **Ferramentas de documentação** — texto, cotas, chamadas, tolerâncias, tabelas, espaço do modelo, espaço do papel, viewports e estilos de plotagem.
-- **Modelagem 3D com kernel** — primitivas sólidas, extrusão, revolução, varredura, loft, operações booleanas e tesselação de entidades ACIS.
-- **Renderização por GPU** — viewports 2D e 3D aceleradas por `wgpu`, com câmeras ortográfica e em perspectiva.
-- **Fluxos extensíveis** — plugins nativos, scripts de comandos, conversão sem interface e API de automação JSON baseada em linhas.
-
-<p align="center"><img src="../../site/modeling.png" alt="Modelo 3D no Open CAD Studio" width="100%"></p>
+- **Ferramentas de documentação** — textos, cotas, linhas de chamada, tolerâncias, tabelas, espaço do modelo, espaço do papel, viewports e estilos de plotagem.
+- **Modelagem 3D com kernel** — sólidos primitivos, extrusão, revolução, varredura, loft, operações booleanas e tesselação de entidades ACIS.
+- **Renderização em GPU** — viewports 2D e 3D aceleradas pelo `wgpu`, com câmeras ortográfica e em perspectiva.
+- **Fluxos extensíveis** — plugins nativos, scripts de comandos, conversão sem interface e uma API de automação em JSON por linha.
 
 ## Fluxos de arquivos
 
 | Formato ou fluxo | Suporte |
 | --- | --- |
-| DWG | Leitura e gravação; destinos de salvamento versionados de R14 a 2018 |
-| DXF | Leitura e gravação; destinos de salvamento versionados de R14 a 2018 |
-| BAK / SV$ | Abertura de backups e arquivos de salvamento automático |
-| OBJ | Importação de malhas poligonais |
-| LandXML | Importação de pontos topográficos `CgPoint` |
-| STL | Exportação de dados de malha 3D |
-| STEP AP203 | Exportação de dados de malha 3D |
-| PDF | Plotagem de layouts e geometria selecionada no desktop |
-| CSV | Extração de dados de propriedades das entidades |
-| CTB / STB | Carregamento e edição de tabelas de estilos de plotagem |
+| DWG | Leitura e gravação; versões de gravação de R14 a 2018 |
+| DXF | Leitura e gravação; versões de gravação de R14 a 2018 |
+| BAK / SV$ | Abre cópias de segurança e arquivos de salvamento automático |
+| OBJ | Importa malhas de polígonos |
+| SVG / SVGZ | Importa formas vetoriais como bloco (`SVGIN` ou `IMPORT`) |
+| LandXML | Importa pontos de levantamento `CgPoint` |
+| STL | Exporta malhas 3D |
+| STEP AP203 / AP214 / AP242 | Importa sólidos B-rep; exporta sólidos como B-reps exatos |
+| PDF | Plota layouts e geometria selecionada |
+| CSV | Extrai dados de propriedades das entidades |
+| CTB / STB | Carrega e edita tabelas de estilos de plotagem |
 
-## Desktop ou web
+## Instalação (Linux)
 
-Use o [aplicativo web](https://www.opencadstudio.com) para acesso imediato, sem instalação. Os desenhos são selecionados pelo navegador e salvos como downloads locais.
-
-Use o aplicativo desktop para associações nativas de arquivos, miniaturas no gerenciador de arquivos, impressão do sistema, saída em PDF, plugins externos, scripts de comandos e automação sem interface. Há versões para Windows, Linux e macOS com Apple Silicon.
-
-## Instalação
-
-Baixe todos os pacotes atuais na [versão mais recente](https://github.com/HakanSeven12/OpenCADStudio/releases/latest).
-
-### Windows
-
-Escolha um destes pacotes x86-64 assinados:
-
-- `OpenCADStudio-*-windows-x86_64-installer.msi` — instalador recomendado com atalhos no menu Iniciar, associações DWG/DXF e miniaturas de desenhos.
-- `OpenCADStudio-*-windows-x86_64-portable.exe` — aplicativo independente; não requer instalação.
-
-### Linux
-
-Baixe o AppImage x86-64, torne-o executável e execute:
+Baixe o AppImage na [página de versões](https://github.com/RogerioChG/OpenCAD/releases), torne-o executável e execute:
 
 ```bash
 chmod +x OpenCADStudio-*-linux-x86_64.AppImage
 ./OpenCADStudio-*-linux-x86_64.AppImage
 ```
 
-### macOS
-
-O pacote publicado para macOS é compatível com Apple Silicon:
-
-1. Baixe `OpenCADStudio-*-macos-arm64.dmg`.
-2. Abra a imagem e arraste `OpenCADStudio.app` para **Applications**.
-3. Se o Gatekeeper bloquear a primeira abertura, autorize o aplicativo em **System Settings → Privacy & Security**.
-
-O aplicativo possui assinatura ad hoc, mas atualmente não é notarizado pela Apple.
+Se ainda não houver versão publicada, compile a partir do código-fonte, como descrito abaixo.
 
 ## Idiomas
 
-Open CAD Studio pode seguir o idioma do sistema ou usar um destes 23 idiomas de interface:
+A interface segue o idioma do sistema ou pode ser trocada nas configurações do aplicativo. Há dois idiomas: inglês e português do Brasil.
 
-> Árabe · Português do Brasil · Búlgaro · Tcheco · Holandês · Inglês · Finlandês · Francês · Alemão · Grego · Hindi · Húngaro · Italiano · Japonês · Coreano · Laosiano · Polonês · Russo · Chinês simplificado · Espanhol · Chinês tradicional · Turco · Vietnamita
-
-Altere o idioma nas configurações do aplicativo. A versão web também usa a localidade preferida do navegador quando **Sistema** está selecionado.
-
-## Compilar a partir do código-fonte
-
-### Desktop
+## Compilar a partir do código-fonte (Linux)
 
 Requisitos:
 
 - Git
 - Toolchain estável atual do Rust
-- Bibliotecas de desenvolvimento gráfico e de fontes da plataforma
+- Bibliotecas de desenvolvimento de gráficos e fontes
 
-No Ubuntu ou Debian, instale as dependências nativas:
+No Ubuntu ou Debian, instale as dependências nativas com:
 
 ```bash
 sudo apt update
@@ -116,47 +84,42 @@ sudo apt install libgl1-mesa-dev libx11-dev libxcursor-dev libxi-dev \
   libfreetype6-dev
 ```
 
-Depois compile:
+Depois compile e execute (os recursos de projeto da Elétrica exigem `--features electrical-project`):
 
 ```bash
-git clone https://github.com/HakanSeven12/OpenCADStudio.git
-cd OpenCADStudio
-cargo build --release --bin OpenCADStudio
+git clone https://github.com/RogerioChG/OpenCAD.git
+cd OpenCAD
+cargo build --release --features electrical-project --bin OpenCADStudio
+cargo run --release --features electrical-project --bin OpenCADStudio
 ```
 
-O binário resultante é gravado em `target/release/OpenCADStudio` (`OpenCADStudio.exe` no Windows).
+O binário fica em `target/release/OpenCADStudio`. O binário e as crates mantêm o nome `OpenCADStudio`, herdado do projeto original.
 
-### Web
-
-Instale uma vez o alvo WebAssembly e as ferramentas de compilação:
+Para gerar um executável local de teste (sem empacotar um AppImage), use o script auxiliar:
 
 ```bash
-rustup target add wasm32-unknown-unknown
-cargo install trunk wasm-bindgen-cli
+scripts/build-test-executable.sh [pasta-de-saida]
 ```
 
-Inicie o servidor de desenvolvimento:
-
-```bash
-trunk serve
-```
+Ele compila em modo release com o recurso `electrical-project` (mude com `OCD_FEATURES`) e grava `OpenCAD-teste`, mais um arquivo `.txt` com o commit, os recursos e o SHA-256, em `../dist` por padrão.
 
 ## Automação
 
-O binário desktop oferece conversão única e um servidor persistente sem interface:
+O binário oferece conversão de uma só vez, um servidor persistente sem interface e um endpoint MCP neutro de cliente para aplicativos de IA:
 
 ```bash
-OpenCADStudio --export input.dwg output.dxf
+OpenCADStudio --export entrada.dwg saida.dxf
+OpenCADStudio --export entrada-r12.dxf saida.dwg --target-version R14
 OpenCADStudio --serve
 OpenCADStudio --serve --port 4242
 OpenCADStudio --mcp
 ```
 
-O servidor troca um objeto JSON por linha pela entrada/saída padrão ou por um socket TCP local. Consulte o [guia de automação](../automation/README.md).
+O servidor de automação troca um objeto JSON por linha pela entrada/saída padrão ou por um socket TCP local. O endpoint MCP expõe o editor em execução pelas mesmas ferramentas a todo cliente compatível. Para conectar um cliente, configure-o para iniciar `OpenCADStudio --mcp`. Veja o [guia de controle por MCP](../automation/README.md).
 
 ## Plugins
 
-Plugins desktop são executados em processos separados e se comunicam com o host pela API de plugins versionada. A versão para navegador não carrega plugins nativos.
+Os plugins rodam em processos separados e se comunicam com o aplicativo pela API de plugins versionada.
 
 - [Arquitetura de plugins](../plugin-architecture.md)
 - [Modelo de plugin](../plugin-template/README.md)
@@ -169,28 +132,19 @@ Plugins desktop são executados em processos separados e se comunicam com o host
 - [Pipeline de tesselação](../tessellation.md)
 - [Política de segurança](../../SECURITY.md)
 
-## Como contribuir
+## Contribuição
 
-Relatos de erros, pull requests focados, traduções, melhorias na documentação e contribuições de plugins são bem-vindos.
+Relatos de erros, pull requests focados, traduções e melhorias na documentação são bem-vindos.
 
-- Pesquise as [issues](https://github.com/HakanSeven12/OpenCADStudio/issues) existentes antes de abrir um novo relato.
-- Use [Discussions](https://github.com/HakanSeven12/OpenCADStudio/discussions) para perguntas e ideias.
-- Relate vulnerabilidades em particular seguindo a [política de segurança](../../SECURITY.md).
+- Procure nas [issues](https://github.com/RogerioChG/OpenCAD/issues) antes de abrir um novo relato.
+- Relate vulnerabilidades em particular, seguindo a [política de segurança](../../SECURITY.md).
 
-## Crescimento do projeto
+As traduções do aplicativo ficam em `locales/*/opencadstudio.ftl`; os rótulos de origem são mapeados em `crates/ocs_base/src/locale_catalog.rs`. Depois de editar traduções, execute `python3 scripts/export-locales.py` e valide com `python3 scripts/test_locales.py` e `cargo test --lib i18n::tests`.
 
-<a href="https://github.com/HakanSeven12/OpenCADStudio/stargazers">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://www.opencadstudio.com/star-history-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://www.opencadstudio.com/star-history-light.svg">
-    <img alt="Estrelas e downloads de versões do Open CAD Studio" src="https://www.opencadstudio.com/star-history-light.svg">
-  </picture>
-</a>
+## Créditos
 
-## Apoie o projeto
-
-Se o Open CAD Studio ajuda no seu trabalho, apoie o desenvolvimento contínuo pelo [GitHub Sponsors](https://github.com/sponsors/HakanSeven12) ou [Patreon](https://www.patreon.com/HakanSeven12).
+O OpenCAD é um fork do [OpenCADStudio](https://github.com/HakanSeven12/OpenCADStudio), criado por HakanSeven12 e seus colaboradores. O núcleo de desenho, o suporte a DWG/DXF, o renderizador e a maior parte dos comandos vêm desse projeto. Obrigado aos autores originais.
 
 ## Licença
 
-Open CAD Studio é distribuído sob a [Licença Pública Geral GNU v3.0](../../LICENSE).
+O OpenCAD é distribuído sob a [Licença Pública Geral GNU v3.0](../../LICENSE), a mesma licença do projeto original.
