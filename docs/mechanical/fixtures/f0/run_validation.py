@@ -34,7 +34,6 @@ def sources(stage):
              repo / "crates/ocs_session/Cargo.toml", repo / "crates/ocs_io/Cargo.toml",
              repo / "crates/ocs_io/src/io/mod.rs", repo / "crates/ocs_save/src/lib.rs",
              *repo.glob("crates/ocs_save/src/legacy_dwg_units*.rs"),
-             *repo.glob("crates/ocs_web_worker/src/lib.rs"),
              repo / "crates/ocs_session/tests/mechanical_f0_io.rs",
              *repo.glob("crates/ocs_session/src/mechanical/*.rs"),
              *repo.glob("crates/ocs_mechanical/src/*.rs")]

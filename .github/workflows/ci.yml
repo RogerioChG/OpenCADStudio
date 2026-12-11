@@ -1,13 +1,12 @@
 name: Tests
 
 # Runs the workspace tests on every push to main and on every pull request,
-# on Linux and Windows; macOS runs on pushes to main only, since its 7 GB
-# runner swaps through the main crate's test build (#3059). A separate lint job
+# on Linux and Windows. A separate lint job
 # reports rustfmt and clippy results without blocking merges, a health job
 # reports code-health deltas, the architecture job blocks new upward layer
 # dependencies (docs/architecture/RULES.md), an audit job reports advisories
 # (informational: a new advisory upstream must not turn every pull request
-# red) and a scripts job runs the release and site check scripts.
+# red) and a scripts job runs the release and wiki check scripts.
 
 on:
   push:
@@ -54,10 +53,6 @@ jobs:
         env:
           LC_ALL: C
         run: cargo test --workspace --locked
-
-      - name: Runner memory (macOS)
-        if: always() && runner.os == 'macOS'
-        run: sysctl hw.memsize vm.swapusage
 
   lint:
     name: lint
