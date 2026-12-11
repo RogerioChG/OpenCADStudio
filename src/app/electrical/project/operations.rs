@@ -73,10 +73,13 @@ impl OpenCADStudio {
     }
     "AENEWSHEET"=>{
      let id=match project::guid(){Ok(id)=>id,Err(error)=>{self.el_error(error);return Task::none();}};
-     let sheet=Sheet{id:id.clone(),path:format!("sheets/{id}.dwg"),number:text("number"),drawing:String::new(),description:text("description"),folder:text("folder"),section:String::new(),subsection:String::new(),overrides:Default::default()};
+     let sheet=Sheet{id:id.clone(),path:format!("sheets/{id}.dwg"),number:text("number"),drawing:String::new(),description:text("description"),folder:text("folder").trim().into(),section:String::new(),subsection:String::new(),overrides:Default::default()};
      let template=text("template");
      self.project_task(async move {
-      let mut next=session.manifest.clone();next.sheets.push(sheet.clone());next.validate()?;
+      let mut next=session.manifest.clone();
+      // A pasta lógica nasce junto com a folha, sem exigir um cadastro prévio.
+      if !sheet.folder.is_empty()&&!next.folders.contains(&sheet.folder){next.folders.push(sheet.folder.clone());}
+      next.sheets.push(sheet.clone());next.validate()?;
       let mut doc=if template.trim().is_empty(){document::Document::new()}else{
        crate::io::load_file(std::path::Path::new(&template))?
       };
