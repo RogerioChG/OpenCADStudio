@@ -321,7 +321,7 @@ mod tests {
     use crate::app::electrical::Request;
     use crate::app::Message;
     use crate::ui::command_line::CommandLineMsg;
-    use crate::ui::messages::HistoryMsg;
+    use crate::ui::messages::{HistoryMsg, TabMsg};
     use el::geom::p;
 
     fn type_line(app: &mut OpenCADStudio, text: &str) {
@@ -533,8 +533,12 @@ mod tests {
         add_wires(&mut app, a, &[(p(0.0, 0.0), p(10.0, 0.0))]);
         let a_id = app.tabs[a].id;
         let builds = app.tabs[a].electrical.connectivity.borrow().builds;
-        let _ = app.automation_op(r#"{"op":"new"}"#);
-        let b = app.active_tab;
+        // O op de automação new substitui a aba atual; o teste precisa de
+        // dois documentos independentes e das mensagens reais de troca.
+        app.push_test_document();
+        let b = app.tabs.len() - 1;
+        assert_ne!(app.tabs[b].id, a_id);
+        let _ = app.update(Message::Tab(TabMsg::Switch(b)));
         let _ = app.electrical_snapshot(b);
         add_wires(
             &mut app,
@@ -543,6 +547,10 @@ mod tests {
         );
         assert_incremental(&app, a);
         assert_incremental(&app, b);
+        let _ = app.update(Message::Tab(TabMsg::Switch(a)));
+        assert_eq!(app.electrical_snapshot(a).schematic.wires.len(), 1);
+        let _ = app.update(Message::Tab(TabMsg::Switch(b)));
+        assert_eq!(app.electrical_snapshot(b).schematic.wires.len(), 2);
         app.tabs.swap(a, b);
         app.active_tab = b;
         assert_eq!(app.tabs[b].id, a_id);
