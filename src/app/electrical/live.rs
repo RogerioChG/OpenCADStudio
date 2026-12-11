@@ -239,7 +239,7 @@ fn observe(app: &mut OpenCADStudio, delta: &CommitDelta) {
     if cfg!(test) || log::log_enabled!(log::Level::Debug) {
         let doc = &tab.scene.session.document;
         let now = |h: &Handle| doc.get_entity(*h).is_some_and(is_electrical);
-        let then = |h: &Handle| delta.before(*h).is_some_and(is_electrical);
+        let then = |h: &Handle| delta.before(*h).is_some_and(|e| is_electrical(e));
         let added: Vec<_> = delta.added.iter().copied().filter(now).collect();
         let modified: Vec<_> = delta
             .modified
