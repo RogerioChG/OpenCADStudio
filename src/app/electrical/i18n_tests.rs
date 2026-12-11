@@ -19,7 +19,6 @@ use std::path::{Path, PathBuf};
 /// Literais legítimos fora do catálogo: (texto, motivo).
 const ALLOWED: &[(&str, &str)] = &[
     ("Continuous", "nome de tipo de linha gravado no DWG"),
-    (" (tables changed too)", "só vai para o log"),
     (
         "Simulated interruption: {phase}",
         "só existe nos testes (cfg(test))",
@@ -90,8 +89,12 @@ fn sources(dir: &str, prefix: &str) -> Vec<PathBuf> {
     walk(&root().join(dir), &mut out);
     out.retain(|p| {
         let name = p.file_name().unwrap().to_string_lossy();
-        // `independent_*.rs` entram por include! em project/tests.rs.
-        name.starts_with(prefix) && !name.contains("test") && !name.starts_with("independent_")
+        // `independent_*.rs` entram por include! em project/tests.rs; `*_bench.rs`
+        // são medições ignoradas, incluídas por `#[path]` nos testes.
+        name.starts_with(prefix)
+            && !name.contains("test")
+            && !name.contains("bench")
+            && !name.starts_with("independent_")
     });
     out.sort();
     out
