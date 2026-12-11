@@ -1,6 +1,6 @@
-//! Author-created MEC-001 fixtures. These exercise the session and document's
-//! real mutation recorder; the small replay helper is the host's snapshot
-//! protocol, not a second mechanical implementation.
+//! Fixtures MEC-001 criadas pelo autor. Elas exercitam o gravador de mutações
+//! real da sessão e do documento; o pequeno auxiliar de reaplicação do histórico é o
+//! protocolo de instantâneo do hospedeiro, não uma segunda implementação mecânica.
 #[path = "../../../docs/mechanical/fixtures/f0/fixture.rs"]
 mod codec_fixture;
 
@@ -196,7 +196,7 @@ fn second_view_is_one_physical_occurrence_and_can_be_cancelled() {
     });
     assert_eq!(mec::bom(&session).unwrap()[0].quantity, 1);
     assert_eq!(model(&session).views.len(), 2);
-    step.replay(&mut session); // host cancellation uses the same complete snapshot
+    step.replay(&mut session); // o cancelamento pelo hospedeiro usa o mesmo instantâneo completo
     assert_eq!(session.document, before);
     assert_eq!(model(&session).views.len(), 1);
 }
@@ -494,8 +494,8 @@ fn semantic_intra_document_copy_remaps_every_projection_and_is_one_history_step(
     assert!(mec::audit(&session).unwrap().is_empty());
 }
 
-/// A genuinely new BOM row receives default formatting and enough height for
-/// its wrapped content. Retained authorial rows are checked separately below.
+/// Uma linha de BOM realmente nova recebe a formatação padrão e altura
+/// suficiente para seu conteúdo com quebra de linha. Linhas de autoria preservadas são verificadas à parte abaixo.
 fn fresh_copied_row_height(table: &document::entities::Table, doc: &Document, row: usize) -> f64 {
     assert!(table.columns.iter().all(|column| column.width == 25.0));
     assert_eq!(table.base_style.as_ref().unwrap().text_height, 2.5);
@@ -511,8 +511,8 @@ fn fresh_copied_row_height(table: &document::entities::Table, doc: &Document, ro
     assert!(height > 6.0, "the unchanged long material needs wrapping");
     assert_ne!(height, 13.0, "new row must not inherit source height");
     assert_ne!(height, 9.0, "new row must not inherit destination height");
-    // Independently inspect tessellated glyph quads (including atlas padding),
-    // rather than only the authoring layout helper. Keep effective styles/widths.
+    // Inspeciona de forma independente os quads de glifos tesselados (incluindo o
+    // espaçamento interno do atlas (padding)), em vez de só o auxiliar de layout. Mantém estilos/larguras efetivos.
     for column in 0..7 {
         let label = table.cell_text(row, column).unwrap_or_default();
         if label.is_empty() {
@@ -694,7 +694,7 @@ fn cross_document_same_code_with_different_description_is_not_definition_identit
         model(&target).occurrences[0].definition_id,
         model(&target).occurrences[1].definition_id
     );
-    assert_eq!(mec::bom(&target).unwrap()[0].quantity, 2); // grouping policy is separate from definition identity
+    assert_eq!(mec::bom(&target).unwrap()[0].quantity, 2); // a política de agrupamento é separada da identidade da definição
 }
 
 #[test]
@@ -752,8 +752,8 @@ fn semantic_copy_late_marker_failure_discards_staged_geometry_and_metadata() {
     use document::objects::{ObjectType, XRecordValue};
     let (source, source_id, _, _, _, _) = fixture();
     let (mut target, _, reference, _, _, _) = fixture();
-    // An authored, valid imported model at the marker's largest representable
-    // ID. The next occurrence fits the domain's u64 but not its Int64 marker.
+    // Um modelo importado válido, criado pelo autor, no maior ID representável
+    // pelo marcador. A próxima ocorrência cabe no u64 do domínio, mas não no marcador Int64.
     let huge = mec::OccurrenceId(i64::MAX as u64);
     let mut state = model(&target);
     state.occurrences[0].id = huge;
@@ -1042,8 +1042,8 @@ fn composed_semantic_copy_undo_redo_then_two_dwg_dxf_ac1032_reopens() {
 
     let (mut session, original_id, reference, view, table, balloon) = fixture();
     session.document.version = DxfVersion::AC1032;
-    // Author-created, nondegenerate geometry: a 40 mm front and 8 mm side view
-    // represent one physical occurrence. No commercial CAD content is used.
+    // Geometria não degenerada criada pelo autor: uma vista frontal de 40 mm e
+    // uma lateral de 8 mm representam uma ocorrência física. Nenhum conteúdo CAD comercial é usado.
     for (handle, start, end) in [
         (reference, [0.0, 0.0, 0.0], [40.0, 0.0, 0.0]),
         (view, [60.0, 0.0, 0.0], [60.0, 8.0, 0.0]),
@@ -1209,8 +1209,8 @@ fn composed_semantic_copy_undo_redo_then_two_dwg_dxf_ac1032_reopens() {
     let identity_map: Vec<_> = copied.handle_map.iter().map(|(source, destination)| serde_json::json!({"source":source.value(), "copy":destination.value()})).collect();
     codec_fixture::retain("composed-ac1032-handle-map.json", &serde_json::to_vec_pretty(&serde_json::json!({"original_occurrence":original_id,"copied_occurrence":copied.occurrence_id,"map":identity_map})).unwrap());
 
-    // One evolving post-redo document: DWG -> DXF -> DWG -> DXF. Each codec is
-    // written and reopened twice. Cache invalidation forces actual encoding.
+    // Um documento que evolui após o refazer: DWG -> DXF -> DWG -> DXF. Cada
+    // codec é gravado e reaberto duas vezes. A invalidação do cache força a codificação real.
     for (name, pass, format) in [
         ("dwg", 1, &Dwg as &dyn Format),
         ("dxf", 1, &Dxf),

@@ -1,7 +1,7 @@
-// PREPARED ONLY: no compilation/execution. Included in project::tests.
-// Public dialog contract confirmed by coordinator: start overrides sequential
-// numbering only; it must not change TAGMODE/WIREMODE. Internal wrappers are
-// deliberately NOT used as the operation under test.
+// SÓ PREPARADO: sem compilação/execução. Incluído em project::tests.
+// Contrato público do diálogo confirmado pelo coordenador: o início sobrepõe só a
+// numeração sequencial; não pode mudar TAGMODE/WIREMODE. Os wrappers internos
+// propositalmente NÃO são usados como a operação sob teste.
 
 fn fm_add_parent(app: &mut OpenCADStudio, symbol: &str, at: ocs_electrical::geom::P2, old_tag: &str) {
     let session = app.palettes.electrical.project.session.as_ref().unwrap().clone();
@@ -28,7 +28,7 @@ fn fm_effective_snapshot(app: &OpenCADStudio) -> (Document, drawing::Snapshot) {
     let session = app.palettes.electrical.project.session.as_ref().unwrap();
     let doc = saved_document(session, 0);
     let mut snapshot = drawing::read(&doc);
-    // Independent oracle uses current manifest inheritance, NOT stale WD_M.
+    // O oráculo independente usa a herança atual do manifesto, NÃO o WD_M obsoleto.
     let values = session.manifest.effective(&session.manifest.sheets[0]);
     snapshot.schematic.settings = ocs_electrical::settings::Settings::from_pairs(values.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     (doc, snapshot)
@@ -64,9 +64,9 @@ fn fm_expected_tags(doc: &Document, snapshot: &drawing::Snapshot, start: u32, re
     let mut out = BTreeMap::new();
     for c in snapshot.schematic.components.iter().filter(|c| c.role == ocs_electrical::symbols::Role::Parent) {
         assert!(!snapshot.fixed_tags.get(&c.key).copied().unwrap_or(false), "these fixtures do not impose fixed-tag policy");
-        // The engine starts sequential families at1. Represent the confirmed
-        // UI start override by reserving lower numbers of THIS family only.
-        // R fallback tests use start1, avoiding an unstated fallback override.
+        // O motor começa as famílias sequenciais em 1. Representa a sobreposição de
+        // início confirmada na interface reservando números menores SÓ DESTA família.
+        // Os testes da alternativa sequencial (fallback) do modo R usam início 1, evitando substituir essa alternativa sem previsão no contrato.
         if settings.tag_mode == ocs_electrical::settings::TagMode::Sequential {
             for n in 1..start { taken.insert(settings.expand(&settings.tag_format, &c.family, &n.to_string()).to_ascii_uppercase()); }
         }
@@ -127,7 +127,7 @@ fn f16_modes_ui_s_tags_allocate_per_family_from_explicit_start() {
     assert_eq!(families.len(), 2, "different family precondition");
     let reserved = expected.schematic.settings.expand(&expected.schematic.settings.tag_format,
         &expected.schematic.components[0].family, "7");
-    // Reserve a real unplaced function through its public form before update.
+    // Reserva uma função real não posicionada pelo seu formulário público antes da atualização.
     let task = app.project_command("AEPLANFUNCTION", ""); drive(&mut app, task);
     let form = app.palettes.electrical.project.state.form.as_mut().unwrap();
     form.fields.iter_mut().find(|f| f.key == "tag").unwrap().value = reserved.clone();
@@ -177,7 +177,7 @@ fn f16_modes_ui_s_wires_use_start_override_and_effective_increment() {
     let (_, mut expected) = fm_effective_snapshot(&app);
     assert_eq!(expected.schematic.settings.wire_mode, ocs_electrical::settings::WireMode::Sequential);
     assert_eq!(expected.schematic.settings.wire_increment, 3);
-    expected.schematic.settings.wire_start = 7; // confirmed public UI override
+    expected.schematic.settings.wire_start = 7; // sobreposição pública confirmada na interface
     fm_submit_ui(&mut app, false, true, 7, None);
     let values = fm_assert_wire_numbers(&app, &expected);
     assert!(values.contains(&"7".into())); assert!(values.contains(&"10".into()));

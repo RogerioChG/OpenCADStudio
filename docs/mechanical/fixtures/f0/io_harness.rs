@@ -1,7 +1,7 @@
-//! Combined consumer of ocs_io and ocs_session outside the dependency graph.
-//! See run_real_io.py. This deliberately adds no ocs_io dependency to session.
-// ocs_io publicly re-exports these exact model paths. Give the shared fixture
-// the same facade name as the native session tests, without changing manifests.
+//! Consumidor combinado de ocs_io e ocs_session fora do grafo de dependências.
+//! Veja run_real_io.py. Isto propositalmente não acrescenta dependência de ocs_io à sessão.
+// ocs_io reexporta publicamente exatamente estes caminhos do modelo. Dá à fixture
+// compartilhada o mesmo nome de fachada dos testes nativos da sessão, sem mudar manifestos.
 extern crate ocs_io as ocs_model;
 #[path = "fixture.rs"]
 mod fixture;
@@ -12,7 +12,7 @@ fn real_io_two_rewrites_selected_c2_versions() {
     let mut cases = 0;
     for (label, version) in fixture::VERSIONS {
         for extension in ["dwg", "dxf"] {
-            // Native DWG R14 unit loss is diagnosed by its own test below.
+            // A perda de unidade do DWG R14 nativo é diagnosticada pelo próprio teste abaixo.
             if extension == "dwg" && version == document::DxfVersion::AC1014 {
                 continue;
             }
@@ -138,8 +138,8 @@ fn real_io_raw_legacy_r14_without_units_record_and_metric_guard() {
             .get("OCS_HEADER_INSUNITS")
             .is_none());
         fixture::clear_entity_cache(&mut document);
-        // Legacy input must not inject the units adapter's compatibility
-        // record through save_to_bytes. Its positive proof is a separate task.
+        // Uma entrada legada não pode injetar o registro de compatibilidade do
+        // adaptador de unidades por save_to_bytes. Sua prova positiva é uma tarefa separada.
         let bytes = document::Dwg.write(&document).unwrap().0;
         assert_eq!(&bytes[..6], b"AC1014");
         let name = format!("real-io-raw-legacy-r14-without-units-record-pass{pass}.dwg");

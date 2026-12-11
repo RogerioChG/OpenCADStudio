@@ -1,28 +1,28 @@
-//! The drawing's electrical settings — AutoCAD Electrical keeps them in the
-//! invisible `WD_M` block's attributes; here they are a flat KEY=VALUE list
-//! the host stores on the drawing (see `record`).
+//! As configurações elétricas do desenho — o AutoCAD Electrical as guarda nos
+//! atributos do bloco invisível `WD_M`; aqui elas são uma lista plana KEY=VALUE
+//! que o hospedeiro armazena no desenho (veja `record`).
 
 use std::fmt::Write as _;
 
-/// How component tags are numbered.
+/// Como as tags de componente são numeradas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TagMode {
-    /// From the line reference the component sits on (`CR105`).
+    /// A partir da referência de linha em que o componente está (`CR105`).
     LineRef,
-    /// A running number per family (`CR1`, `CR2`, ...).
+    /// Um número sequencial por família (`CR1`, `CR2`, ...).
     Sequential,
 }
 
-/// How wire numbers are numbered.
+/// Como os números de fio são numerados.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WireMode {
-    /// From the line reference of the wire's start (`105`, `105A`).
+    /// A partir da referência de linha do início do fio (`105`, `105A`).
     LineRef,
-    /// A running number (`1`, `2`, ...).
+    /// Um número sequencial (`1`, `2`, ...).
     Sequential,
 }
 
-/// Where a wire number is placed relative to its wire.
+/// Onde o número de fio é posicionado em relação ao seu fio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WirePlacement {
     Above,
@@ -30,63 +30,63 @@ pub enum WirePlacement {
     Below,
 }
 
-/// The symbol standard the icon menu offers.
+/// O padrão de símbolos que o menu de ícones oferece.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Standard {
     Iec,
     Jic,
 }
 
-/// Drawing properties + project defaults (ACADE's Drawing Properties dialog
-/// and `WD_M` block).
+/// Propriedades do desenho + padrões do projeto (a caixa de diálogo Propriedades
+/// do desenho do ACADE e o bloco `WD_M`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
-    // ── Drawing ─────────────────────────────────────────────────────────
-    /// Sheet value, `%S` in formats.
+    // ── Desenho ─────────────────────────────────────────────────────────
+    /// Valor da folha, `%S` nos formatos.
     pub sheet: String,
-    /// Drawing number, `%D` in formats.
+    /// Número do desenho, `%D` nos formatos.
     pub drawing: String,
-    /// IEC installation, `%I`.
+    /// Instalação IEC, `%I`.
     pub installation: String,
-    /// IEC location, `%L`.
+    /// Localização IEC, `%L`.
     pub location: String,
     pub standard: Standard,
-    // ── Ladder defaults ────────────────────────────────────────────────
-    /// Distance between rungs.
+    // ── Padrões da escada ──────────────────────────────────────────────
+    /// Distância entre degraus.
     pub rung_spacing: f64,
-    /// Distance between the two rails.
+    /// Distância entre os dois trilhos.
     pub ladder_width: f64,
     pub rungs: u32,
-    /// The first line reference number.
+    /// O primeiro número de referência de linha.
     pub first_ref: u32,
-    /// Increment between consecutive line references.
+    /// Incremento entre referências de linha consecutivas.
     pub ref_increment: u32,
-    /// Draw the rung lines when a ladder is inserted.
+    /// Desenha as linhas dos degraus quando uma escada é inserida.
     pub draw_rungs: bool,
-    // ── Components ─────────────────────────────────────────────────────
+    // ── Componentes ────────────────────────────────────────────────────
     pub tag_mode: TagMode,
-    /// `%F` family, `%N` number (sequential or line reference), `%S`, `%D`,
-    /// `%I`, `%L`. Must contain `%N`.
+    /// `%F` família, `%N` número (sequencial ou referência de linha), `%S`, `%D`,
+    /// `%I`, `%L`. Precisa conter `%N`.
     pub tag_format: String,
-    /// Suffixes appended when two components of one family share a line
-    /// reference.
+    /// Sufixos acrescentados quando dois componentes de uma família compartilham
+    /// uma referência de linha.
     pub tag_suffixes: Vec<String>,
-    /// Scale applied to every inserted symbol.
+    /// Escala aplicada a todo símbolo inserido.
     pub symbol_scale: f64,
-    // ── Wires ──────────────────────────────────────────────────────────
+    // ── Fios ───────────────────────────────────────────────────────────
     pub wire_mode: WireMode,
-    /// `%N` the number, `%S`, `%D`.
+    /// `%N` o número, `%S`, `%D`.
     pub wire_format: String,
     pub wire_start: u32,
     pub wire_increment: u32,
     pub wire_suffixes: Vec<String>,
     pub wire_placement: WirePlacement,
-    /// Layers whose lines are wires (`WIRELAYS`).
+    /// Camadas cujas linhas são fios (`WIRELAYS`).
     pub wire_layers: Vec<String>,
-    // ── Cross-references ───────────────────────────────────────────────
-    /// `%N` the line reference of the related component, `%S` its sheet.
+    // ── Referências cruzadas ───────────────────────────────────────────
+    /// `%N` a referência de linha do componente relacionado, `%S` a sua folha.
     pub xref_format: String,
-    // ── Text ───────────────────────────────────────────────────────────
+    // ── Texto ──────────────────────────────────────────────────────────
     pub text_height: f64,
 }
 
@@ -136,9 +136,9 @@ fn yes(b: bool) -> &'static str {
 }
 
 impl Settings {
-    /// The settings as `(attribute, value)` pairs, named as AutoCAD
-    /// Electrical's `WD_M` block attributes where one exists (`OCS_*` for
-    /// the ones it lacks), so a drawing's settings read both ways.
+    /// As configurações como pares `(attribute, value)`, nomeados como os
+    /// atributos do bloco `WD_M` do AutoCAD Electrical quando existe um (`OCS_*`
+    /// para os que ele não tem), para que as configurações de um desenho sejam lidas nos dois sentidos.
     pub fn to_pairs(&self) -> Vec<(String, String)> {
         let v: Vec<(&str, String)> = vec![
             ("SHEET", self.sheet.clone()),
@@ -177,19 +177,19 @@ impl Settings {
         v.into_iter().map(|(k, val)| (k.to_string(), val)).collect()
     }
 
-    /// Settings read back from `pairs`; unknown keys are ignored, missing
-    /// ones keep their defaults.
+    /// Configurações lidas de volta de `pairs`; chaves desconhecidas são
+    /// ignoradas, as ausentes mantêm seus padrões.
     pub fn from_pairs<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> Settings {
         let mut s = Settings::default();
         for (k, v) in pairs {
-            // A bad value leaves the default: a drawing never fails to open
-            // over its electrical settings.
+            // Um valor inválido deixa o padrão: um desenho nunca deixa de abrir
+            // por causa das suas configurações elétricas.
             let _ = s.set(k, v);
         }
         s
     }
 
-    /// Change one setting by key. Errors name what was wrong.
+    /// Muda uma configuração pela chave. Os erros dizem o que estava errado.
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
         let value = value.trim();
         let num = |v: &str| v.parse::<f64>().ok().filter(|n| n.is_finite() && *n > 0.0).ok_or_else(|| format!("{key}: a positive number is expected, got '{v}'"));
@@ -263,12 +263,12 @@ impl Settings {
         Ok(())
     }
 
-    /// Whether lines on `layer` are wires.
+    /// Se as linhas na camada `layer` são fios.
     pub fn is_wire_layer(&self, layer: &str) -> bool {
         self.wire_layers.iter().any(|l| crate::wildcard(l, layer))
     }
 
-    /// A readable listing for the command line.
+    /// Uma listagem legível para a linha de comando.
     pub fn describe(&self) -> String {
         let mut out = String::new();
         for (k, v) in self.to_pairs() {
@@ -277,8 +277,8 @@ impl Settings {
         out
     }
 
-    /// Expand a tag/wire format: `%N` number, `%F` family, `%S` sheet, `%D`
-    /// drawing, `%I` installation, `%L` location.
+    /// Expande um formato de tag/fio: `%N` número, `%F` família, `%S` folha,
+    /// `%D` desenho, `%I` instalação, `%L` localização.
     pub fn expand(&self, format: &str, family: &str, number: &str) -> String {
         format
             .replace("%F", family)
@@ -290,7 +290,7 @@ impl Settings {
     }
 }
 
-/// A number without trailing zeros.
+/// Um número sem zeros à direita.
 pub fn fmt_num(n: f64) -> String {
     let s = format!("{n:.6}");
     let s = s.trim_end_matches('0').trim_end_matches('.');

@@ -1,4 +1,4 @@
-//! Plan numbering across the complete project before publishing any task.
+//! Planeja a numeração em todo o projeto antes de publicar qualquer tarefa.
 use super::{drawings, super::drawing};
 use document::{EntityType, Handle};
 use ocs_electrical::{ladder::Ladder, record::Record, signals::{Arrow,SignalKind}, settings::{Settings,TagMode,WireMode}};
@@ -19,7 +19,7 @@ pub(super) fn ladders(docs: &mut [drawings::SheetDocument], first: u32, incremen
                 parts.push((handle, record));
             } else { groups.push((identity, slot.instance, vec![(handle, record)])); }
         }
-        // Stable CAD order within the manifest's sheet order.
+        // Ordem CAD estável dentro da ordem de folhas do manifesto.
         groups.sort_by_key(|(_, _, parts)| parts.iter().map(|(h, _)| h.value()).min().unwrap_or(0));
         for (record, _, parts) in groups {
             let ladder = Ladder::from_record(&record).ok_or_else(|| crate::t!("Invalid ladder record in project drawing").into_owned())?;
@@ -37,7 +37,7 @@ pub(super) fn ladders(docs: &mut [drawings::SheetDocument], first: u32, incremen
                     if rung >= ladder.rungs { return Err(crate::t!("Ladder reference text disagrees with its record").into_owned()); }
                     text.value = (first + rung * increment).to_string();
                 }
-                // Keep GUID, authored fields, names and geometry unchanged.
+                // Mantém inalterados o GUID, os campos do autor, os nomes e a geometria.
                 record.set("REF", first.to_string()); record.set("INC", increment.to_string());
                 drawing::set_record(entity, &record);
             }
@@ -56,9 +56,9 @@ fn root(parent: &mut [usize], mut i: usize) -> usize {
     while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i]; } i
 }
 
-/// Reserve every fixed value first, including networks on later sheets.
-/// Signal codes join networks transitively; different potentials cannot
-/// claim the same number, even when both numbers were authored as fixed.
+/// Reserva primeiro todo valor fixo, incluindo redes em folhas posteriores.
+/// Códigos de sinal unem redes transitivamente; potenciais diferentes não podem
+/// reivindicar o mesmo número, mesmo quando os dois números foram definidos como fixos pelo autor.
 pub(super) fn wires(snapshots: &[drawing::Snapshot], arrows: &[(usize, Arrow)], start: u32) -> Result<WirePlan, String> {
     plan_wires(snapshots,arrows,start,false)
 }
@@ -67,8 +67,8 @@ pub(super) fn wires_inherited(snapshots: &[drawing::Snapshot], arrows: &[(usize,
     plan_wires(snapshots,arrows,start,true)
 }
 
-/// The public operation honors the effective tag mode. Sequential starts are
-/// tracked per expanded family/format; R allocation uses the engine verbatim.
+/// A operação pública respeita o modo de tag efetivo. Inícios sequenciais são
+/// acompanhados por família/formato expandido; a alocação R usa o motor literalmente.
 pub(super) fn tag(settings:&Settings,family:&str,reference:Option<u32>,taken:&std::collections::HashSet<String>,start:u32,counters:&mut HashMap<(String,String),Option<u32>>)->Result<String,String>{
     if settings.tag_mode==TagMode::LineRef{return Ok(ocs_electrical::tags::allocate(settings,family,reference,taken));}
     let key=(settings.tag_format.clone(),settings.expand(&settings.tag_format,family,"").to_ascii_uppercase());
@@ -93,7 +93,7 @@ fn plan_wires(snapshots: &[drawing::Snapshot], arrows: &[(usize, Arrow)], start:
             let numbered=snapshot.schematic.numbered(net);
             if !numbered&&fixed.is_empty(){continue;}
             let attached=arrows.iter().enumerate().filter(|(_, (i,a))|numbered&&*i==sheet&&!a.code.trim().is_empty()&&contains(a.at)).map(|(i,_)|i).collect();
-            // Fixed values remain reservations even on non-allocated wires.
+            // Valores fixos continuam reservas mesmo em fios não alocados.
             nets.push(Net { sheet, index, fixed, arrows:attached, allocate:numbered&&(inherited||!net.pins.is_empty()),anchor:snapshot.schematic.anchor(net) });
         }
     }
@@ -112,7 +112,7 @@ fn plan_wires(snapshots: &[drawing::Snapshot], arrows: &[(usize, Arrow)], start:
                 let from=root(&mut parent,source);let to=root(&mut parent,dest);parent[to]=from;
             }}
         }
-        // Unmatched destinations are not electrical links (engine contract).
+        // Destinos sem correspondência não são ligações elétricas (contrato do motor).
     }
     let mut assigned = HashMap::<usize, String>::new();
     let mut reserved = HashMap::<String, usize>::new();

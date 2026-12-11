@@ -1,8 +1,8 @@
-//! Portable mechanical identity and flat BOM rules.
+//! Identidade mecânica portável e regras de lista de materiais (BOM) plana.
 //!
-//! This crate owns no CAD geometry, IO, UI, clock or global state. Entity IDs
-//! are opaque handles supplied by the adapter. Profiles are authoring defaults,
-//! not claims of compliance with a published standard.
+//! Este crate não tem geometria CAD, E/S, interface, relógio nem estado global.
+//! Os IDs de entidade são identificadores opacos fornecidos pelo adaptador. Os perfis são
+//! padrões de autoria, não alegações de conformidade com uma norma publicada.
 
 mod audit;
 mod document;

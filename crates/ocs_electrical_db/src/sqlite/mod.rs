@@ -1,15 +1,15 @@
-//! SQLite stores: native files on desktop, OPFS files on WebAssembly.
+//! Armazenamentos SQLite: arquivos nativos no desktop, arquivos OPFS no WebAssembly.
 //!
-//! - [`SqliteLogicalStore`] and [`SqliteCatalogStore`] are permanent: `open`
-//!   never creates a file, migrations back up first and roll back on
-//!   failure (see [`migrate`]).
-//! - [`SqliteIndexStore`] is derived: `open` creates it when absent and
-//!   resets it when its schema version differs; it reports
-//!   [`crate::IndexState::Empty`] until rebuilt.
+//! - [`SqliteLogicalStore`] e [`SqliteCatalogStore`] são permanentes: `open`
+//!   nunca cria um arquivo, as migrações fazem cópia de segurança antes e
+//!   revertem em caso de falha (veja o módulo interno `migrate`).
+//! - [`SqliteIndexStore`] é derivado: `open` o cria quando ausente e o
+//!   reinicia quando sua versão de esquema difere; ele informa
+//!   [`crate::IndexState::Empty`] até ser reconstruído.
 //!
-//! Files use SQLite's default rollback journal, so a closed database is a
-//! single self-contained file. Copies for backups and project ZIPs go through
-//! `backup_to` (`VACUUM INTO`), never through copying a file in use.
+//! Os arquivos usam o journal de rollback padrão do SQLite, então um banco
+//! fechado é um único arquivo autocontido. Cópias para backups e ZIPs de
+//! projeto passam por `backup_to` (`VACUUM INTO`), nunca pela cópia de um arquivo em uso.
 
 mod catalog;
 pub(crate) mod files;
@@ -42,7 +42,7 @@ impl FromSql for Guid {
     }
 }
 
-/// Reads a JSON text column.
+/// Lê uma coluna de texto JSON.
 pub(crate) fn json_column<T: DeserializeOwned>(row: &Row<'_>, index: usize) -> rusqlite::Result<T> {
     let text: String = row.get(index)?;
     serde_json::from_str(&text).map_err(|error| {
@@ -50,7 +50,7 @@ pub(crate) fn json_column<T: DeserializeOwned>(row: &Row<'_>, index: usize) -> r
     })
 }
 
-/// Reads a text column through a parser of a closed set of values.
+/// Lê uma coluna de texto por meio de um analisador de um conjunto fechado de valores.
 pub(crate) fn enum_column<T>(
     row: &Row<'_>,
     index: usize,
@@ -66,8 +66,8 @@ pub(crate) fn enum_column<T>(
     })
 }
 
-/// Serializes a value for a JSON text column.
+/// Serializa um valor para uma coluna de texto JSON.
 pub(crate) fn to_json<T: Serialize>(value: &T) -> String {
-    // Maps of strings and lists of GUIDs always serialize.
+    // Mapas de strings e listas de GUIDs sempre serializam.
     serde_json::to_string(value).unwrap_or_default()
 }

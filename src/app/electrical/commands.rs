@@ -1,5 +1,5 @@
-//! The interactive side of the Electrical tab: dialogs, point and object
-//! picks, previews. Each command ends by queueing a [`Request`].
+//! O lado interativo da guia Elétrica: caixas de diálogo, seleção de pontos e
+//! objetos, pré-visualizações. Cada comando termina enfileirando um [`Request`].
 
 use std::collections::HashMap;
 
@@ -20,7 +20,7 @@ use crate::command::result::DocumentEdit;
 use crate::command::{CadCommand, CmdResult};
 use crate::scene::model::wire_model::WireModel;
 
-// ── Dialog helpers ───────────────────────────────────────────────────────
+// ── Auxiliares de caixa de diálogo ───────────────────────────────────────
 
 fn text(id: &str, label: &str, value: &str) -> DialogControl {
     DialogControl::Text { id: id.into(), label: label.into(), default: value.into() }
@@ -53,7 +53,7 @@ fn dialog(title: &str, rows: Vec<DialogRow>, width: f32) -> DialogDef {
     d
 }
 
-/// The answers of a dialog, flattened (fields sections included).
+/// As respostas de uma caixa de diálogo, achatadas (incluindo as seções de campos).
 #[derive(Default)]
 pub(super) struct Answers(HashMap<String, DialogValue>);
 
@@ -104,18 +104,18 @@ impl Answers {
     }
 }
 
-/// A command that is one dialog: what it shows and what its answers ask.
+/// Um comando que é uma só caixa de diálogo: o que ela mostra e o que suas respostas pedem.
 pub(super) trait OneDialog: Send {
     fn name(&self) -> &'static str;
     fn def(&self) -> DialogDef;
-    /// The answers, with the queue of the document the dialog runs on.
+    /// As respostas, com a fila do documento em que a caixa de diálogo roda.
     fn answer(&mut self, q: &DocQueue, a: Answers) -> CmdResult;
     fn action(&mut self, _e: DialogEvent) -> DialogActionResponse {
         DialogActionResponse::None
     }
 }
 
-/// Runs a [`OneDialog`] as a command on the document of `q`.
+/// Executa um [`OneDialog`] como comando no documento de `q`.
 pub(super) struct Dialog<D: OneDialog>(D, bool, DocQueue);
 
 impl<D: OneDialog> Dialog<D> {
@@ -175,7 +175,7 @@ fn dv3(q: DVec3) -> P2 {
     p(q.x, q.y)
 }
 
-/// Preview wires of primitives (texts left out).
+/// Contornos de pré-visualização das primitivas (textos deixados de fora).
 fn preview(prims: &[Prim]) -> Vec<WireModel> {
     let mut out = Vec::new();
     let f = |q: P2| [q.x as f32, q.y as f32, 0.0f32];
@@ -445,7 +445,7 @@ fn start_ladder(app: &mut OpenCADStudio, _t: &str, i: usize) -> Option<Task<Mess
     start_with(app, i, Box::new(LadderCmd { q, ladder, text_h: s.text_height, picking: false }))
 }
 
-// ── AECOMPONENT: the icon menu, then the drop point ──────────────────────
+// ── AECOMPONENT: o menu de ícones, depois o ponto de inserção ────────────
 
 pub(super) struct ComponentPick {
     q: DocQueue,
@@ -472,7 +472,7 @@ impl ComponentPick {
 
     fn menu(&self) -> DialogDef {
         let cats = el::symbols::Category::ALL;
-        // The categories in two rows of equal buttons, so every one shows.
+        // As categorias em duas linhas de botões iguais, para que todas apareçam.
         let mut rows: Vec<DialogRow> = cats
             .iter()
             .enumerate()
@@ -498,7 +498,7 @@ impl ComponentPick {
         rows.push(DialogRow::single(heading(&category_title(cat))));
         let symbols: Vec<&el::symbols::Symbol> = el::symbols::library().iter().filter(|s| s.category == cat).collect();
         for chunk in symbols.chunks(5) {
-            // Short rows are padded so a tile keeps its width.
+            // Linhas curtas são completadas para que cada bloco mantenha a largura.
             let pad = (0..5 - chunk.len()).map(|_| DialogControl::InfoText { text: String::new(), align_h: None });
             rows.push(DialogRow::new(
                 chunk
@@ -526,13 +526,13 @@ impl ComponentPick {
         }));
         let mut d = dialog(&crate::t!("Insert Component"), rows, 880.0);
         d.submit_label = crate::tr!("electrical-cmd", "close");
-        // One button closes the menu.
+        // Um botão fecha o menu.
         d.cancel_label = String::new();
         d
     }
 
-    /// Where the symbol goes for the cursor at `q`: centred on it, or on
-    /// the nearest wire, turned to the wire's direction.
+    /// Onde o símbolo vai para o cursor em `q`: centrado nele, ou no
+    /// fio mais próximo, girado na direção do fio.
     fn place(&self, q: P2) -> (el::symbols::Oriented, P2) {
         let Some(sym) = self.chosen else { unreachable!() };
         let tol = 3.0 * self.scale;
@@ -638,10 +638,10 @@ fn start_component_in(app: &mut OpenCADStudio, i: usize, category: Option<el::sy
     start_with(app, i, Box::new(ComponentPick::new(q, &snap, category)))
 }
 
-// ── Insert / Edit Component dialog ───────────────────────────────────────
+// ── Caixa de diálogo Inserir / Editar componente ─────────────────────────
 
 pub(super) struct ComponentDialog {
-    /// The block to insert (`HPB11`), or the component edited.
+    /// O bloco a inserir (`HPB11`), ou o componente editado.
     symbol: String,
     at: P2,
     edit: Option<u64>,
@@ -650,7 +650,7 @@ pub(super) struct ComponentDialog {
     terminal: bool,
     family: String,
     values: HashMap<String, String>,
-    /// Parent tags of the family (children pick one).
+    /// Tags dos pais da família (os filhos escolhem uma).
     parents: Vec<String>,
 }
 
@@ -795,7 +795,7 @@ impl OneDialog for ComponentDialog {
         let mut values: Vec<(String, String)> = Vec::new();
         let tag = a.text("TAG").unwrap_or_default().trim().to_string();
         if self.terminal {
-            // A terminal's number is its pin number too.
+            // O número de um borne também é o seu número de pino.
             values.push(("TERM01".into(), tag.clone()));
         }
         values.push((tag_attr.into(), tag));
@@ -817,7 +817,7 @@ impl OneDialog for ComponentDialog {
     }
 }
 
-// ── Object picks ─────────────────────────────────────────────────────────
+// ── Seleção de objetos ───────────────────────────────────────────────────
 
 #[derive(Clone, Copy, PartialEq)]
 enum PickFor {
@@ -910,7 +910,7 @@ impl CadCommand for PickCmd {
 }
 
 fn pick(app: &mut OpenCADStudio, i: usize, what: PickFor) -> Option<Task<Message>> {
-    // A component already selected is taken at once.
+    // Um componente já selecionado é tomado de imediato.
     let selected: Vec<u64> = app.tabs[i].scene.session.selection_set.selected.iter().map(|h| h.value()).collect();
     if !selected.is_empty() {
         let snap = app.electrical_snapshot(i);
@@ -968,15 +968,15 @@ struct WireCmd {
     q: DocQueue,
     last: Option<P2>,
     targets: Vec<P2>,
-    /// Wire segments a point lands on.
+    /// Segmentos de fio sobre os quais um ponto cai.
     segments: Vec<(P2, P2)>,
     drawn: bool,
     layer: String,
 }
 
 impl WireCmd {
-    /// A pin or wire end close by, else the nearest point of a wire under
-    /// the cursor, else the cursor itself.
+    /// Um pino ou ponta de fio próximo; senão, o ponto mais próximo de um fio sob
+    /// o cursor; senão, o próprio cursor.
     fn snap(&self, q: P2) -> P2 {
         if let Some(t) = self.targets.iter().copied().filter(|t| t.dist(q) <= 1.5).min_by(|a, b| a.dist(q).total_cmp(&b.dist(q))) {
             return t;
@@ -991,13 +991,13 @@ impl WireCmd {
             .map(|(_, at)| at)
             .unwrap_or(q)
     }
-    /// The orthogonal run from `a` to `b`: across, then up or down.
+    /// O trajeto ortogonal de `a` até `b`: na horizontal, depois para cima ou para baixo.
     fn run(a: P2, b: P2) -> Vec<(P2, P2)> {
         let corner = p(b.x, a.y);
         [(a, corner), (corner, b)].into_iter().filter(|(x, y)| !x.approx(*y, el::model::TOL)).collect()
     }
     fn finish(&mut self) -> CmdResult {
-        // The dots join the wires' undo step.
+        // Os pontos entram no passo de desfazer dos fios.
         if self.drawn { self.q.push_following(Request::DotTees) } else { CmdResult::Cancel }
     }
 }
@@ -1130,7 +1130,7 @@ impl OneDialog for WireNumberDialog {
     }
 }
 
-// ── Reports and audit ────────────────────────────────────────────────────
+// ── Relatórios e auditoria ───────────────────────────────────────────────
 
 struct ReportOptions(Option<el::reports::ReportKind>);
 
@@ -1170,7 +1170,7 @@ impl OneDialog for ReportOptions {
     }
 }
 
-/// A report or the audit's issues, shown in a dialog.
+/// Um relatório ou as ocorrências da auditoria, mostrados numa caixa de diálogo.
 pub(super) struct ReportView {
     title: String,
     rows: Vec<DialogRow>,
@@ -1180,7 +1180,7 @@ pub(super) struct ReportView {
 
 impl ReportView {
     pub(super) fn report(q: DocQueue, r: &el::reports::Report) -> Dialog<ReportView> {
-        // The Component report's TYPE column holds the role, a word to translate.
+        // A coluna TYPE do relatório Componentes contém o papel, uma palavra a traduzir.
         let role = r.header.iter().position(|h| h == "TYPE");
         let rows: Vec<Vec<String>> = r
             .rows
@@ -1243,7 +1243,7 @@ impl OneDialog for ReportView {
         "AEAUDIT"
     }
     fn def(&self) -> DialogDef {
-        // Reports are wide tables; the audit is a list.
+        // Relatórios são tabelas largas; a auditoria é uma lista.
         let mut d = dialog(&self.title, self.rows.clone(), if self.keys.is_empty() { 1100.0 } else { 760.0 });
         if self.keys.is_empty() {
             d.submit_label = crate::tr!("electrical-cmd", "ok");
@@ -1276,13 +1276,13 @@ impl OneDialog for ReportView {
     }
 }
 
-// ── Display-time translation of the engine's English texts ───────────────
+// ── Tradução, na exibição, dos textos em inglês do motor ─────────────────
 //
-// `ocs_electrical` names its categories, symbols, reports and findings in
-// English; they are translated here, when shown, and anything unknown is
-// shown as it is.
+// O `ocs_electrical` nomeia suas categorias, símbolos, relatórios e constatações em
+// inglês; eles são traduzidos aqui, na hora de mostrar, e o que for desconhecido é
+// mostrado como está.
 
-/// A symbol category's title.
+/// O título de uma categoria de símbolos.
 pub(super) fn category_title(c: el::symbols::Category) -> String {
     match c.title() {
         "Push Buttons" => crate::tr!("electrical-cmd", "cat-push-buttons"),
@@ -1299,7 +1299,7 @@ pub(super) fn category_title(c: el::symbols::Category) -> String {
     }
 }
 
-/// A library symbol's title.
+/// O título de um símbolo da biblioteca.
 pub(super) fn symbol_title(title: &str) -> String {
     match title {
         "Push Button NO" => crate::tr!("electrical-cmd", "sym-pb-no"),
@@ -1337,7 +1337,7 @@ pub(super) fn symbol_title(title: &str) -> String {
     }
 }
 
-/// A report's title.
+/// O título de um relatório.
 pub(super) fn report_title(kind: el::reports::ReportKind) -> String {
     use el::reports::ReportKind;
     match kind {
@@ -1349,7 +1349,7 @@ pub(super) fn report_title(kind: el::reports::ReportKind) -> String {
     }
 }
 
-/// A report column's heading on screen (the CSV keeps the English one).
+/// O cabeçalho de uma coluna de relatório na tela (o CSV mantém o em inglês).
 fn report_header(h: &str) -> String {
     match h {
         "ITEM" => crate::tr!("electrical-cmd", "hdr-item"),
@@ -1372,8 +1372,8 @@ fn report_header(h: &str) -> String {
     }
 }
 
-/// An audit finding's message, rebuilt from its code and the values the
-/// English text carries.
+/// A mensagem de uma constatação da auditoria, refeita a partir do seu código e
+/// dos valores que o texto em inglês carrega.
 fn audit_message(i: &el::audit::Issue) -> String {
     let m = i.message.as_str();
     let localized = match i.code {
@@ -1406,7 +1406,7 @@ fn audit_message(i: &el::audit::Issue) -> String {
     localized.map(|s| s.into_owned()).unwrap_or_else(|| i.message.clone())
 }
 
-/// A `Settings::set` error, translated.
+/// Um erro de `Settings::set`, traduzido.
 fn setting_error(e: &str) -> String {
     if let Some(key) = e.strip_prefix("unknown setting '").and_then(|s| s.strip_suffix('\'')) {
         return crate::t!("unknown setting '%{key}'", key = key).into_owned();
@@ -1429,7 +1429,7 @@ fn setting_error(e: &str) -> String {
     localized.into_owned()
 }
 
-// ── Registration ─────────────────────────────────────────────────────────
+// ── Registro ─────────────────────────────────────────────────────────────
 
 fn start_component(app: &mut OpenCADStudio, _t: &str, i: usize) -> Option<Task<Message>> {
     start_component_in(app, i, None)

@@ -1,4 +1,4 @@
-//! Mechanical shell: direct, synchronous Session operations, bound to a tab id.
+//! Camada de integração mecânica: operações diretas e síncronas da Session, vinculadas ao id de uma aba.
 use crate::app::{Message, OpenCADStudio};
 use crate::command::CadCommand;
 use crate::modules::mechanical::{
@@ -72,7 +72,7 @@ fn start(app: &mut OpenCADStudio, text: &str, i: usize) -> Option<Task<Message>>
         parts,
     );
     if name == "OCMVIEWREF" {
-        // The source reference is already captured. Gather only the new view's geometry.
+        // A referência de origem já foi capturada. Reúna só a geometria da nova vista.
         app.tabs[i].scene.replace_selection_exact(&[]);
     }
     app.command_line.push_info(&cmd.prompt());
@@ -237,7 +237,7 @@ fn apply(app: &mut OpenCADStudio, text: &str, i: usize) -> Option<Task<Message>>
             .push_error(crate::t!("Invalid mechanical command input.").as_ref());
         return Some(Task::none());
     };
-    // Verify origin before opening history, including when the payload is fed by automation.
+    // Verifica a origem antes de abrir o histórico, inclusive quando o payload vem de automação.
     if request.document != app.tabs[i].id {
         app.command_line
             .push_error(crate::t!("The mechanical command belongs to another drawing.").as_ref());
@@ -264,8 +264,8 @@ fn apply(app: &mut OpenCADStudio, text: &str, i: usize) -> Option<Task<Message>>
             )
         })
         .collect();
-    // Capture birth is proved synchronously; pending Some inherited from an
-    // outer/plugin/graph scope is never permission for new repair or renewal.
+    // O nascimento da captura é provado de forma síncrona; um Some pendente herdado de um
+    // escopo externo/de plugin/de grafo nunca é permissão para novo reparo ou renovação.
     let pending_was_none = app.tabs[i].history.pending.is_none();
     let drawing = app.tabs[i].id;
     let dirty_before = app.tabs[i].dirty;
@@ -285,13 +285,13 @@ fn apply(app: &mut OpenCADStudio, text: &str, i: usize) -> Option<Task<Message>>
         app.tabs[i].history.pending.as_ref().is_some_and(|pending| std::sync::Arc::ptr_eq(recorder, &pending.recorder))
     });
     let result = apply_operation(app, i, request, captured);
-    // Owned operations generated all pictures on the Session candidate before
-    // commit. Keep only the old authoring path for joined/outer operations;
-    // its narrow generic helper cannot repair/renew a same-recipe owned proof.
+    // As operações próprias geraram todas as imagens no candidato da Session antes
+    // do commit. Mantenha só o caminho antigo de autoria para operações unidas/externas;
+    // seu auxiliar genérico estreito não pode reparar/renovar uma prova própria de mesma receita.
     if result.is_ok() && !captured {
-        // Session leaves changed TABLEs in cells mode. Generate their derived
-        // pictures inside this same snapshot, without authoring settle/auto-fit.
-        // An equal cloned Arc is not a content change and must remain a no-op.
+        // A Session deixa as TABLEs alteradas em modo de células. Gere as imagens
+        // derivadas delas dentro deste mesmo instantâneo, sem acomodação/ajuste automático de autoria.
+        // Um Arc clonado igual não é mudança de conteúdo e precisa continuar sem efeito.
         let changed_tables: Vec<_> = app.tabs[i]
             .scene
             .session
@@ -313,9 +313,9 @@ fn apply(app: &mut OpenCADStudio, text: &str, i: usize) -> Option<Task<Message>>
         }
     }
     if result.is_ok() && captured {
-        // Session already generated persistent representation under capture.
-        // Retain Scene's normal Save-live bookkeeping without invoking another
-        // authoring/generation pass after publication.
+        // A Session já gerou a representação persistente sob captura.
+        // Mantém a contabilidade normal de Save-live da Scene sem acionar outra
+        // passada de autoria/geração após a publicação.
         let modified_tables: Vec<_> = app.tabs[i].scene.session.document.entities()
             .filter_map(|entity| match entity {
                 document::EntityType::Table(_) => {
@@ -335,7 +335,7 @@ fn apply(app: &mut OpenCADStudio, text: &str, i: usize) -> Option<Task<Message>>
                 .get_entity(*h)
                 .is_none_or(|after| before.as_ref() != after)
         });
-    // dirty_after is part of the snapshot. Set it before closing a successful step.
+    // dirty_after faz parte do instantâneo. Defina-o antes de fechar um passo bem-sucedido.
     if result.is_ok() && changed {
         app.tabs[i].dirty = true;
     }
@@ -348,7 +348,7 @@ fn apply(app: &mut OpenCADStudio, text: &str, i: usize) -> Option<Task<Message>>
                 }
             }
             if changed {
-                // Session mutates Document directly: refresh the rendering epoch too.
+                // A Session altera o Document diretamente: atualize também a época de renderização.
                 app.tabs[i].scene.rebuild_derived_caches();
                 app.refresh_layer_panel();
             }
@@ -358,7 +358,7 @@ fn apply(app: &mut OpenCADStudio, text: &str, i: usize) -> Option<Task<Message>>
             ));
         }
         Err(error) => {
-            // Session stages mutations; also defend against a future partial failure.
+            // A Session prepara as mutações; defenda também contra uma futura falha parcial.
             let steps = app.tabs[i].history.undo_stack.len().saturating_sub(depth);
             if steps > 0 {
                 app.undo_entries_reported(steps, false);

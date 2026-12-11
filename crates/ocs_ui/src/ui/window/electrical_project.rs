@@ -1,5 +1,5 @@
-//! Electrical Project Manager. Messages carry a project epoch, so stale
-//! callbacks/controls never act on another project. No storage lives in UI.
+//! Gerenciador de Projetos da Elétrica. As mensagens carregam uma época do projeto, para que
+//! callbacks/controles antigos nunca atuem em outro projeto. Nenhum armazenamento fica na interface.
 use std::collections::HashSet;
 use iced::{Element,Length,widget::{column,container}};
 use crate::ui::{kit,message::Message,dock::{PanelId,ElectricalPanelKind,Chrome}};
@@ -146,15 +146,15 @@ mod picker_tests;
 #[path = "electrical_project_wdp_tests.rs"]
 mod wdp_import_tests;
 
-/// Preserve a page's widget state on redraw and discard it on identity changes.
-/// The definition owns values; focus/cursor state must not cross page boundaries.
+/// Preserva o estado dos widgets de uma página ao redesenhar e o descarta quando a identidade muda.
+/// A definição é dona dos valores; o estado de foco/cursor não pode cruzar fronteiras de página.
 fn isolated_tab_page<'a>(id: &str, index: usize, content: Element<'a, Message>) -> Element<'a, Message> {
     tab_page::view(id, index, content)
 }
 
-/// Isolate the widget state of a page while values stay in the form maps.
-/// iced's keyed Column only searches keys when child counts differ; replacing
-/// one page by one page otherwise transfers focus/cursor state by position.
+/// Isola o estado dos widgets de uma página enquanto os valores ficam nos mapas do formulário.
+/// A Column com chaves do iced só procura chaves quando o número de filhos difere; trocar
+/// uma página por outra, fora isso, transfere o estado de foco/cursor por posição.
 mod tab_page {
     use crate::ui::message::Message;
     use iced::advanced::{layout, mouse, overlay, renderer, widget, Layout, Shell};

@@ -1,16 +1,17 @@
-//! In-memory stores: tests, temporary sessions and the web build.
+//! Armazenamentos em memória: testes, sessões temporárias e a compilação web.
 //!
-//! They enforce the same rules as the SQLite stores (the contract tests run
-//! the same battery against both) and report [`Durability::Session`]. A batch
-//! is applied to a copy of the data and swapped in only when every operation
-//! succeeded, which gives the same all-or-nothing behaviour as a SQLite
-//! transaction.
+//! Eles impõem as mesmas regras dos armazenamentos SQLite (os testes de
+//! contrato rodam a mesma bateria contra ambos) e informam
+//! [`Durability::Session`]. Um lote é aplicado a uma cópia dos dados e só
+//! entra no lugar quando todas as operações deram certo, o que dá o mesmo
+//! comportamento de tudo-ou-nada de uma transação SQLite.
 //!
-//! Persisting a memory store is explicit: [`MemoryLogicalStore::to_snapshot`]
-//! (and the catalog/index equivalents) produce a versioned JSON envelope that
-//! `from_snapshot` reads back, refusing other kinds and newer versions. The
-//! web build keeps these snapshots in browser storage (see [`crate::web`]);
-//! [`MemoryLogicalStore::generation`] tells the host when a flush is due.
+//! Persistir um armazenamento em memória é explícito:
+//! [`MemoryLogicalStore::to_snapshot`] (e os equivalentes de catálogo/índice)
+//! produzem um envelope JSON versionado que `from_snapshot` lê de volta,
+//! recusando outros tipos e versões mais novas. A implementação web legada guarda esses
+//! instantâneos no armazenamento do navegador (`crate::web`, fora da compilação atual);
+//! [`MemoryLogicalStore::generation`] avisa o hospedeiro quando é hora de gravar.
 
 use std::collections::BTreeMap;
 
@@ -29,7 +30,7 @@ use crate::schema::{
 };
 use crate::store::{CatalogStore, DbKind, Durability, IndexStore, LogicalStore, Store};
 
-/// `format` field of every snapshot envelope.
+/// Campo `format` de todo envelope de instantâneo.
 pub const SNAPSHOT_FORMAT: &str = "ocs-electrical-snapshot";
 
 #[derive(Serialize, Deserialize)]
@@ -47,7 +48,7 @@ fn encode<T: Serialize>(kind: DbKind, data: &T) -> Vec<u8> {
         schema_version: kind.current_schema_version(),
         data,
     };
-    // Serializing plain maps, strings and numbers cannot fail.
+    // Serializar mapas simples, strings e números não pode falhar.
     serde_json::to_vec(&envelope).unwrap_or_default()
 }
 
@@ -76,12 +77,12 @@ fn decode<T: DeserializeOwned>(kind: DbKind, bytes: &[u8]) -> Result<T> {
             supported,
         });
     }
-    // Version 1 is the only one so far; older versions convert here.
+    // A versão 1 é a única até agora; versões mais antigas são convertidas aqui.
     Ok(serde_json::from_value(envelope.data)?)
 }
 
-/// `(kind, schema_version)` recorded in a snapshot envelope, read without
-/// decoding the data (to back up an older snapshot before converting it).
+/// `(kind, schema_version)` registrados num envelope de instantâneo, lidos sem
+/// decodificar os dados (para fazer backup de um instantâneo antigo antes de convertê-lo).
 pub fn snapshot_header(bytes: &[u8]) -> Result<(String, u32)> {
     let envelope: Envelope<serde::de::IgnoredAny> = serde_json::from_slice(bytes)?;
     if envelope.format != SNAPSHOT_FORMAT {
@@ -98,7 +99,7 @@ fn decision_key(code: &str, object: &Guid) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Logical
+// Lógico
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -109,15 +110,15 @@ struct LogicalData {
     functions: BTreeMap<Guid, Function>,
     part_assignments: BTreeMap<Guid, Vec<PartRef>>,
     tasks: BTreeMap<Guid, PendingTask>,
-    /// Keyed by `code \x1f object`, which sorts like `(code, object)`.
+    /// Indexado por `code \x1f object`, que ordena como `(code, object)`.
     decisions: BTreeMap<String, MessageDecision>,
 }
 
 impl LogicalData {
-    /// Batch-closing invariant: every device's main function exists and
-    /// belongs to that device. Checked once per batch, so a device and its
-    /// main function may be created (or a new main elected) in any order
-    /// inside one batch.
+    /// Invariante de fechamento do lote: a função principal de todo
+    /// dispositivo existe e pertence a esse dispositivo. Verificado uma vez
+    /// por lote, então um dispositivo e sua função principal podem ser criados
+    /// (ou uma nova principal eleita) em qualquer ordem dentro de um lote.
     fn check_integrity(&self) -> Result<()> {
         for device in self.devices.values() {
             if let Some(main) = &device.main_function {
@@ -223,7 +224,7 @@ fn not_found(what: &'static str, guid: &Guid) -> StoreError {
     }
 }
 
-/// Logical project database held in memory.
+/// Banco de dados lógico do projeto mantido em memória.
 #[derive(Debug, Clone)]
 pub struct MemoryLogicalStore {
     data: LogicalData,
@@ -231,7 +232,7 @@ pub struct MemoryLogicalStore {
 }
 
 impl MemoryLogicalStore {
-    /// An empty logical database for `project_id`.
+    /// Um banco lógico vazio para `project_id`.
     pub fn new(project_id: Guid) -> Self {
         Self {
             data: LogicalData {
@@ -247,18 +248,18 @@ impl MemoryLogicalStore {
         }
     }
 
-    /// Number of committed write batches since this value was created or
-    /// loaded. A persistence layer flushes when it moves.
+    /// Número de lotes de gravação confirmados desde que este valor foi criado
+    /// ou carregado. Uma camada de persistência grava quando ele muda.
     pub fn generation(&self) -> u64 {
         self.generation
     }
 
-    /// Versioned snapshot of the whole database.
+    /// Instantâneo versionado do banco inteiro.
     pub fn to_snapshot(&self) -> Vec<u8> {
         encode(DbKind::Logical, &self.data)
     }
 
-    /// Reads a snapshot written by [`MemoryLogicalStore::to_snapshot`].
+    /// Lê um instantâneo gravado por [`MemoryLogicalStore::to_snapshot`].
     pub fn from_snapshot(bytes: &[u8]) -> Result<Self> {
         Ok(Self {
             data: decode(DbKind::Logical, bytes)?,
@@ -358,7 +359,7 @@ impl LogicalStore for MemoryLogicalStore {
 }
 
 // ---------------------------------------------------------------------------
-// Catalog
+// Catálogo
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -415,7 +416,7 @@ pub(crate) fn part_matches(part: &Part, query: &PartQuery) -> bool {
         })
 }
 
-/// Part catalog held in memory.
+/// Catálogo de peças mantido em memória.
 #[derive(Debug, Clone)]
 pub struct MemoryCatalogStore {
     data: CatalogData,
@@ -423,7 +424,7 @@ pub struct MemoryCatalogStore {
 }
 
 impl MemoryCatalogStore {
-    /// An empty catalog at revision 0.
+    /// Um catálogo vazio na revisão 0.
     pub fn new(catalog_id: Guid, name: &str) -> Self {
         Self {
             data: CatalogData {
@@ -438,7 +439,7 @@ impl MemoryCatalogStore {
         }
     }
 
-    /// Committed write batches since creation or load.
+    /// Lotes de gravação confirmados desde a criação ou o carregamento.
     pub fn generation(&self) -> u64 {
         self.generation
     }
@@ -516,7 +517,7 @@ impl CatalogStore for MemoryCatalogStore {
 }
 
 // ---------------------------------------------------------------------------
-// Index
+// Índice
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -526,7 +527,7 @@ struct IndexData {
     sheets: BTreeMap<Guid, SheetIndex>,
 }
 
-/// Derived project index held in memory.
+/// Índice derivado do projeto mantido em memória.
 #[derive(Debug, Clone)]
 pub struct MemoryIndexStore {
     data: IndexData,
@@ -534,7 +535,7 @@ pub struct MemoryIndexStore {
 }
 
 impl MemoryIndexStore {
-    /// An empty index for `project_id`.
+    /// Um índice vazio para `project_id`.
     pub fn new(project_id: Guid) -> Self {
         Self {
             data: IndexData {
@@ -546,7 +547,7 @@ impl MemoryIndexStore {
         }
     }
 
-    /// Committed changes since creation or load.
+    /// Alterações confirmadas desde a criação ou o carregamento.
     pub fn generation(&self) -> u64 {
         self.generation
     }

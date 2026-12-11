@@ -1,4 +1,4 @@
-//! Electrical audit (AEAUDIT): what is wrong with the schematic.
+//! Auditoria elétrica (AEAUDIT): o que está errado no esquema.
 
 use std::collections::HashMap;
 
@@ -13,21 +13,21 @@ pub enum Severity {
     Info,
 }
 
-/// One finding, with the drawing location to zoom to.
+/// Uma constatação, com o local do desenho para onde aplicar zoom.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Issue {
     pub severity: Severity,
-    /// Stable code (`DUP_TAG`, `NO_PARENT`, ...).
+    /// Código estável (`DUP_TAG`, `NO_PARENT`, ...).
     pub code: &'static str,
     pub message: String,
     pub at: Option<P2>,
-    /// The entity handle concerned.
+    /// O identificador (handle) da entidade em questão.
     pub key: Option<u64>,
 }
 
 pub fn run(s: &Schematic) -> Vec<Issue> {
     let mut out = Vec::new();
-    // Duplicate parent tags.
+    // Tags de pai duplicadas.
     let mut seen: HashMap<String, usize> = HashMap::new();
     for c in s.components.iter().filter(|c| c.role == Role::Parent && !c.is_terminal()) {
         if c.tag.trim().is_empty() {
@@ -41,7 +41,7 @@ pub fn run(s: &Schematic) -> Vec<Issue> {
             out.push(Issue { severity: Severity::Error, code: "DUP_TAG", message: format!("Duplicate tag {}", c.tag), at: Some(c.at), key: Some(c.key) });
         }
     }
-    // Children without a parent; parents without children (coils only).
+    // Filhos sem pai; pais sem filhos (só bobinas).
     for c in s.components.iter().filter(|c| c.role == Role::Child) {
         if c.tag.trim().is_empty() || !seen.contains_key(&c.tag.to_ascii_uppercase()) {
             out.push(Issue {
@@ -59,7 +59,7 @@ pub fn run(s: &Schematic) -> Vec<Issue> {
             out.push(Issue { severity: Severity::Info, code: "NO_CHILD", message: format!("{} has no contacts", c.tag), at: Some(c.at), key: Some(c.key) });
         }
     }
-    // Terminal numbers duplicated on one strip.
+    // Números de borne duplicados numa mesma régua.
     let mut terms: HashMap<(String, String), usize> = HashMap::new();
     for c in s.components.iter().filter(|c| c.is_terminal()) {
         let n = c.pin_numbers.first().cloned().unwrap_or_default();
@@ -71,7 +71,7 @@ pub fn run(s: &Schematic) -> Vec<Issue> {
             out.push(Issue { severity: Severity::Error, code: "DUP_TERMINAL", message: format!("Duplicate terminal {}:{}", c.strip, n), at: Some(c.at), key: Some(c.key) });
         }
     }
-    // Unconnected component pins.
+    // Pinos de componente não conectados.
     for c in &s.components {
         for (k, pin) in c.pins.iter().enumerate() {
             if s.wires_at(*pin).is_empty() && !s.components.iter().any(|o| o.key != c.key && o.pins.iter().any(|q| q.approx(*pin, crate::model::TOL))) {
@@ -85,7 +85,7 @@ pub fn run(s: &Schematic) -> Vec<Issue> {
             }
         }
     }
-    // Dangling wire ends and zero-length wires.
+    // Pontas de fio soltas e fios de comprimento zero.
     for (w, at) in s.dangling_ends() {
         out.push(Issue { severity: Severity::Warning, code: "DANGLING_WIRE", message: "Wire end connects to nothing".into(), at: Some(at), key: Some(s.wires[w].key) });
     }
@@ -94,10 +94,10 @@ pub fn run(s: &Schematic) -> Vec<Issue> {
             out.push(Issue { severity: Severity::Warning, code: "ZERO_WIRE", message: "Zero-length wire".into(), at: Some(w.a), key: Some(w.key) });
         }
     }
-    // Duplicate wire numbers: a number pinned, or drawn unpinned, on
-    // several networks.
+    // Números de fio duplicados: um número fixado, ou desenhado sem fixar, em
+    // várias redes.
     let nets = s.networks();
-    // Number → (networks carrying it, whether every one has it pinned).
+    // Número → (redes que o carregam, se todas o têm fixado).
     let mut used: HashMap<String, (usize, bool)> = HashMap::new();
     for n in &nets {
         let mut nums: Vec<String> = n.wires.iter().filter_map(|w| s.wires[*w].fixed.clone()).map(|f| f.to_ascii_uppercase()).collect();
@@ -109,7 +109,7 @@ pub fn run(s: &Schematic) -> Vec<Issue> {
         }
         let pinned = !nums.is_empty();
         if !pinned {
-            // An unpinned network carries the number drawn on it.
+            // Uma rede não fixada carrega o número desenhado nela.
             nums.extend(n.wires.iter().find_map(|w| s.wires[*w].label.as_ref()).map(|l| l.to_ascii_uppercase()));
         }
         for f in nums {
@@ -130,16 +130,16 @@ pub fn run(s: &Schematic) -> Vec<Issue> {
     out
 }
 
-/// Whether a parent is a coil whose contacts are drawn as children (relay,
-/// timer and motor-starter coils), so that having none is worth a note.
+/// Se um pai é uma bobina cujos contatos são desenhados como filhos (bobinas
+/// de relé, temporizador e contator de partida), de modo que não ter nenhum merece nota.
 ///
-/// Decided by the symbol, never by the family code: family letters collide
-/// across standards (IEC `M` is a motor, JIC `M` a motor starter; IEC `Q`
-/// is both a starter and a circuit breaker).
+/// Decidido pelo símbolo, nunca pelo código de família: as letras de família colidem
+/// entre normas (IEC `M` é motor, JIC `M` é contator de partida; IEC `Q`
+/// é tanto contator de partida quanto disjuntor).
 fn expects_children(c: &crate::model::Component) -> bool {
     match crate::symbols::find(&c.symbol) {
         Some((sym, _)) => sym.is_coil(),
-        // A block drawn in AutoCAD Electrical: its name's type code.
+        // Um bloco desenhado no AutoCAD Electrical: o código de tipo do seu nome.
         None => crate::symbols::classify(&c.symbol)
             .is_some_and(|i| i.role == Role::Parent && i.contact.is_none() && crate::symbols::COIL_TYPE_CODES.contains(&i.type_code.as_str())),
     }
@@ -208,7 +208,7 @@ mod tests {
         assert_eq!(dups(vec![w(1, 0.0, None, Some("7")), w(2, 20.0, Some("7"), None)]), ["Wire number 7 is on 2 networks"]);
         assert_eq!(dups(vec![w(1, 0.0, None, Some("7")), w(2, 20.0, None, Some("7"))]), ["Wire number 7 is on 2 networks"]);
         assert!(dups(vec![w(1, 0.0, None, Some("7")), w(2, 20.0, None, Some("8"))]).is_empty());
-        // A pinned network's own drawn label is not a second number.
+        // O rótulo desenhado de uma rede fixada não é um segundo número.
         assert!(dups(vec![w(1, 0.0, Some("7"), Some("7"))]).is_empty());
     }
 
@@ -221,13 +221,13 @@ mod tests {
         run(s).into_iter().filter(|i| i.code == "NO_CHILD").map(|i| i.message).collect()
     }
 
-    /// Regression: an IEC motor (`HMO1`, family `M`) is not a coil, even
-    /// though JIC's motor-starter family is also `M`.
+    /// Regressão: um motor IEC (`HMO1`, família `M`) não é bobina, mesmo
+    /// que a família de contator de partida da JIC também seja `M`.
     #[test]
     fn an_iec_motor_is_not_a_coil_without_contacts() {
         let s = Schematic { components: vec![lib_comp(1, "HMO1", "M", "M1"), lib_comp(2, "VMO1", "MTR", "MTR2")], ..Default::default() };
         assert!(no_child(&s).is_empty(), "{:?}", no_child(&s));
-        // Neither are a circuit breaker (IEC `Q`), a pilot light or a fuse.
+        // Também não o são um disjuntor (IEC `Q`), um sinaleiro ou um fusível.
         let s = Schematic {
             components: vec![lib_comp(1, "HCB1", "Q", "Q1"), lib_comp(2, "HLT1", "P", "P1"), lib_comp(3, "HFU1", "F", "F1"), lib_comp(4, "HPB11", "S", "S1")],
             ..Default::default()
@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn coils_without_contacts_are_noted_in_both_standards() {
-        // IEC: relay K1 has a contact; timer K2 and starter Q3 have none.
+        // IEC: o relé K1 tem um contato; o temporizador K2 e o contator de partida Q3 não têm nenhum.
         let s = Schematic {
             components: vec![
                 lib_comp(1, "HCR1", "K", "K1"),
@@ -249,10 +249,10 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(no_child(&s), vec!["K2 has no contacts".to_string(), "Q3 has no contacts".to_string()]);
-        // JIC: the motor starter M1 is a coil, the motor MTR1 is not.
+        // JIC: o contator de partida M1 é bobina, o motor MTR1 não é.
         let s = Schematic { components: vec![lib_comp(1, "HMS1", "M", "M1"), lib_comp(2, "HMO1", "MTR", "MTR1")], ..Default::default() };
         assert_eq!(no_child(&s), vec!["M1 has no contacts".to_string()]);
-        // Blocks drawn in AutoCAD Electrical: a relay coil is, a motor is not.
+        // Blocos desenhados no AutoCAD Electrical: uma bobina de relé é, um motor não é.
         let s = Schematic { components: vec![lib_comp(1, "HCR1", "CR", "CR1"), Component { symbol: "VCR1X".into(), ..lib_comp(2, "HCR1", "CR", "CR2") }, Component { symbol: "HMO2".into(), ..lib_comp(3, "HMO1", "M", "M3") }], ..Default::default() };
         let mut found = no_child(&s);
         found.sort();

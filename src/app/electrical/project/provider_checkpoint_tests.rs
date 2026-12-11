@@ -1,4 +1,4 @@
-//! Public project Tasks publish real files; only delivery of their output is delayed.
+//! As Tasks públicas do projeto publicam arquivos reais; só a entrega da saída delas é adiada.
 use super::*;
 use crate::ui::{command_line::CommandLineMsg, messages::{HistoryMsg,TabMsg}};
 
@@ -123,8 +123,8 @@ fn project_confirmed_replacement_adopts_active_and_inactive_saved_content() {
     drive(&mut app, task);
     let b = open_sheet(&mut app, &session, 1);
     assert_ne!(a, b, "two genuinely open project sheets");
-    // The fixture uses IEC: the catalog explicitly assigns K to HCR1 and
-    // HCR21, although the authored initial tag is CR100.
+    // A fixture usa IEC: o catálogo atribui explicitamente K a HCR1 e
+    // HCR21, embora a tag inicial criada seja CR100.
     for i in [a,b] {
         let model = drawing::read(&app.tabs[i].scene.session.document);
         assert_eq!(model.schematic.components.len(),1);
@@ -169,7 +169,7 @@ fn project_prepared_intent_cannot_publish_after_a_real_edit() {
     assert!(app.tabs[i].dirty);
 }
 
-/// Fixture generation is an explicit tool, never counted as a release gate.
+/// A geração da fixture é uma ferramenta explícita, nunca contada como gate de release.
 #[test]
 #[ignore = "explicit isolated fixture export for the single final desktop GUI run"]
 fn export_synthetic_project_for_final_desktop_gui() {

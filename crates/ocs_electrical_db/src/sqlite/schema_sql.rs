@@ -1,9 +1,9 @@
-//! SQLite schema steps, one list per database kind.
+//! Passos do esquema SQLite, uma lista por tipo de banco de dados.
 //!
-//! Each step moves the schema from `to_version - 1` to `to_version` inside
-//! the migration transaction. Steps never touch the transaction itself
-//! (no `BEGIN`/`COMMIT`); the runner detects a step that does and restores
-//! the database from its backup.
+//! Cada passo leva o esquema de `to_version - 1` para `to_version` dentro
+//! da transação de migração. Os passos nunca mexem na própria transação
+//! (sem `BEGIN`/`COMMIT`); o executor detecta um passo que faz isso e restaura
+//! o banco de dados a partir do seu backup.
 
 use rusqlite::Connection;
 
@@ -127,22 +127,22 @@ fn index_v1(conn: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-/// Logical database steps; the last one is [`crate::schema::LOGICAL_SCHEMA_VERSION`].
+/// Passos do banco de dados lógico; o último é [`crate::schema::LOGICAL_SCHEMA_VERSION`].
 pub(crate) const LOGICAL_MIGRATIONS: &[Migration] = &[Migration {
     to_version: 1,
     description: "initial logical project schema",
     apply: logical_v1,
 }];
 
-/// Catalog steps; the last one is [`crate::schema::CATALOG_SCHEMA_VERSION`].
+/// Passos do catálogo; o último é [`crate::schema::CATALOG_SCHEMA_VERSION`].
 pub(crate) const CATALOG_MIGRATIONS: &[Migration] = &[Migration {
     to_version: 1,
     description: "initial catalog schema",
     apply: catalog_v1,
 }];
 
-/// Index steps; the last one is [`crate::schema::INDEX_SCHEMA_VERSION`].
-/// The index never migrates in place: an older index is reset and rebuilt.
+/// Passos do índice; o último é [`crate::schema::INDEX_SCHEMA_VERSION`].
+/// O índice nunca migra no lugar: um índice mais antigo é zerado e reconstruído.
 pub(crate) const INDEX_MIGRATIONS: &[Migration] = &[Migration {
     to_version: 1,
     description: "initial index schema",

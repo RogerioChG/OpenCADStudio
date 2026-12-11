@@ -1,5 +1,5 @@
-//! Explicit, replayable drawing/SQLite commits. Each file is accepted only
-//! at its before or after digest. A partial commit remains a pending task.
+//! Commits explícitos e reexecutáveis de desenho/SQLite. Cada arquivo só é aceito
+//! no seu digest de antes ou de depois. Um commit parcial continua como tarefa pendente.
 use crate::{db,Session,Result,hash,guid};
 use serde::{Serialize,Deserialize};
 
@@ -28,11 +28,11 @@ impl Session {
   let update:Update=serde_json::from_str(&task.payload).map_err(|e|format!("Invalid project update: {e}"))?;
   self.validate_update(&update)?;
   if task.state==db::TaskState::Done{self.refresh().await?;return Ok(update);}
-  // Invalidate BEFORE publishing files. A later SQL failure can leave a
-  // recoverable partial operation and must never leave a Fresh projection.
+  // Invalida ANTES de publicar arquivos. Uma falha SQL posterior pode deixar uma
+  // operação parcial recuperável e nunca pode deixar uma projeção Fresh.
   self.stale("Project update is pending; source files may change").await?;
-  // Check every source before publishing the first replacement. Conflicting
-  // data is retained; explicit recovery never overwrites a newer drawing.
+  // Confere todas as fontes antes de publicar a primeira substituição. Dados
+  // conflitantes são mantidos; a recuperação explícita nunca sobrescreve um desenho mais novo.
   for file in &update.files {let current=self.repo.read(&file.path).await?;if current!=file.before&&current!=file.after{return Err(format!("{} changed since the operation; task and drawing were preserved",file.path));}}
   for file in &update.files {let current=self.repo.read(&file.path).await?;if current!=file.after{self.repo.write(&file.path,&file.after,Some(&hash(&file.before)),false).await?;}}
   self.repo.logical(&self.manifest,serde_json::json!({"op":"advance_task","guid":id,"payload":task.payload,"complete":false})).await?;

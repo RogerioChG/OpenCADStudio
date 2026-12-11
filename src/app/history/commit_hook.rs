@@ -1,82 +1,87 @@
-//! Post-commit hook: internal (Rust) observers that learn, after a history
-//! step closed, which entities it added, modified and removed on which
-//! drawing.
+//! Gancho pós-commit: observadores internos (Rust) que ficam sabendo, depois
+//! que um passo do histórico foi fechado, quais entidades ele adicionou,
+//! modificou e removeu, e em qual desenho.
 //!
-//! # Life cycle
+//! # Ciclo de vida
 //!
-//! 1. **Record.** Every new undo entry goes through
+//! 1. **Registro.** Toda nova entrada de desfazer passa por
 //!    [`OpenCADStudio::push_undo_entry`]; [`OpenCADStudio::note_commit`]
-//!    copies the entry's entity changes (handle + kind, plus the shared
-//!    before-image of what was modified or removed — an `Arc` clone, never a
-//!    deep copy) into the tab's [`CommitQueue`]. UNDO and REDO record the
-//!    entries they replay through [`OpenCADStudio::note_history_replay`].
-//! 2. **Dispatch.** At the message boundary, after
-//!    [`OpenCADStudio::finish_all_pending_history`] closed every scope it
-//!    may close, [`OpenCADStudio::dispatch_commit_observers`] hands each
-//!    tab's coalesced delta to every registered [`CommitObserver`]. A tab
-//!    whose history scope is still open (a plugin scope, a grouping command,
-//!    a held group, a node-graph evaluation) keeps its notice until the
-//!    scope closes: observers never run *during* a commit.
+//!    copia as mudanças de entidades da entrada (identificador + tipo, mais a imagem
+//!    anterior compartilhada do que foi modificado ou removido — um clone de
+//!    `Arc`, nunca uma cópia profunda) para a [`CommitQueue`] da aba. UNDO e
+//!    REDO registram as entradas que reaplicam por meio de
+//!    [`OpenCADStudio::note_history_replay`].
+//! 2. **Despacho.** Na fronteira de mensagem, depois que
+//!    [`OpenCADStudio::finish_all_pending_history`] fechou todo escopo que
+//!    pode fechar, [`OpenCADStudio::dispatch_commit_observers`] entrega o
+//!    delta consolidado de cada aba a todo [`CommitObserver`] registrado. Uma
+//!    aba cujo escopo de histórico ainda está aberto (um escopo de plugin, um
+//!    comando que agrupa, um grupo retido, uma avaliação do grafo de nós)
+//!    guarda seu aviso até o escopo fechar: observadores nunca rodam *durante*
+//!    um commit.
 //!
-//! # Undo / redo
+//! # Desfazer / refazer
 //!
-//! UNDO and REDO deliver their delta too, with [`CommitOrigin::Undo`] or
-//! [`CommitOrigin::Redo`], so caches (a connectivity index, a cross-reference
-//! table) can follow the restored state. Observers must NOT edit the drawing
-//! for those origins: whatever an observer derived from the original edit
-//! was fused into that edit's step (see below), so the replay already
-//! restores it; an edit here would also clear the redo stack. An edit that
-//! is followed by an UNDO/REDO before the boundary dispatches is folded into
-//! the replay notice (its step may no longer be on top of the stack), so it
-//! is delivered with the replay origin, never as an editable
-//! [`CommitOrigin::Edit`].
+//! UNDO e REDO também entregam seu delta, com [`CommitOrigin::Undo`] ou
+//! [`CommitOrigin::Redo`], para que caches (um índice de conectividade, uma
+//! tabela de referências cruzadas) acompanhem o estado restaurado. Os
+//! observadores NÃO podem editar o desenho nessas origens: o que um observador
+//! derivou da edição original foi fundido no passo dessa edição (veja abaixo),
+//! então a reaplicação já o restaura; uma edição aqui também limparia a pilha
+//! de refazer. Uma edição seguida de UNDO/REDO antes do despacho na fronteira
+//! é incorporada ao aviso da reaplicação (seu passo pode já não estar no topo
+//! da pilha), então é entregue com a origem da reaplicação, nunca como um
+//! [`CommitOrigin::Edit`] editável.
 //!
-//! # Observer edits and recursion
+//! # Edições de observadores e recursão
 //!
-//! An observer that reacts to [`CommitOrigin::Edit`] may edit the drawing
-//! with the usual history calls (`push_undo_snapshot` /
-//! `finish_pending_history`, `begin_undo` / `commit_undo_delta`, or a
-//! request that does so). While a tab dispatches:
-//! - entries pushed on ANY tab record no new notice, so an observer never
-//!   sees (and never re-reacts to) its own or another observer's derived
-//!   edits — no loops, also across drawings;
-//! - entries pushed on the dispatching tab are counted, and once every
-//!   observer returned they become one *atom* with the entries the delta
-//!   came from ([`super::memory`]'s `fuse_newest_into_atom`). The history
-//!   never takes an atom apart: UNDO (also inside a command that still
-//!   runs, where it otherwise takes one entry at a time), REDO and a
-//!   command's own Undo option (COPY's `U`) take back or bring back the
-//!   edit and its derived updates together. A scope an observer left open
-//!   is closed first, so it joins the same atom. Trimming the history to
-//!   its limits waits until the atom is formed, and the newest atom is
-//!   never split by the limits (a byte limit may drop the whole atom).
+//! Um observador que reage a [`CommitOrigin::Edit`] pode editar o desenho
+//! com as chamadas de histórico de sempre (`push_undo_snapshot` /
+//! `finish_pending_history`, `begin_undo` / `commit_undo_delta`, ou uma
+//! requisição que faça isso). Enquanto uma aba despacha:
+//! - entradas empilhadas em QUALQUER aba não registram aviso novo, então um
+//!   observador nunca vê (nem reage de novo a) edições derivadas suas ou de
+//!   outro observador — sem laços, também entre desenhos;
+//! - entradas empilhadas na aba que despacha são contadas e, quando todos os
+//!   observadores retornam, formam um único *átomo* com as entradas de onde o
+//!   delta veio (`fuse_newest_into_atom` de [`super::memory`]). O histórico
+//!   nunca desmonta um átomo: UNDO (também dentro de um comando ainda em
+//!   execução, onde senão desfaz uma entrada por vez), REDO e a opção
+//!   Desfazer do próprio comando (o `U` do COPY) desfazem ou refazem a edição
+//!   e suas atualizações derivadas juntas. Um escopo que um observador deixou
+//!   aberto é fechado antes, para entrar no mesmo átomo. O corte do histórico
+//!   aos seus limites espera o átomo se formar, e o átomo mais novo nunca é
+//!   partido pelos limites (um limite em bytes pode descartar o átomo
+//!   inteiro).
 //!
-//! Atoms only add to the existing step rules: REDO ends a running command
-//! (`finish_history_apply` clears it), so after a REDO inside COPY the next
-//! UNDO takes back the whole finished COPY run, derived edits included.
+//! Átomos apenas se somam às regras de passo existentes: REDO encerra um
+//! comando em execução (`finish_history_apply` o limpa), então, depois de um
+//! REDO dentro do COPY, o UNDO seguinte desfaz toda a execução concluída do
+//! COPY, edições derivadas incluídas.
 //!
-//! A delta normally covers one entry, since every message boundary
-//! dispatches. When several entries closed before one boundary (a script,
-//! a direct call), the derived edit is fused with all of them: it was
-//! computed from all of them.
+//! Um delta normalmente cobre uma entrada, já que toda fronteira de mensagem
+//! despacha. Quando várias entradas fecharam antes de uma fronteira (um
+//! script, uma chamada direta), a edição derivada é fundida com todas elas:
+//! foi calculada a partir de todas elas.
 //!
-//! A live entity's create entry temporarily has no final after-image.
-//! Its Edit notice waits for the explicit handle/entry to be finalized.
-//! This can also hold coalesced earlier sources; cancellation withdraws
-//! only the live entry, so those sources still deliver. LINE segments and
-//! COPY entries without a deferred live image keep their normal timing.
-//! An unnotified write from another drawing that lies above a pending
-//! source joins that target's atom while the source survives. Withdrawing
-//! the provisional source preserves the foreign entry's own history; a
-//! count-only contribution does not become a phantom Edit notification.
+//! A entrada de criação de uma entidade ao vivo fica temporariamente sem
+//! imagem posterior final. Seu aviso de Edit espera o identificador/entrada
+//! explícito ser finalizado. Isso também pode reter fontes anteriores
+//! consolidadas; o cancelamento retira só a entrada ao vivo, então essas
+//! fontes ainda são entregues. Segmentos de LINE e entradas do COPY sem
+//! imagem ao vivo adiada mantêm o tempo normal. Uma escrita não notificada
+//! vinda de outro desenho, que fica acima de uma fonte pendente, entra no
+//! átomo desse alvo enquanto a fonte sobrevive. Retirar a fonte provisória
+//! preserva o histórico próprio da entrada estrangeira; uma contribuição só
+//! de contagem não vira uma notificação de Edit fantasma.
 //!
-//! # Cost
+//! # Custo
 //!
-//! Recording is O(k) in the k entities the step changed — the step itself
-//! already allocated one tuple per change — with one `Arc` clone per
-//! modified/removed entity. Dispatch sorts the k handles once
-//! (O(k log k)); with no observer registered nothing is recorded at all, and
-//! a boundary with no pending notice costs one emptiness check per tab.
+//! O registro é O(k) nas k entidades que o passo mudou — o próprio passo já
+//! alocou uma tupla por mudança — com um clone de `Arc` por entidade
+//! modificada/removida. O despacho ordena os k identificadores uma vez
+//! (O(k log k)); sem observador registrado nada é registrado, e uma
+//! fronteira sem aviso pendente custa uma verificação de vazio por aba.
 
 use std::sync::Arc;
 
@@ -86,44 +91,44 @@ use super::OpenCADStudio;
 use crate::app::tab_document::{DeltaSnapshot, HistorySnapshot};
 use crate::scene::ChangeKind;
 
-/// What made the delta.
+/// O que originou o delta.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app) enum CommitOrigin {
-    /// A new history step: a command, a grip edit, a property change.
-    /// Observers may edit; their edits join this step.
+    /// Um novo passo do histórico: um comando, uma edição por alça, uma
+    /// mudança de propriedade. Observadores podem editar; suas edições entram neste passo.
     Edit,
-    /// UNDO took steps back. Read-only for observers.
+    /// UNDO voltou passos. Somente leitura para os observadores.
     Undo,
-    /// REDO brought steps back. Read-only for observers.
+    /// REDO refez passos. Somente leitura para os observadores.
     Redo,
 }
 
-/// The delta of one closed history step (or of the coalesced steps closed
-/// since the last boundary) on one drawing.
+/// O delta de um passo de histórico fechado (ou dos passos consolidados,
+/// fechados desde a última fronteira) em um desenho.
 #[derive(Debug, Clone)]
 pub(in crate::app) struct CommitDelta {
-    /// The drawing's stable tab id.
+    /// O id estável da aba do desenho.
     pub tab_id: u64,
-    /// The drawing's tab index at dispatch time.
+    /// O índice da aba do desenho no momento do despacho.
     pub tab: usize,
     pub origin: CommitOrigin,
-    /// Absent before, present after. Ascending, unique.
+    /// Ausentes antes, presentes depois. Em ordem crescente, sem repetição.
     pub added: Vec<Handle>,
-    /// Present on both sides with changed data. Ascending, unique.
+    /// Presentes nos dois lados com dados alterados. Em ordem crescente, sem repetição.
     pub modified: Vec<Handle>,
-    /// Present before, absent after. Ascending, unique.
+    /// Presentes antes, ausentes depois. Em ordem crescente, sem repetição.
     pub removed: Vec<Handle>,
-    /// The state before the delta of every modified or removed entity,
-    /// ascending by handle (shared with the history entry, not copied).
+    /// O estado, antes do delta, de toda entidade modificada ou removida,
+    /// em ordem crescente de identificador (compartilhado com a entrada do histórico, não copiado).
     pub before: Vec<(Handle, Arc<EntityType>)>,
-    /// The step also changed tables or objects (layers, blocks, groups) or
-    /// restored a whole-document state: an observer that depends on them
-    /// must re-read them.
+    /// O passo também mudou tabelas ou objetos (camadas, blocos, grupos) ou
+    /// restaurou o estado do documento inteiro: um observador que depende
+    /// deles precisa relê-los.
     pub structure_changed: bool,
 }
 
 impl CommitDelta {
-    /// The entity as it was before the delta, when it was modified or removed.
+    /// A entidade como era antes do delta, quando foi modificada ou removida.
     pub fn before(&self, handle: Handle) -> Option<&Arc<EntityType>> {
         self.before
             .binary_search_by_key(&handle, |(h, _)| *h)
@@ -131,7 +136,7 @@ impl CommitDelta {
             .map(|index| &self.before[index].1)
     }
 
-    /// Every handle the delta touched.
+    /// Todo identificador que o delta tocou.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn touched(&self) -> impl Iterator<Item = Handle> + '_ {
         self.added
@@ -142,8 +147,8 @@ impl CommitDelta {
     }
 }
 
-/// An internal observer of closed history steps. Register one with
-/// `inventory::submit!(CommitObserver { name, notify })` next to its code.
+/// Um observador interno de passos fechados do histórico. Registre um com
+/// `inventory::submit!(CommitObserver { name, notify })` junto ao seu código.
 pub(in crate::app) struct CommitObserver {
     pub name: &'static str,
     pub notify: fn(&mut OpenCADStudio, &CommitDelta),
@@ -155,16 +160,16 @@ fn has_observers() -> bool {
     inventory::iter::<CommitObserver>.into_iter().next().is_some()
 }
 
-/// One undelivered notice: raw per-entry changes, coalesced on dispatch.
+/// Um aviso não entregue: mudanças brutas por entrada, consolidadas no despacho.
 #[derive(Debug)]
 struct Notice {
     origin: CommitOrigin,
-    /// Undo entries pushed since this edit notice opened (0 for replays).
+    /// Entradas de desfazer empilhadas desde que este aviso de edição abriu (0 para reaplicações).
     entries: usize,
     changes: Vec<(Handle, ChangeKind)>,
     before: Vec<(Handle, Arc<EntityType>)>,
     structure_changed: bool,
-    /// One rollback point per physical undo entry covered by this notice.
+    /// Um ponto de reversão por entrada física de desfazer coberta por este aviso.
     edits: Vec<EditCheckpoint>,
 }
 
@@ -188,26 +193,26 @@ impl Notice {
     }
 }
 
-/// Per-tab hook state, kept in the tab's history.
+/// Estado do gancho por aba, guardado no histórico da aba.
 #[derive(Default)]
 pub(in crate::app) struct CommitQueue {
     notices: Vec<Notice>,
-    /// This tab is handing its notices to the observers.
+    /// Esta aba está entregando seus avisos aos observadores.
     dispatching: bool,
-    /// Entries pushed on this tab while it dispatches.
+    /// Entradas empilhadas nesta aba enquanto ela despacha.
     pushed_while_dispatching: usize,
-    /// A source trim postponed until delivery, even if an intervening undo
-    /// turns its Edit notice into a read-only replay notice.
+    /// Um corte de fonte adiado até a entrega, mesmo que um desfazer no meio
+    /// transforme seu aviso de Edit em um aviso de reaplicação somente leitura.
     trim_deferred: bool,
-    /// Deferred after-images, tied to their actual source entry, not the top.
+    /// Imagens posteriores adiadas, ligadas à sua entrada-fonte real, não ao topo.
     live_sources: Vec<(Handle, usize)>,
 }
 
 impl CommitQueue {
     pub(super) fn has_unfinalized_live(&self) -> bool { !self.live_sources.is_empty() }
-    /// Withdraw just the queued contribution of an entry that was removed.
-    /// The index also distinguishes a suppressed cross-document derivation
-    /// above a queued source from the source itself.
+    /// Retira só a contribuição enfileirada de uma entrada que foi removida.
+    /// O índice também distingue uma derivação suprimida entre documentos,
+    /// acima de uma fonte enfileirada, da própria fonte.
     fn discard_entry(&mut self, undo_index: usize) {
         self.live_sources.retain(|(_, index)| *index != undo_index);
         for (_, index) in &mut self.live_sources {
@@ -236,13 +241,13 @@ impl CommitQueue {
                 if entry.undo_index > undo_index { entry.undo_index -= 1; }
             }
         }
-        // Count-only foreign entries are still independently undoable, but
-        // do not become new notifications when their provisional source left.
+        // Entradas estrangeiras só de contagem continuam desfazíveis por si,
+        // mas não viram notificações novas quando sua fonte provisória saiu.
         self.notices.retain(|notice| notice.origin != CommitOrigin::Edit
             || (notice.entries != 0 && (!notice.changes.is_empty() || notice.structure_changed)));
     }
 
-    /// The source and any future derived edits have not formed their atom yet.
+    /// A fonte e eventuais edições derivadas futuras ainda não formaram seu átomo.
     pub(in crate::app) fn defer_trimming(&mut self) -> bool {
         let defer = self.dispatching || self.notices.iter().any(|notice| notice.origin == CommitOrigin::Edit);
         self.trim_deferred |= defer;
@@ -256,9 +261,9 @@ impl CommitQueue {
         entries: impl Iterator<Item = (Handle, Option<Arc<EntityType>>, bool)>,
         structure_changed: bool,
     ) {
-        // An edit followed by a replay: the edit's step may no longer be on
-        // top, so nothing may be fused into it — fold every notice into the
-        // replay one.
+        // Uma edição seguida de uma reaplicação: o passo da edição pode já não
+        // estar no topo, então nada pode ser fundido nele — incorpora todo
+        // aviso ao da reaplicação.
         if origin != CommitOrigin::Edit {
             self.live_sources.clear();
             if let Some(first) = self.notices.first_mut() {
@@ -310,9 +315,9 @@ impl CommitQueue {
     }
 }
 
-/// Split classified changes into ascending, deduplicated added / modified /
-/// removed lists. The plugin boundary (`DocumentChangedDelta`, API v27) and
-/// the commit hook classify through this one function.
+/// Separa mudanças classificadas em listas crescentes e sem repetição de
+/// adicionados / modificados / removidos. A fronteira de plugin
+/// (`DocumentChangedDelta`, API v27) e o gancho de commit classificam por esta única função.
 pub(in crate::app) fn split_changes(
     changes: impl IntoIterator<Item = (Handle, ChangeKind)>,
 ) -> (Vec<Handle>, Vec<Handle>, Vec<Handle>) {
@@ -351,8 +356,8 @@ impl OpenCADStudio {
         self.tabs[i].history.commit_hook.live_sources.retain(|(existing, _)| *existing != handle);
     }
 
-    /// A replay must carry the real current image even when it interrupts
-    /// a live gesture before Enter/Esc. It remains a read-only notification.
+    /// Uma reaplicação precisa levar a imagem atual real mesmo quando
+    /// interrompe um gesto ao vivo antes de Enter/Esc. Continua sendo uma notificação somente leitura.
     pub(super) fn finish_deferred_live_history(&mut self, i: usize) {
         let handles: Vec<_> = self.tabs[i].history.commit_hook.live_sources.iter()
             .map(|(handle, _)| *handle).collect();
@@ -367,21 +372,21 @@ impl OpenCADStudio {
             .any(|tab| tab.history.commit_hook.dispatching)
     }
 
-    /// Record a new undo entry of tab `i` for the observers (called by
-    /// `push_undo_entry` just before the entry lands on the stack).
+    /// Registra uma nova entrada de desfazer da aba `i` para os observadores
+    /// (chamado por `push_undo_entry` logo antes de a entrada ir para a pilha).
     pub(in crate::app) fn note_commit(&mut self, i: usize, snapshot: &HistorySnapshot) {
         let undo_index = self.tabs[i].history.undo_stack.len();
         if self.any_tab_dispatching() {
-            // A derived edit: never re-notified; counted for fusion on the
-            // tab that dispatches.
+            // Uma edição derivada: nunca notificada de novo; contada para a
+            // fusão na aba que despacha.
             let queue = &mut self.tabs[i].history.commit_hook;
             if queue.dispatching {
                 queue.pushed_while_dispatching += 1;
             } else if let Some(last) = queue.notices.last_mut() {
                 if last.origin == CommitOrigin::Edit {
-                    // This unnotified derivation lies between B's source and
-                    // what B's own observers will append. Include the entry
-                    // in that future atom without notifying it recursively.
+                    // Esta derivação não notificada fica entre a fonte de B e
+                    // o que os próprios observadores de B vão acrescentar. Inclui
+                    // a entrada nesse átomo futuro sem notificá-la recursivamente.
                     last.begin_entry(undo_index, false);
                 }
             }
@@ -394,8 +399,8 @@ impl OpenCADStudio {
             _ => None,
         };
         let Some(delta) = changed.filter(|_| has_observers()) else {
-            // An entry with nothing to report still lies between the edit
-            // and what its observers will derive: it joins the atom.
+            // Uma entrada sem nada a relatar ainda fica entre a edição e o
+            // que seus observadores vão derivar: ela entra no átomo.
             if let Some(last) = self.tabs[i].history.commit_hook.notices.last_mut() {
                 if last.origin == CommitOrigin::Edit {
                     last.begin_entry(undo_index, false);
@@ -414,8 +419,8 @@ impl OpenCADStudio {
             .record(CommitOrigin::Edit, Some(undo_index), entries, structure_changed);
     }
 
-    /// Called immediately after a closed entry was discarded or replaced,
-    /// unlike replay (which is reported by `note_history_replay`).
+    /// Chamado logo depois que uma entrada fechada foi descartada ou
+    /// substituída, ao contrário da reaplicação (relatada por `note_history_replay`).
     pub(super) fn forget_discarded_commit(&mut self, i: usize) {
         let undo_index = self.tabs[i].history.undo_stack.len();
         self.forget_discarded_commit_at(i, undo_index);
@@ -440,7 +445,7 @@ impl OpenCADStudio {
         }
     }
 
-    /// Record an entry that UNDO (`undo` true) or REDO replayed on tab `i`.
+    /// Registra uma entrada que UNDO (`undo` true) ou REDO reaplicou na aba `i`.
     pub(in crate::app) fn note_history_replay(
         &mut self,
         i: usize,
@@ -457,7 +462,7 @@ impl OpenCADStudio {
         if delta.entities.is_empty() && !structure_changed {
             return;
         }
-        // Undo goes from the entry's after side to its before side.
+        // Desfazer vai do lado posterior da entrada para o lado anterior.
         let origin = if undo { CommitOrigin::Undo } else { CommitOrigin::Redo };
         let entries = delta.entities.iter().map(|(handle, before, after)| {
             if undo {
@@ -472,9 +477,9 @@ impl OpenCADStudio {
             .record(origin, None, entries, structure_changed);
     }
 
-    /// Hand every tab's closed-step delta to the registered observers. Runs
-    /// at the end of [`Self::finish_all_pending_history`]; see the module
-    /// documentation for the contract.
+    /// Entrega o delta do passo fechado de cada aba aos observadores
+    /// registrados. Roda no fim de [`Self::finish_all_pending_history`]; veja a
+    /// documentação do módulo para o contrato.
     pub(in crate::app) fn dispatch_commit_observers(&mut self) {
         if self.graph_undo_open || self.plugins.plugin_request_active || self.any_tab_dispatching() {
             return;
@@ -487,9 +492,9 @@ impl OpenCADStudio {
             {
                 continue;
             }
-            // Keep later notices visible to the trim guard. A replay can
-            // precede a new Edit at the same boundary; delivering that replay
-            // must not evict the later source before its observers run.
+            // Mantém avisos posteriores visíveis à guarda de corte. Uma
+            // reaplicação pode preceder um novo Edit na mesma fronteira; entregar
+            // essa reaplicação não pode expulsar a fonte posterior antes de seus observadores rodarem.
             while i < self.tabs.len() && !self.tabs[i].history.commit_hook.notices.is_empty() {
                 let queue = &self.tabs[i].history.commit_hook;
                 if queue.notices[0].origin == CommitOrigin::Edit && !queue.live_sources.is_empty() {
@@ -514,8 +519,8 @@ impl OpenCADStudio {
         } = notice;
         let net = super::net_entity_changes(&changes);
         let (added, modified, removed) = split_changes(net);
-        // First before-image of each handle wins (the state before the
-        // whole coalesced delta); keep only modified and removed handles.
+        // A primeira imagem anterior de cada identificador vence (o estado antes de
+        // todo o delta consolidado); guarda só identificadores modificados e removidos.
         before.sort_by_key(|(handle, _)| *handle);
         before.dedup_by_key(|(handle, _)| *handle);
         before.retain(|(handle, _)| {
@@ -533,7 +538,7 @@ impl OpenCADStudio {
         }
     }
 
-    /// `entries`: the undo entries the delta came from, on top of the stack.
+    /// `entries`: as entradas de desfazer de onde o delta veio, no topo da pilha.
     fn deliver_commit_delta(&mut self, i: usize, delta: &CommitDelta, entries: usize) {
         {
             let queue = &mut self.tabs[i].history.commit_hook;
@@ -544,16 +549,16 @@ impl OpenCADStudio {
         for observer in inventory::iter::<CommitObserver> {
             log::trace!("commit observer {} on drawing {tab_id}", observer.name);
             (observer.notify)(self, delta);
-            // An observer must not close or reorder drawings; stop if it did.
+            // Um observador não pode fechar nem reordenar desenhos; para se o fez.
             if self.tabs.get(i).is_none_or(|tab| tab.id != tab_id) {
                 break;
             }
         }
-        // Follow the drawing by id, in case an observer moved it anyway.
+        // Segue o desenho pelo id, caso um observador o tenha movido mesmo assim.
         let Some(i) = self.tabs.iter().position(|tab| tab.id == tab_id) else {
             return;
         };
-        // A scope an observer opened and left open joins the same step.
+        // Um escopo que um observador abriu e deixou aberto entra no mesmo passo.
         if self.tabs[i].history.pending.is_some() {
             self.finish_pending_history_inner(i);
         }
@@ -577,9 +582,9 @@ impl OpenCADStudio {
                 delta.origin
             );
         }
-        // Release precisely the trim we deferred, including zero writes or
-        // a source undone before delivery. An ordinary read-only replay
-        // deferred nothing; trimming it would newly evict its redo atom.
+        // Libera exatamente o corte que adiamos, inclusive com zero escritas ou
+        // com uma fonte desfeita antes da entrega. Uma reaplicação comum somente
+        // leitura não adiou nada; cortá-la agora expulsaria seu átomo de refazer.
         if deferred_trim || pushed > 0 {
             self.trim_history(i);
         }

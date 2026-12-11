@@ -1,10 +1,10 @@
-//! Records kept by the three stores and the write operations on them.
+//! Registros mantidos pelos três armazenamentos e as operações de escrita sobre eles.
 //!
-//! Every field has a single authoritative source (plan §5.3.1), declared in
-//! [`FIELD_AUTHORITY`]. Free-form values live in [`Properties`] maps so later
-//! phases (F1, F4, F6) extend the content without a schema change for every
-//! new attribute; columns are promoted out of those maps by migrations when a
-//! query needs them.
+//! Cada campo tem uma única fonte com autoridade (plano §5.3.1), declarada em
+//! [`FIELD_AUTHORITY`]. Valores livres ficam em mapas [`Properties`], para que
+//! fases posteriores (F1, F4, F6) ampliem o conteúdo sem mudar o esquema a cada
+//! novo atributo; colunas são promovidas para fora desses mapas por migrações
+//! quando uma consulta precisa delas.
 
 use std::collections::BTreeMap;
 
@@ -12,33 +12,33 @@ use serde::{Deserialize, Serialize};
 
 use crate::guid::Guid;
 
-/// Free-form, ordered name → value pairs (stored as a JSON object).
+/// Pares nome → valor livres e ordenados (armazenados como um objeto JSON).
 pub type Properties = BTreeMap<String, String>;
 
-/// Most catalog parts one device may reference (plan §5.2, `part_refs[≤50]`).
+/// Máximo de peças de catálogo que um dispositivo pode referenciar (plano §5.2, `part_refs[≤50]`).
 pub const MAX_PARTS_PER_DEVICE: usize = 50;
 
 // ---------------------------------------------------------------------------
-// Logical project database (permanent)
+// Banco de dados lógico do projeto (permanente)
 // ---------------------------------------------------------------------------
 
-/// A device (EPLAN "Gerät"): the grouping of functions that share one
-/// reference designation and one set of catalog parts.
+/// Um dispositivo ("Gerät" do EPLAN): o agrupamento de funções que compartilham
+/// uma designação de referência e um conjunto de peças de catálogo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Device {
     pub guid: Guid,
-    /// Reference designation (tag), e.g. `-K1`. Not a key: tags change on
-    /// renumbering, the GUID does not.
+    /// Designação de referência (tag), p. ex. `-K1`. Não é chave: tags mudam na
+    /// renumeração, o GUID não.
     pub refdes: String,
-    /// The function that carries the device's shared fields. When a logical
-    /// batch closes it must exist and belong to this device: deleting it or
-    /// moving it to another device is refused unless the same batch elects
-    /// another main function (or clears this one) (plan §5.3.1).
+    /// A função que carrega os campos compartilhados do dispositivo. Quando um lote
+    /// lógico é fechado, ela precisa existir e pertencer a este dispositivo: apagá-la ou
+    /// movê-la para outro dispositivo é recusado, a menos que o mesmo lote eleja
+    /// outra função principal (ou limpe esta) (plano §5.3.1).
     pub main_function: Option<Guid>,
     pub properties: Properties,
 }
 
-/// Role of a function inside its device.
+/// Papel de uma função dentro do seu dispositivo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FunctionRole {
@@ -47,7 +47,7 @@ pub enum FunctionRole {
     Standalone,
 }
 
-/// Text form stored by SQLite on desktop and in the OPFS worker.
+/// Forma textual gravada pelo SQLite no desktop e no worker OPFS.
 impl FunctionRole {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
@@ -67,40 +67,40 @@ impl FunctionRole {
     }
 }
 
-/// Whether a function has a graphical representation.
+/// Se uma função tem representação gráfica.
 ///
-/// While `Unplaced`, the logical database is the authority for every field of
-/// the function. Once `Placed`, the drawing owns the represented fields
-/// (attributes, XDATA) and [`Function::properties`] keeps only the extra
-/// data the drawing has no place for.
+/// Enquanto `Unplaced`, o banco de dados lógico é a autoridade de todos os campos
+/// da função. Depois de `Placed`, o desenho é dono dos campos representados
+/// (atributos, XDATA) e [`Function::properties`] guarda só os dados extras
+/// para os quais o desenho não tem lugar.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "state")]
 pub enum Placement {
     Unplaced,
     Placed {
-        /// GUID of the sheet (from the project manifest).
+        /// GUID da folha (do manifesto do projeto).
         sheet: Guid,
-        /// GUID of the main representation (XDATA `ID=` of the block).
+        /// GUID da representação principal (XDATA `ID=` do bloco).
         representation: Guid,
     },
 }
 
-/// A function (coil, contact, terminal, PLC point...) of a device.
+/// Uma função (bobina, contato, borne, ponto de CLP...) de um dispositivo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Function {
     pub guid: Guid,
-    /// Owning device; `None` for a free function not yet grouped.
+    /// Dispositivo dono; `None` para uma função livre ainda não agrupada.
     pub device: Option<Guid>,
-    /// Function definition key (e.g. `coil`, `contact.no`).
+    /// Chave de definição da função (p. ex. `coil`, `contact.no`).
     pub definition: String,
     pub role: FunctionRole,
     pub placement: Placement,
     pub properties: Properties,
 }
 
-/// One catalog part assigned to a device. The part is identified by the
-/// catalog GUID and the part GUID, both preserved when a catalog is copied.
-/// A part missing from its catalog is reported, never removed (§5.3.1).
+/// Uma peça de catálogo atribuída a um dispositivo. A peça é identificada pelo
+/// GUID do catálogo e pelo GUID da peça, ambos preservados quando um catálogo é copiado.
+/// Uma peça ausente do seu catálogo é relatada, nunca removida (§5.3.1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PartRef {
     pub catalog_id: Guid,
@@ -108,21 +108,21 @@ pub struct PartRef {
     pub quantity: u32,
 }
 
-/// Application state of a recoverable cross-file operation (§5.3.2).
+/// Estado de aplicação de uma operação recuperável entre arquivos (§5.3.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TaskState {
-    /// Recorded, nothing applied yet.
+    /// Registrada, nada aplicado ainda.
     Pending,
-    /// The drawing side was written; the logical side still has to follow.
+    /// O lado do desenho foi gravado; o lado lógico ainda precisa acompanhar.
     DrawingApplied,
-    /// Fully applied; kept until the caller removes it.
+    /// Totalmente aplicada; mantida até que quem chamou a remova.
     Done,
-    /// Gave up; kept for the user to resolve.
+    /// Abandonada; mantida para o usuário resolver.
     Failed,
 }
 
-/// Text form stored by SQLite on desktop and in the OPFS worker.
+/// Forma textual gravada pelo SQLite no desktop e no worker OPFS.
 impl TaskState {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
@@ -144,36 +144,36 @@ impl TaskState {
     }
 }
 
-/// A recoverable operation spanning drawings and the logical database, or a
-/// cross-sheet update still to apply (plan §5.3.2, F1.6). Re-applying a task
-/// must be idempotent; the store only keeps it.
+/// Uma operação recuperável que abrange desenhos e o banco de dados lógico, ou uma
+/// atualização entre folhas ainda por aplicar (plano §5.3.2, F1.6). Reaplicar uma tarefa
+/// precisa ser idempotente; o armazenamento apenas a guarda.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PendingTask {
-    /// Operation id.
+    /// ID da operação.
     pub op_id: Guid,
-    /// Operation kind key (e.g. `place_function`, `renumber_project`).
+    /// Chave do tipo de operação (p. ex. `place_function`, `renumber_project`).
     pub kind: String,
     pub state: TaskState,
-    /// GUIDs of the objects the operation touches.
+    /// GUIDs dos objetos que a operação toca.
     pub objects: Vec<Guid>,
-    /// Revision expected per source (sheet GUID or other source key) before
-    /// the operation applies.
+    /// Revisão esperada por fonte (GUID da folha ou outra chave de fonte) antes
+    /// de a operação ser aplicada.
     pub expected_revisions: Properties,
-    /// Operation-specific data, as a JSON document.
+    /// Dados específicos da operação, como um documento JSON.
     pub payload: String,
 }
 
-/// The author's decision on an audit message for one object.
+/// A decisão do autor sobre uma mensagem de auditoria para um objeto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DecisionState {
-    /// Accepted as intentional; the justification explains why.
+    /// Aceita como intencional; a justificativa explica o porquê.
     Accepted,
-    /// Acknowledged, to be fixed later.
+    /// Reconhecida, para ser corrigida depois.
     Deferred,
 }
 
-/// Text form stored by SQLite on desktop and in the OPFS worker.
+/// Forma textual gravada pelo SQLite no desktop e no worker OPFS.
 impl DecisionState {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
@@ -191,7 +191,7 @@ impl DecisionState {
     }
 }
 
-/// A recorded decision on an audit message (`CCCNNN` code) for one object.
+/// Uma decisão registrada sobre uma mensagem de auditoria (código `CCCNNN`) para um objeto.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MessageDecision {
     pub code: String,
@@ -200,59 +200,59 @@ pub struct MessageDecision {
     pub justification: String,
 }
 
-/// One write to the logical database. A batch of operations is applied
-/// atomically by [`crate::LogicalStore::apply`]: all of it or none of it.
+/// Uma escrita no banco de dados lógico. Um lote de operações é aplicado
+/// atomicamente por [`crate::LogicalStore::apply`]: tudo ou nada.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LogicalOp {
-    /// Sets (`Some`) or removes (`None`) a project property. Removing an
-    /// absent property is not an error.
+    /// Define (`Some`) ou remove (`None`) uma propriedade do projeto. Remover uma
+    /// propriedade ausente não é erro.
     SetProperty { key: String, value: Option<String> },
-    /// Inserts or replaces a device.
+    /// Insere ou substitui um dispositivo.
     PutDevice(Device),
-    /// Deletes a device and its part assignments. Refused while functions
-    /// still belong to it: deleting a device is an explicit operation on its
-    /// dependents, never a cascade.
+    /// Apaga um dispositivo e suas atribuições de peças. Recusado enquanto funções
+    /// ainda pertencem a ele: apagar um dispositivo é uma operação explícita sobre
+    /// seus dependentes, nunca uma cascata.
     DeleteDevice(Guid),
-    /// Inserts or replaces a function. Its device must exist, and a function
-    /// still named as a device's main function must stay in that device
-    /// when the batch closes.
+    /// Insere ou substitui uma função. Seu dispositivo precisa existir, e uma função
+    /// ainda nomeada como função principal de um dispositivo precisa continuar nesse
+    /// dispositivo quando o lote é fechado.
     PutFunction(Function),
-    /// Deletes a function. The batch is refused if, when it closes, the
-    /// function is still some device's main function.
+    /// Apaga uma função. O lote é recusado se, ao ser fechado, a
+    /// função ainda for a função principal de algum dispositivo.
     DeleteFunction(Guid),
-    /// Replaces the parts assigned to a device (an empty list clears them).
+    /// Substitui as peças atribuídas a um dispositivo (uma lista vazia as limpa).
     SetPartAssignments { device: Guid, parts: Vec<PartRef> },
-    /// Inserts or replaces a recoverable task.
+    /// Insere ou substitui uma tarefa recuperável.
     PutTask(PendingTask),
-    /// Deletes a task.
+    /// Apaga uma tarefa.
     DeleteTask(Guid),
-    /// Inserts or replaces a message decision.
+    /// Insere ou substitui uma decisão sobre mensagem.
     PutDecision(MessageDecision),
-    /// Deletes a message decision.
+    /// Apaga uma decisão sobre mensagem.
     DeleteDecision { code: String, object: Guid },
 }
 
 // ---------------------------------------------------------------------------
-// Catalog (permanent, shared by projects)
+// Catálogo (permanente, compartilhado pelos projetos)
 // ---------------------------------------------------------------------------
 
-/// Identity and revision of a catalog database.
+/// Identidade e revisão de um banco de dados de catálogo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CatalogInfo {
     pub catalog_id: Guid,
     pub name: String,
-    /// Increases by one with every committed write batch; projects record
-    /// it to tell whether their index is current.
+    /// Aumenta em um a cada lote de escrita confirmado; os projetos o registram
+    /// para saber se o seu índice está atualizado.
     pub revision: u64,
 }
 
-/// A commercial part model (not a device used in a project).
+/// Um modelo comercial de peça (não um dispositivo usado num projeto).
 ///
-/// The ACADE `default_cat` columns map to: `MANUFACTURER` → `manufacturer`,
-/// `CATALOG` → `catalog`, `ASSEMBLYCODE` → `assembly_code`, the table name
+/// As colunas `default_cat` do ACADE correspondem a: `MANUFACTURER` → `manufacturer`,
+/// `CATALOG` → `catalog`, `ASSEMBLYCODE` → `assembly_code`, o nome da tabela
 /// → `family`, `DESCRIPTION` → `description`; `TYPE`, `RATING`,
-/// `MISCELLANEOUS1-2`, `WDBLKNAM`... go to `attributes` until F4 promotes
-/// them to columns.
+/// `MISCELLANEOUS1-2`, `WDBLKNAM`... vão para `attributes` até que a F4 os
+/// promova a colunas.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Part {
     pub guid: Guid,
@@ -264,36 +264,36 @@ pub struct Part {
     pub attributes: Properties,
 }
 
-/// One write to a catalog, applied atomically per batch.
+/// Uma escrita num catálogo, aplicada atomicamente por lote.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CatalogOp {
-    /// Inserts or replaces a part. `(manufacturer, catalog, assembly_code)`
-    /// must stay unique.
+    /// Insere ou substitui uma peça. `(manufacturer, catalog, assembly_code)`
+    /// precisa continuar único.
     PutPart(Part),
-    /// Deletes a part.
+    /// Apaga uma peça.
     DeletePart(Guid),
-    /// Renames the catalog.
+    /// Renomeia o catálogo.
     SetName(String),
 }
 
-/// Filters for [`crate::CatalogStore::find_parts`]. All set filters must
-/// match. Every comparison (the `family` and `manufacturer` equalities and
-/// the `text` substring) folds ASCII case only, the same in every backend
-/// (SQLite `NOCASE`/`lower()` fold ASCII only as well).
+/// Filtros para [`crate::CatalogStore::find_parts`]. Todos os filtros definidos precisam
+/// casar. Toda comparação (as igualdades de `family` e `manufacturer` e a
+/// substring `text`) ignora maiúsculas/minúsculas só em ASCII, igual em todo backend
+/// (`NOCASE`/`lower()` do SQLite também só tratam ASCII).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PartQuery {
     pub family: Option<String>,
     pub manufacturer: Option<String>,
-    /// Substring of the catalog number, manufacturer or description.
+    /// Substring do número de catálogo, do fabricante ou da descrição.
     pub text: Option<String>,
     pub limit: Option<usize>,
 }
 
 // ---------------------------------------------------------------------------
-// Project index (derived, rebuildable)
+// Índice do projeto (derivado, reconstruível)
 // ---------------------------------------------------------------------------
 
-/// Freshness key of one sheet's contribution to the index (hash + mtime).
+/// Chave de atualização da contribuição de uma folha para o índice (hash + mtime).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SheetSource {
     pub sheet: Guid,
@@ -301,42 +301,42 @@ pub struct SheetSource {
     pub mtime_ms: i64,
 }
 
-/// One object extracted from a drawing. Every field is a copy: the drawing
-/// (or the logical database, for `function`) stays authoritative.
+/// Um objeto extraído de um desenho. Todo campo é uma cópia: o desenho
+/// (ou o banco de dados lógico, para `function`) continua sendo a autoridade.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexedObject {
-    /// GUID of the representation (XDATA `ID=`).
+    /// GUID da representação (XDATA `ID=`).
     pub guid: Guid,
     pub sheet: Guid,
-    /// Function this representation belongs to, when it has one.
+    /// Função a que esta representação pertence, quando há uma.
     pub function: Option<Guid>,
-    /// Object kind key (e.g. `component`, `wire`, `terminal`).
+    /// Chave do tipo de objeto (p. ex. `component`, `wire`, `terminal`).
     pub kind: String,
     pub tag: String,
     pub attributes: Properties,
 }
 
-/// Everything the index holds for one sheet.
+/// Tudo o que o índice guarda de uma folha.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SheetIndex {
     pub source: SheetSource,
     pub objects: Vec<IndexedObject>,
 }
 
-/// State of the derived index.
+/// Estado do índice derivado.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "state")]
 pub enum IndexState {
-    /// Never built (new, cleared or reset after a schema change).
+    /// Nunca construído (novo, limpo ou zerado após uma mudança de esquema).
     Empty,
-    /// Built from every source and kept current since.
+    /// Construído a partir de todas as fontes e mantido atualizado desde então.
     Fresh,
-    /// Must be rebuilt before it is trusted (an indexing failure, a missing
-    /// source, an edit not yet indexed).
+    /// Precisa ser reconstruído antes de ser confiável (uma falha de indexação, uma
+    /// fonte ausente, uma edição ainda não indexada).
     Stale { reason: String },
 }
 
-/// What [`crate::IndexStore::index_status`] reports.
+/// O que [`crate::IndexStore::index_status`] relata.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexStatus {
     pub project_id: Guid,
@@ -345,27 +345,27 @@ pub struct IndexStatus {
 }
 
 // ---------------------------------------------------------------------------
-// Field authority
+// Autoridade dos campos
 // ---------------------------------------------------------------------------
 
-/// Where the authoritative value of a field lives (plan §5.3.1).
+/// Onde fica o valor com autoridade de um campo (plano §5.3.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Authority {
-    /// The permanent logical project database.
+    /// O banco de dados lógico permanente do projeto.
     LogicalStore,
-    /// The drawing (DWG attributes/XDATA) while the function is placed; the
-    /// logical database while it is unplaced. Placing transfers ownership,
-    /// unplacing copies the values back before the representation goes.
+    /// O desenho (atributos/XDATA do DWG) enquanto a função está inserida; o
+    /// banco de dados lógico enquanto não está. Inserir transfere a posse;
+    /// retirar copia os valores de volta antes de a representação sair.
     DrawingWhenPlaced,
-    /// The catalog database.
+    /// O banco de dados de catálogo.
     Catalog,
-    /// The drawing; the index only copies it.
+    /// O desenho; o índice apenas o copia.
     Drawing,
 }
 
-/// `(record, field, authority)` for every stored field. Fields of
-/// [`IndexedObject`] and [`SheetSource`] are copies whose authority is the
-/// drawing (or the record they point to).
+/// `(record, field, authority)` para cada campo armazenado. Campos de
+/// [`IndexedObject`] e [`SheetSource`] são cópias cuja autoridade é o
+/// desenho (ou o registro para o qual apontam).
 pub const FIELD_AUTHORITY: &[(&str, &str, Authority)] = &[
     ("project", "project_id", Authority::LogicalStore),
     ("project", "properties", Authority::LogicalStore),
@@ -388,7 +388,7 @@ pub const FIELD_AUTHORITY: &[(&str, &str, Authority)] = &[
     ("indexed_object", "*", Authority::Drawing),
 ];
 
-/// Authority of `record.field`, falling back to the record's `*` entry.
+/// Autoridade de `record.field`, recorrendo à entrada `*` do registro.
 pub fn authority_of(record: &str, field: &str) -> Option<Authority> {
     let exact = FIELD_AUTHORITY
         .iter()

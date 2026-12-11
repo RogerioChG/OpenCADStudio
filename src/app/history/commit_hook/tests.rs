@@ -1,5 +1,5 @@
-//! The post-commit hook: what observers receive, when, and how their own
-//! edits join the step that triggered them.
+//! O gancho pós-commit: o que os observadores recebem, quando, e como as suas
+//! próprias edições se juntam à etapa que as disparou.
 
 #[path = "live_gate_tests.rs"]
 mod live_gate_tests;
@@ -28,10 +28,10 @@ use crate::ui::command_line::CommandLineMsg;
 use crate::ui::messages::HistoryMsg;
 
 thread_local! {
-    /// Only the tests of this file listen; every other test runs with the
-    /// observer silent.
+    /// Só os testes deste arquivo escutam; todos os outros testes rodam com o
+    /// observador em silêncio.
     static LISTENING: Cell<bool> = const { Cell::new(false) };
-    /// Derive one line on layer `DERIVED` from each edit.
+    /// Deriva uma linha na camada `DERIVED` a partir de cada edição.
     static DERIVE: Cell<bool> = const { Cell::new(false) };
     static MULTIPLE_WRITES: Cell<bool> = const { Cell::new(false) };
     static SEEN: RefCell<Vec<CommitDelta>> = const { RefCell::new(Vec::new()) };
@@ -89,8 +89,8 @@ fn boundary_observer(app: &mut OpenCADStudio, delta: &CommitDelta) {
     });
     MAX_CALLBACK_DEPTH.with(|value| value.set(value.get().max(depth)));
     derive_line(app, delta.tab);
-    // A normal boundary helper called by an observer must not recursively
-    // invoke that observer on another drawing with a queued source edit.
+    // Um auxiliar normal de fronteira chamado por um observador não pode invocar
+    // recursivamente esse observador em outro desenho com uma edição de origem na fila.
     app.finish_all_pending_history();
     CALLBACK_DEPTH.with(|value| value.set(value.get() - 1));
 }
@@ -217,15 +217,15 @@ fn a_command_delivers_its_delta_once_after_it_closed() {
     let lines = line_handles(&app);
     assert_eq!(lines.len(), 2);
     let deltas = seen();
-    // LINE commits each segment while it runs; each boundary after a commit
-    // delivers what closed since the last one.
+    // LINE faz commit de cada segmento enquanto roda; cada fronteira após um commit
+    // entrega o que foi fechado desde a anterior.
     let added: Vec<Handle> = deltas.iter().flat_map(|d| d.added.clone()).collect();
     assert_eq!(added.len(), 2, "{deltas:?}");
     assert!(lines.iter().all(|h| added.contains(h)));
     assert!(deltas.iter().all(|d| d.origin == CommitOrigin::Edit));
     assert!(deltas.iter().all(|d| d.tab_id == app.tabs[app.active_tab].id));
 
-    // Undo: the same handles come back as removed, read-only.
+    // Desfazer: os mesmos identificadores voltam como removidos, só para leitura.
     SEEN.with(|seen| seen.borrow_mut().clear());
     let _ = app.update(Message::History(HistoryMsg::Undo));
     let deltas = seen();
@@ -343,8 +343,8 @@ fn discarded_provisional(earlier_queued: bool) -> (OpenCADStudio, usize, Handle,
         app.finish_pending_history(i);
     }
 
-    // PLINE can erase its provisional live entity and discard the closed
-    // entry before the next message boundary (handle_remove_live_entity).
+    // PLINE pode apagar sua entidade provisória ao vivo e descartar a entrada
+    // fechada antes da próxima fronteira de mensagem (handle_remove_live_entity).
     app.push_undo_snapshot(i, "PROVISIONAL");
     let provisional = app.tabs[i].scene.add_entity(EntityType::Line(Line::default()));
     app.finish_pending_history(i);
@@ -376,7 +376,7 @@ fn discarding_a_provisional_entry_removes_only_its_queued_delta() {
 fn discarding_a_provisional_entry_does_not_fuse_an_older_step() {
     for earlier_queued in [false, true] {
         let (mut app, i, older, expected) = discarded_provisional(earlier_queued);
-        // This oracle reaches real Undo independently of the delta oracle.
+        // Este oráculo alcança o Undo real de forma independente do oráculo do delta.
         app.undo_steps(1);
         assert!(app.tabs[i].scene.session.document.get_entity(older).is_some(), "the unrelated older step survives");
         assert_eq!((count(&app, false), count(&app, true)), (1, 0));
@@ -483,8 +483,8 @@ fn discarding_pending_held_or_outer_scopes_preserves_closed_notices() {
     }
 }
 
-/// A line, then COPY of it to `targets` with the observer deriving one
-/// line from each copy; COPY is left running.
+/// Uma linha e depois COPY dela para `targets`, com o observador derivando uma
+/// linha de cada cópia; COPY fica em execução.
 fn copy_with_derived_history(targets: &[&str]) -> OpenCADStudio {
     let mut app = listen(false);
     type_line(&mut app, "LINE");
@@ -539,9 +539,9 @@ fn copy_own_undo_option_takes_back_one_copy_with_its_derived_edit() {
     LISTENING.with(|l| l.set(false));
 }
 
-/// REDO ends the running command (`finish_history_apply` clears it), so
-/// what follows a REDO is the undo of a finished COPY: one step for all of
-/// it. Either way the copy and its derived line come back and go together.
+/// REDO encerra o comando em execução (`finish_history_apply` o limpa), então
+/// o que vem depois de um REDO é o desfazer de um COPY terminado: uma etapa para
+/// tudo. De qualquer modo, a cópia e sua linha derivada voltam e saem juntas.
 #[test]
 fn redo_after_an_undo_inside_copy_brings_back_the_copy_with_its_derived_edit() {
     for own_option in [false, true] {
@@ -577,11 +577,11 @@ fn after_copy_ends_one_undo_takes_back_every_copy_and_derived_edit() {
     LISTENING.with(|l| l.set(false));
 }
 
-/// Two LINE commands under tight history limits, the observer deriving a
-/// line from each. Trimming never splits an edit from its derived edit:
-/// an entry limit keeps the newest atom whole (one step, even past the
-/// limit); a byte limit below the newest step drops it whole, as it drops a
-/// plain entry. Either way no UNDO leaves a line without its derived line.
+/// Dois comandos LINE sob limites apertados de histórico, com o observador derivando uma
+/// linha de cada um. O corte nunca separa uma edição da sua edição derivada:
+/// um limite de entradas mantém inteiro o átomo mais recente (uma etapa, mesmo passando do
+/// limite); um limite de bytes abaixo da etapa mais recente a descarta inteira, como descarta
+/// uma entrada simples. De qualquer modo, nenhum UNDO deixa uma linha sem a sua linha derivada.
 fn derived_edits_under_limits(limits: (usize, usize), kept: usize) {
     super::super::TEST_HISTORY_LIMITS.with(|l| l.set(Some(limits)));
     let mut app = listen(true);
@@ -615,9 +615,9 @@ fn a_one_byte_history_limit_drops_an_edit_with_its_derived_edit() {
     derived_edits_under_limits((usize::MAX, 1), 0);
 }
 
-/// Two observers make three separate commits. None may evict the triggering
-/// edit before all four entries have become an atom, even if the limit is
-/// smaller than that atom. Exercise real UNDO/REDO after the boundary.
+/// Dois observadores fazem três commits separados. Nenhum pode expulsar a edição
+/// que disparou antes que as quatro entradas tenham virado um átomo, mesmo que o limite seja
+/// menor que esse átomo. Exercita UNDO/REDO reais após a fronteira.
 #[test]
 fn multiple_observers_preserve_the_original_under_limits_one_and_three() {
     for limit in [1, 3] {
@@ -664,9 +664,9 @@ fn byte_pressure_never_leaves_half_a_multi_observer_edit() {
     }
 }
 
-/// The source snapshot is far larger than the three derived snapshots.
-/// A pre-dispatch trim must not leave an undoable derived-only atom.
-/// A read-only observer must also release the deferred trim at the boundary.
+/// O instantâneo de origem é bem maior que os três instantâneos derivados.
+/// Um corte antes do despacho não pode deixar um átomo só de derivadas desfazível.
+/// Um observador só de leitura também precisa liberar o corte adiado na fronteira.
 #[test]
 fn a_heavy_original_and_small_derivations_are_pruned_only_after_delivery() {
     const LIMIT: usize = 65_536;
@@ -678,8 +678,8 @@ fn a_heavy_original_and_small_derivations_are_pruned_only_after_delivery() {
         app.tabs[i].scene.add_entity(EntityType::Line(line));
         app.finish_pending_history(i);
     };
-    // Establish the asymmetric precondition with the production byte census,
-    // not the nominal capacity of the source entity or a weighted stand-in.
+    // Estabelece a precondição assimétrica com o censo de bytes de produção,
+    // não com a capacidade nominal da entidade de origem nem com um substituto ponderado.
     super::super::TEST_HISTORY_LIMITS.with(|l| l.set(Some((usize::MAX, usize::MAX))));
     let mut probe = listen(true);
     MULTIPLE_WRITES.with(|m| m.set(true));
@@ -708,8 +708,8 @@ fn a_heavy_original_and_small_derivations_are_pruned_only_after_delivery() {
         LISTENING.with(|l| l.set(false));
         app.undo_steps(1);
         assert_eq!((count(&app, false), count(&app, true)), (1, derived), "no derived-only UNDO");
-        // The suspension must end: a later small independent edit can be
-        // recorded and undone under the same byte ceiling.
+        // A suspensão precisa terminar: uma edição independente pequena posterior pode ser
+        // registrada e desfeita sob o mesmo teto de bytes.
         app.push_undo_snapshot(i, "SMALL SOURCE");
         app.tabs[i].scene.add_entity(EntityType::Line(Line::from_points(Vector3::new(20.0, 0.0, 0.0), Vector3::new(30.0, 0.0, 0.0))));
         app.finish_pending_history(i);
@@ -742,8 +742,8 @@ fn undo_before_delivery_still_releases_the_deferred_byte_trim() {
     super::super::TEST_HISTORY_LIMITS.with(|l| l.set(None));
 }
 
-/// A replay and a later Edit can be queued in one message boundary. Delivering
-/// the earlier replay must not release the later source's trim suspension.
+/// Uma reaplicação do histórico (replay) e uma edição Edit posterior podem entrar na fila numa só fronteira de mensagem. Entregar
+/// a reaplicação anterior não pode liberar a suspensão de corte da origem posterior.
 #[test]
 fn a_mixed_undo_and_edit_batch_keeps_the_later_atom_whole() {
     const LIMIT: usize = 65_536;
@@ -791,7 +791,7 @@ fn a_mixed_undo_and_edit_batch_keeps_the_later_atom_whole() {
     }
 }
 
-/// Cost of the hook on a large step: `cargo test --release commit_hook_cost
+/// Custo do gancho numa etapa grande: `cargo test --release commit_hook_cost
 /// -- --ignored --nocapture`.
 #[test]
 #[ignore]
@@ -811,7 +811,7 @@ fn commit_hook_cost() {
     app.finish_pending_history(i);
     app.finish_all_pending_history();
     let handles = line_handles(&app);
-    // A MOVE-like step: every entity modified.
+    // Uma etapa do tipo MOVE: todas as entidades modificadas.
     let started = Instant::now();
     app.push_undo_snapshot(i, "SHIFT");
     for handle in &handles {
@@ -822,18 +822,18 @@ fn commit_hook_cost() {
     }
     app.finish_pending_history(i);
     let commit = started.elapsed();
-    // The recording alone, on a copy of the step and an empty queue. Save
-    // the real queue: note_commit coalesces into an existing Edit notice,
-    // so popping after it would discard SHIFT's original notice too.
+    // Só o registro, sobre uma cópia da etapa e uma fila vazia. Guarda
+    // a fila real: note_commit funde num aviso de Edit existente,
+    // então retirar depois dele descartaria também o aviso original do SHIFT.
     let entry = app.tabs[i].history.undo_stack.last().cloned().expect("the step");
     let queued = std::mem::take(&mut app.tabs[i].history.commit_hook);
     let started = Instant::now();
     app.note_commit(i, &entry);
     let record = started.elapsed();
     app.tabs[i].history.commit_hook = queued;
-    // Dispatch: classification plus every registered observer (this file's
-    // test observer clones the whole delta; the electrical one looks up
-    // each handle).
+    // Despacho: classificação mais cada observador registrado (o observador de
+    // teste deste arquivo clona o delta inteiro; o elétrico consulta
+    // cada identificador).
     let started = Instant::now();
     SEEN.with(|seen| seen.borrow_mut().clear());
     app.finish_all_pending_history();

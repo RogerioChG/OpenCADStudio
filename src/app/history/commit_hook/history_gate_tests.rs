@@ -1,4 +1,4 @@
-//! Replacement and cross-document atoms with the real memory census.
+//! Átomos de substituição e entre documentos com o censo real de memória.
 use super::*;
 use crate::app::history::{memory, TEST_HISTORY_LIMITS};
 

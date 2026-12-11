@@ -1,14 +1,14 @@
-//! Codec-free 2D primitives the engine draws with. The host turns each
-//! [`Prim`] into a drawing entity; the engine only ever reasons about these.
+//! Primitivas 2D sem codec com que o motor desenha. O hospedeiro transforma cada
+//! [`Prim`] numa entidade do desenho; o motor só raciocina sobre elas.
 
-/// A 2D point.
+/// Um ponto 2D.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct P2 {
     pub x: f64,
     pub y: f64,
 }
 
-/// Shorthand constructor.
+/// Construtor abreviado.
 pub const fn p(x: f64, y: f64) -> P2 {
     P2 { x, y }
 }
@@ -26,9 +26,9 @@ impl P2 {
     pub fn dist(self, o: P2) -> f64 {
         (self.x - o.x).hypot(self.y - o.y)
     }
-    /// Rotate about the origin by `deg` degrees counter-clockwise.
+    /// Gira em torno da origem por `deg` graus no sentido anti-horário.
     pub fn rot(self, deg: f64) -> P2 {
-        // Exact quarter turns keep coordinates free of float noise.
+        // Quartos de volta exatos mantêm as coordenadas livres de ruído de ponto flutuante.
         match normalize_deg(deg) as i64 {
             0 if deg.fract() == 0.0 => self,
             90 if deg.fract() == 0.0 => p(-self.y, self.x),
@@ -45,7 +45,7 @@ impl P2 {
     }
 }
 
-/// `deg` in `[0, 360)`.
+/// `deg` em `[0, 360)`.
 pub fn normalize_deg(deg: f64) -> f64 {
     let d = deg % 360.0;
     if d < 0.0 {
@@ -55,7 +55,7 @@ pub fn normalize_deg(deg: f64) -> f64 {
     }
 }
 
-/// Horizontal text justification.
+/// Justificação horizontal de texto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HAlign {
     Left,
@@ -63,14 +63,14 @@ pub enum HAlign {
     Right,
 }
 
-/// A primitive of a symbol, ladder or annotation.
+/// Uma primitiva de símbolo, escada ou anotação.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Prim {
     Line { a: P2, b: P2 },
     Circle { c: P2, r: f64 },
-    /// Counter-clockwise from `start` to `end` degrees.
+    /// Sentido anti-horário de `start` até `end` graus.
     Arc { c: P2, r: f64, start: f64, end: f64 },
-    /// A closed polygon.
+    /// Um polígono fechado.
     Poly { pts: Vec<P2>, filled: bool },
     Text { at: P2, h: f64, text: String, align: HAlign, rot: f64 },
 }
@@ -92,8 +92,8 @@ impl Prim {
         Prim::Text { at: p(x, y), h, text: text.into(), align, rot: 0.0 }
     }
 
-    /// The primitive rotated by `deg` about the origin, scaled by `s`, then
-    /// moved by `by`. Texts keep reading left to right when `upright`.
+    /// A primitiva girada `deg` em torno da origem, escalada por `s` e depois
+    /// deslocada por `by`. Os textos continuam lidos da esquerda para a direita quando `upright`.
     pub fn transformed(&self, deg: f64, s: f64, by: P2, upright: bool) -> Prim {
         let t = |q: P2| q.rot(deg).scale(s).add(by);
         match self {
@@ -117,8 +117,8 @@ impl Prim {
     }
 }
 
-/// Distance from `q` to the segment `a`–`b`, and the segment parameter of
-/// the closest point (0 at `a`, 1 at `b`).
+/// Distância de `q` ao segmento `a`–`b`, e o parâmetro no segmento do
+/// ponto mais próximo (0 em `a`, 1 em `b`).
 pub fn seg_dist(q: P2, a: P2, b: P2) -> (f64, f64) {
     let d = b.sub(a);
     let len2 = d.x * d.x + d.y * d.y;
@@ -129,12 +129,12 @@ pub fn seg_dist(q: P2, a: P2, b: P2) -> (f64, f64) {
     (q.dist(a.add(d.scale(t))), t)
 }
 
-/// Whether `q` lies on segment `a`–`b` within `tol`, ends included.
+/// Se `q` está sobre o segmento `a`–`b` dentro de `tol`, extremidades incluídas.
 pub fn on_segment(q: P2, a: P2, b: P2, tol: f64) -> bool {
     seg_dist(q, a, b).0 <= tol
 }
 
-/// Proper crossing point of two segments (not at either segment's ends).
+/// Ponto de cruzamento próprio de dois segmentos (fora das extremidades de ambos).
 pub fn proper_crossing(a: P2, b: P2, c: P2, d: P2, tol: f64) -> Option<P2> {
     let r = b.sub(a);
     let s = d.sub(c);
@@ -170,7 +170,7 @@ mod tests {
     fn crossing_excludes_tees() {
         let x = proper_crossing(p(0.0, 0.0), p(10.0, 0.0), p(5.0, -5.0), p(5.0, 5.0), 1e-6);
         assert_eq!(x, Some(p(5.0, 0.0)));
-        // A tee: the second segment ends on the first.
+        // Uma derivação em T: o segundo segmento termina sobre o primeiro.
         assert!(proper_crossing(p(0.0, 0.0), p(10.0, 0.0), p(5.0, 0.0), p(5.0, 5.0), 1e-6).is_none());
     }
 

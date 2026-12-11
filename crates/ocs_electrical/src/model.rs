@@ -1,6 +1,6 @@
-//! The schematic as the engine sees it — components, wires and ladders read
-//! from the drawing by the host — and what is derived from it: wire
-//! networks, wire numbers, tee dots and the line reference of everything.
+//! O esquema como o motor o vê — componentes, fios e escadas lidos do
+//! desenho pelo hospedeiro — e o que se deriva dele: redes de fios, números
+//! de fio, pontos de derivação em T e a referência de linha de tudo.
 
 use std::collections::HashSet;
 
@@ -9,24 +9,24 @@ use crate::ladder::{line_ref, Ladder};
 use crate::settings::{Settings, WireMode, WirePlacement};
 use crate::symbols::{Contact, Role};
 
-/// Connection tolerance in drawing units.
+/// Tolerância de conexão em unidades do desenho.
 pub const TOL: f64 = 1e-3;
 
-/// A placed component (one symbol insert).
+/// Um componente posicionado (uma inserção de símbolo).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Component {
-    /// The insert's handle.
+    /// O identificador da inserção.
     pub key: u64,
-    /// Block / library name (`HCR1`, `VPB11`).
+    /// Nome do bloco / da biblioteca (`HCR1`, `VPB11`).
     pub symbol: String,
     pub family: String,
     pub role: Role,
     pub contact: Option<Contact>,
     pub passthrough: bool,
-    /// `TAG1`, or for a child the parent's tag in `TAG2`.
+    /// `TAG1`, ou, para um filho, a tag do pai em `TAG2`.
     pub tag: String,
     pub at: P2,
-    /// Connection points in drawing coordinates.
+    /// Pontos de conexão em coordenadas do desenho.
     pub pins: Vec<P2>,
     /// `TERM01`, `TERM02`, ...
     pub pin_numbers: Vec<String>,
@@ -36,9 +36,9 @@ pub struct Component {
     pub loc: String,
     pub inst: String,
     pub rating: String,
-    /// Current `XREF` attribute text.
+    /// Texto atual do atributo `XREF`.
     pub xref: String,
-    /// Terminal strip (`TAGSTRIP`) of a terminal.
+    /// Régua de bornes (`TAGSTRIP`) de um borne.
     pub strip: String,
 }
 
@@ -47,7 +47,7 @@ impl Component {
         self.passthrough
     }
 
-    /// `TAG:PIN`, how reports name one end of a connection.
+    /// `TAG:PIN`, como os relatórios nomeiam uma ponta de uma conexão.
     pub fn pin_name(&self, pin: usize) -> String {
         let tag = if self.is_terminal() && !self.strip.is_empty() { format!("{}:{}", self.strip, self.pin_numbers.first().cloned().unwrap_or_default()) } else { self.tag.clone() };
         match self.pin_numbers.get(pin).filter(|n| !n.is_empty() && !self.is_terminal()) {
@@ -57,23 +57,23 @@ impl Component {
     }
 }
 
-/// One wire segment (a line on a wire layer).
+/// Um segmento de fio (uma linha numa camada de fio).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Wire {
     pub key: u64,
     pub a: P2,
     pub b: P2,
-    /// A ladder rail, part of the bus networks.
+    /// Um trilho da escada, parte das redes de barramento.
     pub rail: bool,
-    /// A wire number the user pinned (`EL_WIRENO FIX`).
+    /// Um número de fio que o usuário fixou (`EL_WIRENO FIX`).
     pub fixed: Option<String>,
-    /// The unpinned wire number drawn on this wire, if any: new-only
-    /// numbering keeps it and the reports list it until a renumber.
+    /// O número de fio não fixado desenhado neste fio, se houver: a numeração
+    /// apenas de novos fios o mantém e os relatórios o listam até uma renumeração.
     pub label: Option<String>,
     pub layer: String,
 }
 
-/// A set of wires that are one potential, and the component pins on it.
+/// Um conjunto de fios que formam um único potencial, e os pinos de componente nele.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Network {
     pub wires: Vec<usize>,
@@ -81,20 +81,20 @@ pub struct Network {
     pub pins: Vec<(usize, usize)>,
 }
 
-/// Everything the engine knows about one drawing.
+/// Tudo o que o motor sabe sobre um desenho.
 #[derive(Debug, Clone, Default)]
 pub struct Schematic {
     pub settings: Settings,
     pub ladders: Vec<Ladder>,
     pub components: Vec<Component>,
     pub wires: Vec<Wire>,
-    /// Signal links (source arrow point, destination arrow point): the
-    /// wires at both ends are one network, so the destination carries the
-    /// source's wire number (see [`crate::signals`]).
+    /// Ligações de sinal (ponto da seta de origem, ponto da seta de destino): os
+    /// fios das duas pontas são uma única rede, então o destino leva o número de
+    /// fio da origem (veja [`crate::signals`]).
     pub links: Vec<(P2, P2)>,
 }
 
-/// Union-find of the pairwise reference build.
+/// Estrutura de conjuntos disjuntos (union-find) da construção de referência par a par.
 #[cfg(test)]
 struct Dsu(Vec<usize>);
 
@@ -125,38 +125,38 @@ impl Dsu {
 }
 
 impl Schematic {
-    /// The line reference of a point (none off every ladder).
+    /// A referência de linha de um ponto (nenhuma fora de todas as escadas).
     pub fn line_ref(&self, pt: P2) -> Option<u32> {
         line_ref(&self.ladders, pt)
     }
 
-    /// The line reference of a component: its first pin's, else its
-    /// insertion point's.
+    /// A referência de linha de um componente: a do seu primeiro pino, senão a
+    /// do seu ponto de inserção.
     pub fn component_ref(&self, c: &Component) -> Option<u32> {
         c.pins.iter().chain(std::iter::once(&c.at)).find_map(|q| self.line_ref(*q))
     }
 
-    /// The wires a point touches (ends or anywhere along them).
+    /// Os fios que um ponto toca (nas pontas ou em qualquer ponto ao longo deles).
     pub fn wires_at(&self, pt: P2) -> Vec<usize> {
         self.wires.iter().enumerate().filter(|(_, w)| on_segment(pt, w.a, w.b, TOL)).map(|(i, _)| i).collect()
     }
 
-    /// The wire networks: wires joined end-to-wire, plus the component pins
-    /// on them. Pass-through components (terminals) join the networks on
-    /// both their sides. Ladder rails are networks of their own: a rung
-    /// ending on a rail is not joined to it (nor, through it, to every other
-    /// rung), so each rung's runs between components are separate networks.
+    /// As redes de fios: fios unidos ponta-a-fio, mais os pinos de componente
+    /// sobre eles. Componentes de passagem (bornes) unem as redes dos seus
+    /// dois lados. Os trilhos da escada são redes próprias: um degrau que
+    /// termina num trilho não é unido a ele (nem, através dele, a todos os outros
+    /// degraus), então os trechos de cada degrau entre componentes são redes separadas.
     ///
-    /// Networks come in the order of their lowest wire index, each with its
-    /// wires ascending and its pins in component order. Built through the
-    /// spatial index of [`crate::connectivity`]; to follow edits without
-    /// rebuilding, keep a [`crate::connectivity::LiveSchematic`].
+    /// As redes vêm na ordem do seu menor índice de fio, cada uma com seus
+    /// fios em ordem crescente e seus pinos na ordem dos componentes. Construídas
+    /// pelo índice espacial de [`crate::connectivity`]; para acompanhar edições sem
+    /// reconstruir, mantenha um [`crate::connectivity::LiveSchematic`].
     pub fn networks(&self) -> Vec<Network> {
         crate::connectivity::Connectivity::build(self).networks(self)
     }
 
-    /// [`Schematic::networks`] by testing every pair of wires: the
-    /// reference the indexed and incremental builds are checked against.
+    /// [`Schematic::networks`] testando todo par de fios: a
+    /// referência contra a qual as construções indexada e incremental são verificadas.
     #[cfg(test)]
     pub(crate) fn networks_reference(&self) -> Vec<Network> {
         let n = self.wires.len();
@@ -186,7 +186,7 @@ impl Schematic {
             }
             pin_wires.push(per_pin);
         }
-        // Signal arrows: a destination continues its source's network.
+        // Setas de sinal: um destino continua a rede da sua origem.
         for (a, b) in &self.links {
             let joined: Vec<usize> = self.wires_at(*a).into_iter().chain(self.wires_at(*b)).filter(|w| !self.wires[*w].rail).collect();
             for w in joined.windows(2) {
@@ -209,7 +209,7 @@ impl Schematic {
         }
         for (ci, per_pin) in pin_wires.iter().enumerate() {
             for (pi, ws) in per_pin.iter().enumerate() {
-                // A pin on a rung end that meets a rail belongs to the rung.
+                // Um pino na ponta de um degrau que encontra um trilho pertence ao degrau.
                 if let Some(w) = ws.iter().find(|w| !self.wires[**w].rail).or(ws.first()) {
                     let r = dsu.find(*w);
                     if let Some(k) = roots.iter().position(|x| *x == r) {
@@ -223,8 +223,8 @@ impl Schematic {
         nets
     }
 
-    /// The point a network is numbered from: the wire end with the lowest
-    /// line reference, then leftmost; topmost-leftmost off the ladders.
+    /// O ponto a partir do qual uma rede é numerada: a ponta de fio com a menor
+    /// referência de linha, depois a mais à esquerda; fora das escadas, a mais acima e à esquerda.
     pub fn anchor(&self, net: &Network) -> (Option<u32>, P2) {
         let mut best: Option<(Option<u32>, P2)> = None;
         for &w in &net.wires {
@@ -248,9 +248,9 @@ impl Schematic {
         best.unwrap_or((None, P2 { x: 0.0, y: 0.0 }))
     }
 
-    /// Whether a network takes a wire number: not a ladder rail (a power
-    /// bus), nor a wire touching only rails without any component pin (an
-    /// empty rung).
+    /// Se uma rede recebe número de fio: não é um trilho da escada (um barramento
+    /// de alimentação), nem um fio que só toca trilhos sem nenhum pino de componente
+    /// (um degrau vazio).
     pub fn numbered(&self, net: &Network) -> bool {
         if net.wires.is_empty() || net.wires.iter().all(|w| self.wires[*w].rail) {
             return false;
@@ -264,18 +264,18 @@ impl Schematic {
         true
     }
 
-    /// A wire number for every network (`None` for one without wires, a
-    /// rail or an empty rung; see [`Schematic::numbered`]): what numbering
-    /// every wire afresh gives. Pinned numbers are kept and never reused;
-    /// unpinned numbers already drawn are replaced.
+    /// Um número de fio para cada rede (`None` para uma sem fios, um trilho
+    /// ou um degrau vazio; veja [`Schematic::numbered`]): o que dá numerar
+    /// todos os fios do zero. Números fixados são mantidos e nunca reutilizados;
+    /// números não fixados já desenhados são substituídos.
     pub fn wire_numbers(&self, nets: &[Network]) -> Vec<Option<String>> {
         self.assign_wire_numbers(nets, false)
     }
 
-    /// The wire number each network carries now: its pinned number, else
-    /// the unpinned one drawn on it, else the number new-only numbering
-    /// gives it, never one already drawn on another network. This is what
-    /// the drawing shows and the reports list.
+    /// O número de fio que cada rede tem agora: seu número fixado, senão
+    /// o não fixado desenhado nela, senão o número que a numeração apenas de novos fios
+    /// lhe dá, nunca um já desenhado em outra rede. É isto que o desenho
+    /// mostra e os relatórios listam.
     pub fn current_wire_numbers(&self, nets: &[Network]) -> Vec<Option<String>> {
         self.assign_wire_numbers(nets, true)
     }
@@ -333,9 +333,9 @@ impl Schematic {
         out
     }
 
-    /// Where a network's number is written: on its longest horizontal
-    /// non-rail wire, else its longest wire. Returns the text position, the
-    /// rotation (degrees) and the wire it labels.
+    /// Onde o número de uma rede é escrito: no seu fio horizontal mais longo
+    /// que não seja trilho, senão no seu fio mais longo. Devolve a posição do texto,
+    /// a rotação (graus) e o fio que ele rotula.
     pub fn label_spot(&self, net: &Network) -> Option<(P2, f64, usize)> {
         let len = |w: &Wire| w.a.dist(w.b);
         let horizontal = |w: &Wire| (w.a.y - w.b.y).abs() <= TOL;
@@ -358,13 +358,13 @@ impl Schematic {
         if horizontal(w) {
             Some((P2 { x: mid.x, y: mid.y + off }, 0.0, pick))
         } else {
-            // A vertical wire reads its number upright, to its left.
+            // Um fio vertical mostra seu número na vertical, à sua esquerda.
             Some((P2 { x: mid.x - h * 0.4, y: mid.y }, 90.0, pick))
         }
     }
 
-    /// Points where three or more wire arms meet (tee connections), where
-    /// a connection dot is drawn.
+    /// Pontos onde três ou mais braços de fio se encontram (derivações em T),
+    /// onde se desenha um ponto de conexão.
     pub fn tee_points(&self) -> Vec<P2> {
         let mut out: Vec<P2> = Vec::new();
         for w in &self.wires {
@@ -388,7 +388,7 @@ impl Schematic {
         out
     }
 
-    /// Wire ends that touch nothing: no other wire, no pin, no rail.
+    /// Pontas de fio que não tocam nada: nenhum outro fio, nenhum pino, nenhum trilho.
     pub fn dangling_ends(&self) -> Vec<(usize, P2)> {
         let mut out = Vec::new();
         for (i, w) in self.wires.iter().enumerate() {
@@ -407,7 +407,7 @@ impl Schematic {
         out
     }
 
-    /// Index of the wire nearest to `pt` within `tol`.
+    /// Índice do fio mais próximo de `pt` dentro de `tol`.
     pub fn wire_near(&self, pt: P2, tol: f64) -> Option<usize> {
         self.wires
             .iter()
@@ -419,9 +419,9 @@ impl Schematic {
     }
 }
 
-/// Split segment `a`–`b` around the span `[p1, p2]` lying on it (a
-/// component dropped onto a wire): the pieces left outside the span, in
-/// order from `a`. Pieces shorter than the tolerance are dropped.
+/// Divide o segmento `a`–`b` em torno do trecho `[p1, p2]` que está sobre ele (um
+/// componente inserido sobre um fio): os pedaços que ficam fora do trecho, em
+/// ordem a partir de `a`. Pedaços menores que a tolerância são descartados.
 pub fn split_around(a: P2, b: P2, p1: P2, p2: P2) -> Vec<(P2, P2)> {
     let (_, t1) = seg_dist(p1, a, b);
     let (_, t2) = seg_dist(p2, a, b);
@@ -478,8 +478,8 @@ mod tests {
         let s = Schematic {
             wires: vec![
                 wire(1, 0.0, 100.0, 40.0, 100.0),
-                wire(2, 20.0, 100.0, 20.0, 90.0), // tee onto wire 1
-                wire(3, 10.0, 95.0, 30.0, 95.0),  // crosses wire 2
+                wire(2, 20.0, 100.0, 20.0, 90.0), // derivação em T sobre o fio 1
+                wire(3, 10.0, 95.0, 30.0, 95.0),  // cruza o fio 2
             ],
             ..Default::default()
         };
@@ -524,12 +524,12 @@ mod tests {
             ..Default::default()
         };
         s.settings.set("WIRE_MODE", "S").unwrap();
-        // The lowest network was numbered 1 before the others were drawn.
+        // A rede mais baixa foi numerada 1 antes de as outras serem desenhadas.
         s.wires[2].label = Some("1".into());
         s.wires[1].fixed = Some("2".into());
         let nets = s.networks();
         assert_eq!(s.current_wire_numbers(&nets), vec![Some("3".into()), Some("2".into()), Some("1".into())]);
-        // Numbering afresh replaces the unpinned number and keeps the pinned one.
+        // Numerar do zero substitui o número não fixado e mantém o fixado.
         assert_eq!(s.wire_numbers(&nets), vec![Some("1".into()), Some("2".into()), Some("3".into())]);
     }
 
@@ -539,8 +539,8 @@ mod tests {
 
     #[test]
     fn rails_do_not_join_rungs() {
-        // Rails at x=0 and x=100; rung 100 holds a component, rung 103 is
-        // empty.
+        // Trilhos em x=0 e x=100; o degrau 100 tem um componente, o degrau 103 está
+        // vazio.
         let s = Schematic {
             wires: vec![
                 rail(1, 0.0),
@@ -562,7 +562,7 @@ mod tests {
         assert_eq!(of(2), None, "an empty rung");
         assert_eq!(of(3).as_deref(), Some("100"));
         assert_eq!(of(4).as_deref(), Some("100A"));
-        // Rung ends on the rails are connected; nothing dangles.
+        // As pontas dos degraus sobre os trilhos estão conectadas; nada fica solto.
         assert!(s.dangling_ends().is_empty());
         let spot = s.label_spot(&nets[nets.iter().position(|n| n.wires.contains(&3)).unwrap()]).unwrap();
         assert_eq!(spot.2, 3);
@@ -582,7 +582,7 @@ mod tests {
         let nets = s.networks();
         assert_eq!(nets.len(), 1);
         assert_eq!(nets[0].wires, vec![0, 1]);
-        // The destination's wire carries the source's number (line 100).
+        // O fio do destino leva o número da origem (linha 100).
         assert_eq!(s.wire_numbers(&nets), vec![Some("100".into())]);
         assert_eq!(s.dangling_ends().len(), 1);
     }

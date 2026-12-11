@@ -26,8 +26,8 @@ fn app() -> OpenCADStudio {
         .measurement = 1;
     app
 }
-/// Establish an actual public SaveAs checkpoint before measuring the next
-/// edit. Keep the returned directory alive in the caller through replay.
+/// Estabelece um ponto de verificação real por SaveAs público antes de medir a
+/// próxima edição. Mantenha o diretório devolvido vivo no chamador durante a reaplicação do histórico.
 fn saved_mechanical_test_baseline(app: &mut OpenCADStudio) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("mechanical-saved-baseline.dwg");
@@ -40,7 +40,7 @@ fn saved_mechanical_test_baseline(app: &mut OpenCADStudio) -> tempfile::TempDir 
     assert!(!app.tabs[i].dirty, "successful persisted baseline must be clean: {result}");
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("baseline bytes {}: {e}", path.display()));
     assert!(bytes.len() > 6 && bytes.starts_with(b"AC10"), "baseline must contain a real DWG: {} ({} bytes)", path.display(), bytes.len());
-    // Headless reader, not a second editor/App: no second ownership lease.
+    // Leitor sem interface gráfica, não um segundo editor/App: sem segunda concessão (lease) de posse.
     let readback = crate::io::load_file(&path)
         .unwrap_or_else(|e| panic!("baseline readback {}: {e}", path.display()));
     let live = &app.tabs[i].scene.session.document;
@@ -56,8 +56,8 @@ fn saved_mechanical_test_baseline(app: &mut OpenCADStudio) -> tempfile::TempDir 
             assert!(matches!(readback.get_entity(Handle::new(list.entity_id)), Some(EntityType::Table(_))), "saved parts list {} binding must remain TABLE", list.id.0);
         }
     }
-    // For both generic and mechanical baselines, prove TABLE identity/grid
-    // dimensions and logical cell text without flattening codec/raw metadata.
+    // Tanto para a base genérica quanto para a mecânica, prova a identidade/as dimensões
+    // da grade da TABLE e o texto lógico das células sem achatar metadados do codec/brutos.
     for entity in live.entities() {
         if let EntityType::Table(table) = entity {
             let h = table.common.handle;
@@ -75,9 +75,9 @@ fn saved_mechanical_test_baseline(app: &mut OpenCADStudio) -> tempfile::TempDir 
     dir
 }
 
-/// Transfer a genuinely saved drawing to the next editor through the public
-/// close operation. Protocol1 automation drives the returned TabClose task to
-/// completion; no manual lease/token/dirty mutation or App drop is involved.
+/// Transfere um desenho realmente salvo para o próximo editor pela operação
+/// pública de fechar. A automação do Protocol1 leva a tarefa TabClose devolvida até a
+/// conclusão; não há mutação manual de concessão, token ou estado modificado (dirty) nem descarte do App.
 fn close_saved_mechanical_editor(app: &mut OpenCADStudio, path: &std::path::Path) {
     let i = app.active_tab;
     let id = app.tabs[i].id;
@@ -137,7 +137,7 @@ fn capture_mechanical_transport_diagnostic(app: &OpenCADStudio, case: &str, form
     let parent=std::path::PathBuf::from(root).join("transport-projection");
     std::fs::create_dir_all(&parent).unwrap();
     let folder=parent.join(format!("{case}-{format}-{phase}-{serial:03}"));
-    std::fs::create_dir(&folder).unwrap(); // new evidence only; never overwrite
+    std::fs::create_dir(&folder).unwrap(); // só evidência nova; nunca sobrescrever
     let write=|name:&str,value:&serde_json::Value| {
         let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(folder.join(name)).unwrap();
         serde_json::to_writer(&mut file,value).unwrap();file.flush().unwrap();
@@ -466,7 +466,7 @@ fn mechanical_physical_repetitions_sum_and_reference_undo_keeps_geometry() {
     assert_eq!(rows(&app)[0].quantity, 2);
 }
 
-/// Locale is process-wide. Execute this test alone with --ignored --test-threads=1.
+/// O idioma vale para o processo inteiro. Execute este teste sozinho com --ignored --test-threads=1.
 #[test]
 #[ignore = "global locale: execute explicitly in an isolated test process"]
 fn mechanical_parts_list_pt_br_headers_survive_update() {
@@ -528,7 +528,7 @@ fn mechanical_parts_list_pt_br_headers_survive_update() {
             "Quantidade"
         ]
     );
-    // An intentional user header is presentation data, retained by update.
+    // Um cabeçalho intencional do usuário é dado de apresentação, mantido pela atualização.
     app.push_undo_snapshot(i, "Custom mechanical header");
     let Some(EntityType::Table(t)) = app.tabs[i].scene.session.document.get_entity_mut(table)
     else {
@@ -553,9 +553,9 @@ fn mechanical_placement_refusal_keeps_existing_redo_dirty_and_unpublished_histor
     reference(&mut app, entity, "A");
     let table =
         mechanical::create_parts_list(&mut app.tabs[i].scene.session, [20., 30., 0.]).unwrap();
-    // R2: a rotated fresh TABLE with no eligible placement is NOT a refusal.
-    // Install a known future payload on this exact target, and prove that the
-    // requested real item change must validate (not erase) that payload.
+    // R2: uma TABLE nova rotacionada sem posicionamento elegível NÃO é uma recusa.
+    // Instala uma carga futura conhecida neste alvo exato e prova que a
+    // alteração real pedida do item precisa validar (não apagar) essa carga.
     let record = placement_record_handle(&app.tabs[i].scene.session.document, table);
     let Some(document::objects::ObjectType::XRecord(r)) = app.tabs[i].scene.session.document.objects.get_mut(&record) else { panic!() };
     assert!(matches!(r.entries.first(), Some(e) if e.code == 340 && matches!(e.value, document::objects::XRecordValue::Handle(h) if h == table)));
@@ -703,8 +703,8 @@ fn mechanical_resource_after_picture_refresh_captures_metadata_then_allows_publi
         assert!(decoded["picture"].is_object());assert!(decoded["anchors"].as_array().unwrap().is_empty());
         let old_doc=app.tabs[i].scene.session.document.clone();
         let next=old_doc.next_handle();let undo=app.tabs[i].history.undo_stack.len();
-        // Same full structural snapshot boundary as production property and
-        // mechanical callers; proof-only mutation occurs before finish.
+        // Mesmo limite de instantâneo estrutural completo dos chamadores de propriedade
+        // e mecânicos em produção; a mutação só de prova ocorre antes de concluir.
         app.push_undo_snapshot(i,"Resource edit plus derived TABLE proof");
         let old_width=app.tabs[i].scene.session.document.text_styles.get(&style_name).unwrap().width_factor;
         let new_width=old_width*0.7;
@@ -746,8 +746,8 @@ fn genuine_table_handles(app:&OpenCADStudio)->Vec<Handle> {
 }
 fn fixture_background_members(doc:&document::Document,h:Handle)->usize {
     let Some(EntityType::Table(t))=doc.get_entity(h) else {panic!()};
-    // Active TABLE pictures are resolved by their handle, as block_ref's
-    // actual renderer does. Reader may legitimately leave block_name empty.
+    // Imagens ativas da TABLE são resolvidas pelo identificador, como faz o renderizador
+    // real de block_ref. O leitor pode legitimamente deixar block_name vazio.
     let block = if let Some(handle) = t.block_record_handle {
         doc.block_records.iter().find(|record| record.handle == handle)
     } else {
@@ -758,10 +758,10 @@ fn fixture_background_members(doc:&document::Document,h:Handle)->usize {
     block.entity_handles.iter().filter(|member|matches!(doc.get_entity(**member),Some(EntityType::Solid(_)))).count()
 }
 fn assert_replayed_document_values(actual:&document::Document,expected:&document::Document) {
-    // Entity delta replay may swap-remove/append the flat store; vector order
-    // and its corresponding index are not drawing order. Prove every value
-    // by identity, plus exact structure (including block membership/order,
-    // NOD/STATE/proofs, resources, allocator and header) without normalizing it.
+    // A reaplicação do delta de entidades pode fazer swap-remove/append no armazenamento
+    // plano; a ordem do vetor e o índice correspondente não são a ordem do desenho. Prova
+    // cada valor pela identidade, mais a estrutura exata (incluindo pertença/ordem nos blocos,
+    // NOD/STATE/provas, recursos, alocador e cabeçalho) sem normalizá-la.
     let mut actual_structure=actual.clone();let mut expected_structure=expected.clone();
     assert_eq!(actual_structure.snapshot_structure(),expected_structure.snapshot_structure());
     assert_eq!(actual.entities().count(),expected.entities().count());
@@ -801,8 +801,8 @@ fn mechanical_genuine_7766_public_repair_and_noop_have_complete_history() {
     public_update(&mut app);assert_eq!(app.tabs[i].history.undo_stack.len(),depth);
     assert_eq!(app.tabs[i].scene.session.document,after);assert_eq!(serde_json::to_vec(&app.tabs[i].scene.session.document).unwrap(),bytes);assert_eq!(app.tabs[i].scene.session.document.next_handle(),next);
     app.undo_active_tab();assert!(!app.tabs[i].dirty);
-    // Existing history deliberately retains the allocation high-water for
-    // additions. Compare its exact documented before-state, not a reset seed.
+    // O histórico existente mantém de propósito a marca máxima de alocação para
+    // adições. Compara o estado anterior exato documentado, não uma semente reiniciada.
     let mut expected_before=before.clone();
     let added:Vec<_>=after.entities().map(|e|e.common().handle).filter(|h|before.get_entity(*h).is_none()).collect();
     document::Document::align_added_entity_structure(&mut expected_before,&after,&added);
@@ -819,8 +819,8 @@ fn mechanical_genuine_and_resource_stale_move_never_write_representation() {
             public_update(&mut app);
             let style="OCM_METRIC_1";
             let width=app.tabs[i].scene.session.document.text_styles.get(style).unwrap().width_factor;
-            // Legitimate resource change is the prepared stale-state; MOVE
-            // below is the public command under test, in both actual modes.
+            // A alteração legítima de recurso é o estado obsoleto preparado; o MOVE
+            // abaixo é o comando público em teste, nos dois modos reais.
             app.tabs[i].scene.session.document.text_styles.get_mut(style).unwrap().width_factor=width*0.7;
         }
         let h=genuine_table_handles(&app).into_iter().find(|h|matches!(app.tabs[i].scene.session.document.get_entity(*h),Some(EntityType::Table(t)) if t.block_record_handle.is_some()==active)).unwrap();

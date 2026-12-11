@@ -1,28 +1,28 @@
-//! The Electrical Components pallet (`AECOMPONENTVIEW`) on the drawings:
-//! reads each drawing's components for the pallet the UI draws
-//! (`ui::window::electrical_panel`), keeps the pallet's state per document
-//! tab and carries out its actions on the drawing they were drawn for.
+//! A paleta Componentes elétricos (`AECOMPONENTVIEW`) sobre os desenhos:
+//! lê os componentes de cada desenho para a paleta que a interface desenha
+//! (`ui::window::electrical_panel`), guarda o estado da paleta por guia de
+//! documento e executa suas ações no desenho para o qual foram desenhadas.
 //!
-//! # Per document
+//! # Por documento
 //!
-//! The pallet is open or closed for the whole program, and always shows
-//! the drawing it is drawn with (the current one). Its filter, grouping,
-//! folded branches, chosen branch and chosen component live in the
-//! document tab ([`super::TabState`]), so they go with the tab when it
-//! closes and never show in another drawing. Every message the pallet
-//! sends names the tab id it was drawn for: a state edit lands on that
-//! tab; Zoom to and Edit Component bring that tab forward and run there; a
-//! message for a tab that has closed is dropped. While a dialog is open
-//! (of any drawing) the actions are refused, so they never replace it.
+//! A paleta está aberta ou fechada para o programa inteiro, e sempre mostra
+//! o desenho com o qual é desenhada (o atual). Seu filtro, agrupamento,
+//! ramos recolhidos, ramo escolhido e componente escolhido ficam na
+//! guia de documento ([`super::TabState`]), então vão embora com a guia quando ela
+//! fecha e nunca aparecem em outro desenho. Toda mensagem que a paleta
+//! envia indica o ID da guia para a qual foi desenhada: uma edição de estado cai
+//! nessa guia; Zoom para e Editar componente trazem essa guia à frente e rodam lá;
+//! uma mensagem para uma guia que já fechou é descartada. Enquanto uma caixa de
+//! diálogo está aberta (de qualquer desenho) as ações são recusadas, para nunca a substituírem.
 //!
-//! # Refresh
+//! # Atualização
 //!
-//! The rows are read from the drawing when the pallet is drawn and kept
-//! until the drawing changes: the cache is keyed by the tab's document
-//! generation (a whole document replaced the tab's content) and by a count
-//! the post-commit observer below bumps when a closed step (also UNDO and
-//! REDO) touched an electrical object. Opening the pallet and drawing it
-//! for another drawing than last time read it again.
+//! As linhas são lidas do desenho quando a paleta é desenhada e guardadas
+//! até o desenho mudar: o cache é indexado pela geração do documento da guia
+//! (um documento inteiro substituiu o conteúdo da guia) e por um contador
+//! que o observador pós-commit abaixo incrementa quando um passo fechado (também
+//! UNDO e REDO) tocou num objeto elétrico. Abrir a paleta e desenhá-la
+//! para um desenho diferente do da última vez faz lê-lo de novo.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -36,16 +36,16 @@ use crate::app::{Message, OpenCADStudio};
 use crate::ui::dock::{ElectricalPanelKind, PanelId};
 use crate::ui::window::electrical_panel::{self as ui, ComponentRow, DocState, ElectricalPanelMsg};
 
-/// The Electrical Components pallet.
+/// A paleta Componentes elétricos.
 pub(in crate::app) const COMPONENTS: PanelId = PanelId::Electrical(ElectricalPanelKind::Components);
 
-/// The Electrical pallets of the whole program: whether each is open, and
-/// which drawing the Components pallet was last drawn for.
+/// As paletas elétricas do programa inteiro: se cada uma está aberta, e
+/// para qual desenho a paleta Componentes foi desenhada por último.
 #[derive(Debug, Default)]
 pub(in crate::app) struct Pallets {
     pub(in crate::app) components: bool,
-    /// The tab id the pallet was last drawn for: drawn for another, it
-    /// reads that drawing again.
+    /// O ID da guia para a qual a paleta foi desenhada por último: desenhada para
+    /// outra, ela lê esse desenho de novo.
     last_doc: Cell<Option<u64>>,
     #[cfg(feature="electrical-project")]
     pub(in crate::app) project: super::project::Host,
@@ -57,22 +57,22 @@ pub(in crate::app) struct Pallets {
 #[derive(Debug,Default)]
 pub(in crate::app) struct ProjectDevelopment {pub open:bool,pub recents:Vec<String>}
 
-/// The pallet's state of one document tab.
+/// O estado da paleta de uma guia de documento.
 #[derive(Debug, Default)]
 pub(in crate::app) struct PanelTab {
     pub(in crate::app) state: DocState,
-    /// Closed steps that touched an electrical object of this drawing.
+    /// Passos fechados que tocaram num objeto elétrico deste desenho.
     changes: u64,
 }
 
 impl PanelTab {
-    /// Read the drawing again the next time the pallet is drawn.
+    /// Ler o desenho de novo na próxima vez que a paleta for desenhada.
     fn invalidate(&self) {
         self.state.rows.borrow_mut().take();
     }
 }
 
-/// The components of `doc`, as the pallet lists them.
+/// Os componentes de `doc`, como a paleta os lista.
 pub(in crate::app) fn rows(doc: &document::Document) -> Vec<ComponentRow> {
     drawing::read(doc)
         .schematic
@@ -98,7 +98,7 @@ pub(in crate::app) fn rows(doc: &document::Document) -> Vec<ComponentRow> {
         .collect()
 }
 
-/// The rows of `tab`'s drawing, read again only when it changed.
+/// As linhas do desenho de `tab`, lidas de novo só quando ele mudou.
 fn tab_rows(tab: &DocumentTab) -> Rc<Vec<ComponentRow>> {
     let panel = &tab.electrical.panel;
     panel
@@ -106,16 +106,16 @@ fn tab_rows(tab: &DocumentTab) -> Rc<Vec<ComponentRow>> {
         .rows_at((tab.document_generation, panel.changes), || rows(&tab.scene.session.document))
 }
 
-/// Post-commit observer: a closed step that touched an electrical object
-/// (or the drawing's tables) makes the pallet read that drawing again.
-/// Read-only: it never edits the drawing.
+/// Observador pós-commit: um passo fechado que tocou num objeto elétrico
+/// (ou nas tabelas do desenho) faz a paleta ler esse desenho de novo.
+/// Somente leitura: nunca edita o desenho.
 fn observe(app: &mut OpenCADStudio, delta: &CommitDelta) {
     let open = app.palettes.electrical.components;
     let Some(tab) = app.tabs.get_mut(delta.tab).filter(|tab| tab.id == delta.tab_id) else {
         return;
     };
-    // A closed pallet reads every drawing again when it opens, so the
-    // count need not be exact then: skip the look at the entities.
+    // Uma paleta fechada lê todos os desenhos de novo quando abre, então a
+    // contagem não precisa ser exata nesse caso: pula o exame das entidades.
     let touched = !open
         || delta.structure_changed
         || delta.touched().any(|handle| {
@@ -131,7 +131,7 @@ fn observe(app: &mut OpenCADStudio, delta: &CommitDelta) {
 inventory::submit!(CommitObserver { name: "electrical-panel", notify: observe });
 
 impl OpenCADStudio {
-    /// The Electrical pallet `kind` drawn for `tab`.
+    /// A paleta elétrica `kind` desenhada para `tab`.
     pub(in crate::app) fn electrical_panel_view<'a>(
         &'a self,
         kind: ElectricalPanelKind,
@@ -146,8 +146,8 @@ impl OpenCADStudio {
             return crate::ui::kit::empty_state(crate::t!("Electrical project integration is under development.").into_owned());
         }
         let panel = &tab.electrical.panel;
-        // Drawn for another drawing than last time: read it again, the
-        // way the pallet refreshes when it comes to a drawing.
+        // Desenhada para um desenho diferente do da última vez: lê de novo, do
+        // jeito que a paleta se atualiza quando chega a um desenho.
         if self.palettes.electrical.last_doc.replace(Some(tab.id)) != Some(tab.id) {
             panel.invalidate();
         }
@@ -155,8 +155,8 @@ impl OpenCADStudio {
         ui::view(kind, tab.id, &rows, &panel.state, width, chrome)
     }
 
-    /// Open or close the Electrical pallet `id` (the dock's open/close
-    /// path). Opening reads every drawing again.
+    /// Abre ou fecha a paleta elétrica `id` (o caminho de abrir/fechar do
+    /// encaixe). Abrir lê todos os desenhos de novo.
     pub(in crate::app) fn set_electrical_panel(&mut self, kind: ElectricalPanelKind, open: bool) {
         match kind {
             ElectricalPanelKind::Project => {
@@ -177,7 +177,7 @@ impl OpenCADStudio {
         }
     }
 
-    /// Whether the Electrical pallet `kind` is open.
+    /// Se a paleta elétrica `kind` está aberta.
     pub(in crate::app) fn electrical_panel_open(&self, kind: ElectricalPanelKind) -> bool {
         match kind {
             ElectricalPanelKind::Project => self.palettes.electrical.project.open,
@@ -185,11 +185,11 @@ impl OpenCADStudio {
         }
     }
 
-    /// A message of the Electrical Components pallet, for the document tab
-    /// it was drawn for.
+    /// Uma mensagem da paleta Componentes elétricos, para a guia de documento
+    /// para a qual ela foi desenhada.
     pub(in crate::app) fn on_electrical_panel(&mut self, msg: ElectricalPanelMsg) -> Task<Message> {
         let doc = msg.doc();
-        // The drawing the message was drawn for has closed: nothing to do.
+        // O desenho para o qual a mensagem foi desenhada fechou: nada a fazer.
         let Some(j) = self.tabs.iter().position(|tab| tab.id == doc) else {
             return Task::none();
         };
@@ -201,7 +201,7 @@ impl OpenCADStudio {
             ElectricalPanelMsg::Edit { key, .. } => (key, true),
             _ => return Task::none(),
         };
-        // The component may have gone since the pallet was drawn.
+        // O componente pode ter sumido desde que a paleta foi desenhada.
         let rows = tab_rows(&self.tabs[j]);
         let state = &mut self.tabs[j].electrical.panel.state;
         state.retain_selection(&rows);
@@ -210,16 +210,16 @@ impl OpenCADStudio {
             return Task::none();
         }
         state.selected = Some(key);
-        // A dialog is open (of this drawing or another one): the pallet
-        // stays clickable under it, but its actions would take the dialog's
-        // place (there is one dialog for the whole program) or switch the
-        // drawing under it, and its values would be lost. Refuse instead.
+        // Uma caixa de diálogo está aberta (deste desenho ou de outro): a paleta
+        // continua clicável sob ela, mas suas ações tomariam o lugar da caixa de
+        // diálogo (há uma só caixa de diálogo para o programa inteiro) ou trocariam
+        // o desenho sob ela, e seus valores se perderiam. Em vez disso, recusa.
         if self.plugins.plugin_dialog_state.is_some() || self.active_modal.is_some() {
             self.el_error(crate::t!("Finish or cancel the open dialog first."));
             return Task::none();
         }
-        // The action runs on the drawing that owns the component, brought
-        // forward so its result is seen.
+        // A ação roda no desenho dono do componente, trazido
+        // à frente para que o resultado seja visto.
         let mut task = Task::none();
         if j != self.active_tab {
             task = self.update(Message::Tab(crate::ui::messages::TabMsg::Switch(j)));
@@ -238,7 +238,7 @@ impl OpenCADStudio {
     }
 }
 
-/// AECOMPONENTVIEW: open the Electrical Components pallet.
+/// AECOMPONENTVIEW: abre a paleta Componentes elétricos.
 fn start_component_view(app: &mut OpenCADStudio, text: &str, _i: usize) -> Option<Task<Message>> {
     let open = app.dock_set_open(COMPONENTS, true);
     let raise = app.raise_pallet_window(COMPONENTS).unwrap_or_else(Task::none);

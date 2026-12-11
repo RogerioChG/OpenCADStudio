@@ -1,7 +1,7 @@
 use super::*;
 
-// Use real table records. Expectations below are literal header values, not
-// results of the producer's equivalence resolver.
+// Usa registros de tabela reais. As expectativas abaixo são valores literais do cabeçalho, não
+// resultados do resolvedor de equivalência do produtor.
 fn fixture() -> (Document, DimStyle, Handle, String, Handle, String) {
     let mut doc = Document::new();
     let standard = doc.text_styles.iter()
@@ -17,14 +17,14 @@ fn fixture() -> (Document, DimStyle, Handle, String, Handle, String) {
     let mut style = doc.dim_styles.iter().next().unwrap().clone();
     style.dimtxsty_handle = standard.handle;
     style.dimtxsty = standard.name.clone();
-    // Stabilize the other dimension variables before selecting a literal pair.
+    // Estabiliza as outras variáveis de cota antes de selecionar um par literal.
     write_header_dim_vars(&mut doc, &style);
     (doc, style, standard.handle, standard.name, other.handle, other.name)
 }
 
 #[test]
 fn equivalent_textstyle_literal_survives_while_real_or_invalid_references_take_write_path() {
-    // Same real record, header's literal NULL/Standard representation.
+    // Mesmo registro real, representação literal NULL/Standard do cabeçalho.
     let (mut doc, style, _, name, _, _) = fixture();
     doc.header.dim_text_style_handle = Handle::NULL;
     doc.header.dim_text_style_name = name.clone();
@@ -32,7 +32,7 @@ fn equivalent_textstyle_literal_survives_while_real_or_invalid_references_take_w
     write_header_dim_vars(&mut doc, &style);
     assert_eq!(doc.header, before, "equivalent resolved style must preserve the whole header");
 
-    // The reverse valid representation also names the same table record.
+    // A representação válida inversa também nomeia o mesmo registro de tabela.
     let (mut doc, mut style, standard_again, name_again, _, _) = fixture();
     doc.header.dim_text_style_handle = standard_again;
     doc.header.dim_text_style_name = name_again.clone();
@@ -42,7 +42,7 @@ fn equivalent_textstyle_literal_survives_while_real_or_invalid_references_take_w
     write_header_dim_vars(&mut doc, &style);
     assert_eq!(doc.header, before, "a named desired reference to the same record is a no-op");
 
-    // A genuinely different, valid record must replace the literal pair.
+    // Um registro válido e realmente diferente precisa substituir o par literal.
     let (mut doc, mut style, _, name, other, other_name) = fixture();
     doc.header.dim_text_style_handle = Handle::NULL;
     doc.header.dim_text_style_name = name;
@@ -54,8 +54,8 @@ fn equivalent_textstyle_literal_survives_while_real_or_invalid_references_take_w
     write_header_dim_vars(&mut doc, &style);
     assert_eq!(doc.header, expected, "real override changes only the intended text-style pair");
 
-    // Invalid header pairs cannot acquire same-record equivalence by either
-    // their name alone or their handle alone. A valid desired style replaces them.
+    // Pares inválidos do cabeçalho não podem obter equivalência de mesmo registro nem só
+    // pelo nome nem só pelo identificador. Um estilo desejado válido os substitui.
     for arm in 0..4 {
         let (mut doc, style, standard, standard_name, other, other_name) = fixture();
         let (handle, literal_name) = match arm {
@@ -73,9 +73,9 @@ fn equivalent_textstyle_literal_survives_while_real_or_invalid_references_take_w
         assert_eq!(doc.header, expected, "invalid header pair arm {arm} must take the write path");
     }
 
-    // If the desired pair conflicts, it must not authorize preservation of a
-    // valid header literal. This asserts the existing writer's handle lookup;
-    // it does not prescribe a new invalid-reference repair policy.
+    // Se o par desejado for conflitante, ele não pode autorizar a preservação de um
+    // literal válido do cabeçalho. Isto afirma a busca por identificador do gravador existente;
+    // não prescreve uma nova política de reparo de referências inválidas.
     let (mut doc, mut style, standard, name, _, other_name) = fixture();
     doc.header.dim_text_style_handle = Handle::NULL;
     doc.header.dim_text_style_name = name.clone();
@@ -87,8 +87,8 @@ fn equivalent_textstyle_literal_survives_while_real_or_invalid_references_take_w
     write_header_dim_vars(&mut doc, &style);
     assert_eq!(doc.header, expected, "conflicting desired name cannot grant equivalence");
 
-    // Check the same restriction for an orphan desired handle. Preserve the
-    // pre-existing write behavior rather than inventing format/zero semantics.
+    // Verifica a mesma restrição para um identificador desejado órfão. Preserva o
+    // comportamento de gravação anterior em vez de inventar semântica de formato/zero.
     let (mut doc, mut style, _, name, _, _) = fixture();
     doc.header.dim_text_style_handle = Handle::NULL;
     doc.header.dim_text_style_name = name.clone();

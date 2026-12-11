@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Sequential native + real-I/O proof for one coordinated build slot.
+"""Prova sequencial nativa + de E/S real para uma janela de compilação coordenada.
 
-Run through run_validation.py to capture Brasília, sources and both results.
-No command runs merely by preparing this file; execute only in the granted slot.
+Rode por meio do run_validation.py para registrar o horário de Brasília, as
+fontes e os dois resultados. Nenhum comando roda só por preparar este arquivo;
+execute apenas na janela concedida.
 """
 import json
 from pathlib import Path

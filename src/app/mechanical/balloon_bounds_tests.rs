@@ -1,5 +1,5 @@
-//! Host regression for the visually observed balloon alignment/number overflow P2.
-//! Uses command input and the renderer's text metrics, not a number-length oracle.
+//! Regressão no hospedeiro para o estouro de alinhamento/número de balão observado visualmente (P2).
+//! Usa entrada de comando e as métricas de texto do renderizador, não um oráculo de tamanho do número.
 use super::*;
 use document::entities::{
     Circle, Text, TextHorizontalAlignment as HA, TextVerticalAlignment as VA,
@@ -55,9 +55,9 @@ fn assert_fitted(app: &OpenCADStudio, expected: u32) -> Vec<BalloonImage> {
         assert_eq!(text.alignment_point, Some(circle.center));
         assert!(circle.radius.is_finite() && circle.radius > 0.);
 
-        // Same font/style, justification and rotation pipeline as rendered TEXT.
-        // The test fixture is WCS XY. Generic document TEXT bounding_box ignores
-        // justification and is deliberately not used as the visual oracle.
+        // Mesma fonte/estilo, justificação e pipeline de rotação do TEXT renderizado.
+        // A fixture de teste está no XY do SCG. O bounding_box genérico de TEXT do documento ignora
+        // a justificação e de propósito não é usado como oráculo visual.
         let placement = ocs_model::entities::text::text_run_placement_at_scale(text, doc, 1.0);
         let ink = ocs_model::entities::text_support::text_local_bounds(
             &placement.font,
@@ -173,7 +173,7 @@ fn mechanical_balloon_number_bounds_and_history() {
         update(&mut app);
         assert_eq!(assert_fitted(&app, item), numbered);
 
-        // Exercise both creation and regeneration for every number length.
+        // Exercita tanto a criação quanto a regeneração para todo tamanho de número.
         select(&mut app, part);
         let _ = app.dispatch_command("OCMBALLOON");
         point(&mut app, 5., 0.);
@@ -186,8 +186,8 @@ fn mechanical_balloon_number_bounds_and_history() {
         assert_eq!(assert_fitted(&app, item), created);
     }
 
-    // A user's larger circle and text presentation survive regeneration and
-    // undo/redo. Keep the source geometry and physical quantity unchanged.
+    // O círculo maior e a apresentação de texto do usuário sobrevivem à regeneração e a
+    // desfazer/refazer. Mantém inalteradas a geometria de origem e a quantidade física.
     let i = app.active_tab;
     let first = images(&app).remove(0);
     app.push_undo_snapshot(i, "Balloon presentation override");

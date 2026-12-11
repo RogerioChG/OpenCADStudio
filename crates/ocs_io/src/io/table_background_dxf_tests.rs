@@ -1,4 +1,4 @@
-//! Real native file write/read of modern TABLEFORMAT background colors.
+//! Gravação/leitura real de arquivo nativo das cores de fundo modernas de TABLEFORMAT.
 use super::*;
 use document::entities::table::{CellStyle, CellStylePropertyFlags};
 use document::entities::Table;

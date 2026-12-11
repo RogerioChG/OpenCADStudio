@@ -1,4 +1,4 @@
-//! Native mechanical ribbon. Only implemented F1 commands are exposed.
+//! Faixa de opções mecânica nativa. Só os comandos F1 implementados são expostos.
 pub mod interactive;
 
 use crate::modules::{CadModule, IconKind, ModuleEvent, RibbonGroup, RibbonItem, ToolDef};

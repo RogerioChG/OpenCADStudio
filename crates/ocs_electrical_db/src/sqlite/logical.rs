@@ -1,4 +1,4 @@
-//! The permanent logical project database on SQLite.
+//! O banco de dados lógico permanente do projeto em SQLite.
 
 use std::path::{Path, PathBuf};
 
@@ -232,8 +232,8 @@ fn apply_op(tx: &Transaction<'_>, op: &LogicalOp) -> Result<()> {
     Ok(())
 }
 
-/// Batch-closing invariant, same as the memory store: every device's main
-/// function exists and belongs to that device.
+/// Invariante de fechamento do lote, igual ao do armazenamento em memória: a
+/// função principal de todo dispositivo existe e pertence a esse dispositivo.
 fn check_integrity(tx: &Transaction<'_>) -> Result<()> {
     let broken: Option<(Guid, Guid)> = tx
         .prepare_cached(
@@ -257,7 +257,7 @@ fn not_found(what: &'static str, guid: &Guid) -> StoreError {
     }
 }
 
-/// Permanent logical project database (`<project>.ocep.data.db`).
+/// Banco de dados lógico permanente do projeto (`<project>.ocep.data.db`).
 pub struct SqliteLogicalStore {
     conn: Connection,
     path: PathBuf,
@@ -265,9 +265,9 @@ pub struct SqliteLogicalStore {
 }
 
 impl SqliteLogicalStore {
-    /// Compare the durable task state and commit its logical effects under
-    /// one SQLite writer transaction. A stale session cannot regress Done
-    /// or replay effects over a newer author edit.
+    /// Compara o estado durável da tarefa e confirma seus efeitos lógicos sob
+    /// uma única transação de escrita do SQLite. Uma sessão desatualizada não
+    /// pode fazer Done regredir nem reaplicar efeitos sobre uma edição mais nova do autor.
     pub fn advance_task(&mut self,id:&Guid,payload:&str,complete:bool)->Result<bool>{
         let tx=self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut task=tx.query_row(&format!("SELECT {TASK_COLUMNS} FROM pending_task WHERE op_id=?1"),[id],task_row).optional()?.ok_or_else(||not_found("task",id))?;
@@ -278,17 +278,17 @@ impl SqliteLogicalStore {
         for op in &ops{apply_op(&tx,op)?;}
         task.state=if complete{TaskState::Done}else{TaskState::DrawingApplied};apply_op(&tx,&LogicalOp::PutTask(task))?;check_integrity(&tx)?;tx.commit()?;Ok(true)
     }
-    /// Independent copies change the project owner, retaining internal GUIDs.
+    /// Cópias independentes mudam o projeto dono, mantendo os GUIDs internos.
     pub fn reidentify(&mut self,expected:&Guid,owner:&Guid)->Result<()> {
         if self.project_id()?!=*expected{return Err(crate::StoreError::ProjectMismatch {expected:expected.to_string(),found:self.project_id()?.to_string()});}
-        // Project copies retain internal GUIDs and pending operations. Only
-        // the owning project changes; opaque task payloads stay intact.
+        // Cópias de projeto mantêm os GUIDs internos e as operações pendentes.
+        // Só o projeto dono muda; os payloads opacos das tarefas ficam intactos.
         let tx=self.conn.transaction()?;
         tx.execute("UPDATE project SET project_id=?1 WHERE singleton=1",[owner])?;
         tx.commit()?;Ok(())
     }
-    /// Creates an empty logical database for `project_id`. Fails when the
-    /// file already exists.
+    /// Cria um banco lógico vazio para `project_id`. Falha quando o arquivo
+    /// já existe.
     pub fn create(path: impl AsRef<Path>, project_id: &Guid) -> Result<Self> {
         let path = path.as_ref();
         let conn = migrate::create_new(path, DbKind::Logical, LOGICAL_MIGRATIONS, |conn| {
@@ -305,8 +305,8 @@ impl SqliteLogicalStore {
         })
     }
 
-    /// Opens an existing logical database, migrating it when it is older.
-    /// A missing or damaged file is an error; nothing is created in its place.
+    /// Abre um banco lógico existente, migrando-o quando é mais antigo.
+    /// Um arquivo ausente ou danificado é erro; nada é criado no lugar dele.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let (conn, last_migration) =
@@ -322,17 +322,17 @@ impl SqliteLogicalStore {
         &self.path
     }
 
-    /// The migration `open` ran, if any.
+    /// A migração que `open` executou, se houver.
     pub fn last_migration(&self) -> Option<&MigrationReport> {
         self.last_migration.as_ref()
     }
 
-    /// Consistent copy of the database into a new file (`VACUUM INTO`).
+    /// Cópia consistente do banco num arquivo novo (`VACUUM INTO`).
     pub fn backup_to(&self, dest: impl AsRef<Path>) -> Result<()> {
         migrate::backup_into(&self.conn, dest.as_ref())
     }
 
-    /// Closes the connection, reporting a failure instead of ignoring it.
+    /// Fecha a conexão, relatando uma falha em vez de ignorá-la.
     pub fn close(self) -> Result<()> {
         self.conn.close().map_err(|(_, error)| error.into())
     }

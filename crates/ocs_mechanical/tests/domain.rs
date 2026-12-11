@@ -60,7 +60,7 @@ fn revision_variant_material_and_code_are_exact_group_dimensions() {
         .unwrap()
         .iter()
         .all(|row| row.quantity == 1));
-    // A delimiter in a property cannot alias another structured key.
+    // Um delimitador numa propriedade não pode se passar por outra chave estruturada.
     let mut first = part("A|B");
     first.revision = "C".into();
     let mut second = part("A");
@@ -282,9 +282,9 @@ fn cycles_are_rejected_atomically_and_imported_cycles_do_not_recurse() {
         Err(MechanicalError::Cycle)
     );
     assert_eq!(document, before);
-    document.occurrences[0].parent_id = Some(second); // corrupted imported tree
+    document.occurrences[0].parent_id = Some(second); // árvore importada corrompida
     assert!(has(&document, DiagnosticCode::OccurrenceCycle));
-    assert_eq!(document.try_bom().unwrap()[0].quantity, 2); // flat BOM has no recursive expansion
+    assert_eq!(document.try_bom().unwrap()[0].quantity, 2); // a BOM plana não tem expansão recursiva
     document.occurrences[0].parent_id = Some(OccurrenceId(999));
     assert!(has(&document, DiagnosticCode::OrphanReference));
 }
@@ -344,7 +344,7 @@ fn profile_idempotency_preserves_parts_and_units_reject_non_finite_values() {
         .is_err());
     document.profile.as_mut().unwrap().text_height = -1.0;
     assert!(has(&document, DiagnosticCode::InvalidUnits));
-    // Unknown enum variants (including undefined units) are invalid schema payloads.
+    // Variantes de enum desconhecidas (incluindo unidades indefinidas) são payloads de esquema inválidos.
     let mut value = serde_json::to_value(&once).unwrap();
     value["profile"]["length_unit"] = "Undefined".into();
     assert!(serde_json::from_value::<MechanicalDocument>(value).is_err());
@@ -414,7 +414,7 @@ fn pin_collisions_zero_and_renumber_overflow_do_not_mutate_any_state() {
         Err(MechanicalError::InvalidItemNumber)
     );
     assert_eq!(document, before);
-    // Two automatic items cannot be numbered starting from u32::MAX.
+    // Dois itens automáticos não podem ser numerados a partir de u32::MAX.
     document.set_item_number(first_key, 10, false).unwrap();
     let before = document.clone();
     assert_eq!(
@@ -422,7 +422,7 @@ fn pin_collisions_zero_and_renumber_overflow_do_not_mutate_any_state() {
         Err(MechanicalError::ItemNumberExhausted)
     );
     assert_eq!(document, before);
-    // Corrupted imported double-fixed reservation is also rejected atomically.
+    // Uma reserva importada corrompida com fixação dupla também é rejeitada atomicamente.
     for binding in &mut document.bom.item_numbers {
         binding.fixed = true;
         binding.item_number = 5;
@@ -571,7 +571,7 @@ fn imported_occurrences_sharing_geometry_report_owners_without_changing_bom() {
         .contains(&format!("then occurrence {} (record 1)", second.0)));
     assert_eq!(imported, before);
     assert_eq!(imported.try_bom().unwrap(), bom_before);
-    assert_eq!(bom_before[0].quantity, 2); // corruption is diagnosed, never silently repaired
+    assert_eq!(bom_before[0].quantity, 2); // a corrupção é diagnosticada, nunca reparada em silêncio
     assert_eq!(
         diagnostics,
         imported.audit_with_entities(&BTreeSet::from([10]))
@@ -709,7 +709,7 @@ fn repeated_handle_inside_one_owner_is_not_a_conflicting_binding() {
         .is_empty());
     assert_eq!(imported, before);
     assert_eq!(imported.try_bom().unwrap()[0].quantity, 1);
-    // A second record is a distinct owner even if its imported ID is duplicated.
+    // Um segundo registro é um dono distinto mesmo que seu ID importado esteja duplicado.
     let mut duplicated_record = imported;
     duplicated_record
         .occurrences

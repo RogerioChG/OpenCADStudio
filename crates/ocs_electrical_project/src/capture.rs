@@ -1,13 +1,13 @@
-//! Consistent SQL snapshots and optional sheet path rewriting for F1.8.
-//! No CAD codec lives here. The host supplies a synchronous, deterministic
-//! rewrite callback and holds project edits while a capture is in progress.
+//! Instantâneos SQL consistentes e reescrita opcional dos caminhos de folha para o F1.8.
+//! Nenhum codec de CAD fica aqui. O hospedeiro fornece um callback de reescrita
+//! síncrono e determinístico e segura as edições do projeto enquanto uma captura está em andamento.
 
 use crate::{db, guid, hash, updates::Update, Manifest, Repository, Result, Session};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 
-/// Only entries present in this map change path; all sheet GUIDs remain stable.
+/// Só as entradas presentes neste mapa mudam de caminho; todos os GUIDs de folha continuam estáveis.
 pub type SheetRenames = BTreeMap<db::Guid, String>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,8 +24,8 @@ pub enum DrawingVersion {
     TaskAfter(db::Guid),
 }
 
-/// The callback receives every drawing, even one whose own path is unchanged:
-/// it may reference a different sheet which moved. It must preserve CAD GUIDs.
+/// O callback recebe todos os desenhos, mesmo um cujo próprio caminho não mudou:
+/// ele pode referenciar outra folha que foi movida. Ele precisa preservar os GUIDs de CAD.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RewriteContext {
     pub sheet: db::Guid,
@@ -71,7 +71,7 @@ impl Repository {
         }
     }
 
-    /// VACUUM captures a closed standalone image, including a WAL source.
+    /// O VACUUM captura uma imagem avulsa fechada, inclusive de uma origem em WAL.
     pub(crate) async fn capture_image(
         &self,
         path: &str,
@@ -186,12 +186,12 @@ where
                     .any(|s| s.id == file.sheet && s.path == file.path)
             })
         {
-            // Completed history for a sheet since removed is retained opaque;
-            // it is not an unfinished operation of the current manifest.
+            // O histórico concluído de uma folha removida depois é mantido opaco;
+            // ele não é uma operação inacabada do manifesto atual.
             continue;
         }
-        // A shape with extra/unknown fields is not a known Update. Serde's
-        // permissive decoding must not silently drop author data in a copy.
+        // Uma forma com campos extras/desconhecidos não é um Update conhecido. A
+        // decodificação permissiva do Serde não pode descartar em silêncio dados do autor numa cópia.
         if serde_json::to_value(&update).map_err(|e| e.to_string())?
             != serde_json::from_str::<serde_json::Value>(&task.payload)
                 .map_err(|e| e.to_string())?
@@ -250,20 +250,20 @@ where
 }
 
 impl Session {
-    /// Capture a portable package without mutating any source drawing or
-    /// permanent database. Unknown task payloads are retained without rename.
+    /// Captura um pacote portátil sem alterar nenhum desenho de origem nem o
+    /// banco de dados permanente. Payloads de tarefa desconhecidos são mantidos sem renomear.
     pub async fn package(&self) -> Result<Vec<u8>> {
         self.package_with_renames(&SheetRenames::new(), |_, bytes, _| Ok(bytes.to_vec()))
             .await
     }
 
-    /// Capture with custom sheet paths. The host must serialize project edits
-    /// during this operation. The callback rewrites references in ALL current
-    /// drawings and in both versions of each known Update task. No destination
-    /// is published here: pass the returned bytes to copy_independent/restore.
-    /// Unknown unfinished payloads fail explicitly when a path changes.
-    /// With no effective path changes this retains the raw package behavior;
-    /// use package_with_cad_rewrite to normalize references in that case.
+    /// Captura com caminhos de folha personalizados. O hospedeiro precisa serializar as
+    /// edições do projeto durante esta operação. O callback reescreve as referências em TODOS
+    /// os desenhos atuais e nas duas versões de cada tarefa Update conhecida. Nenhum destino
+    /// é publicado aqui: passe os bytes devolvidos a copy_independent/restore.
+    /// Payloads inacabados desconhecidos falham explicitamente quando um caminho muda.
+    /// Sem mudanças efetivas de caminho, isto mantém o comportamento do pacote bruto;
+    /// use package_with_cad_rewrite para normalizar as referências nesse caso.
     pub async fn package_with_renames<F>(
         &self,
         renames: &SheetRenames,
@@ -275,13 +275,13 @@ impl Session {
         Ok(self.capture_project(renames, &mut rewrite).await?.bytes)
     }
 
-    /// Normalize CAD references even when sheet paths stay unchanged (for
-    /// example, turn absolute references to the source project into relative
-    /// references). Calls the codec for every Current drawing and both images
-    /// of every known Update, including completed updates still in this project.
-    /// Unknown payloads retain the ordinary package policy: opaque without path
-    /// changes, refused when an unfinished task would need path remapping.
-    /// The host must report any limitations of opaque task types explicitly.
+    /// Normaliza as referências de CAD mesmo quando os caminhos das folhas não mudam (por
+    /// exemplo, transforma referências absolutas ao projeto de origem em referências
+    /// relativas). Chama o codec para cada desenho Current e para as duas imagens
+    /// de cada Update conhecido, inclusive atualizações concluídas ainda neste projeto.
+    /// Payloads desconhecidos mantêm a política comum do pacote: opacos sem mudança
+    /// de caminho, recusados quando uma tarefa inacabada precisaria remapear caminhos.
+    /// O hospedeiro precisa informar explicitamente qualquer limitação dos tipos de tarefa opacos.
     pub async fn package_with_cad_rewrite<F>(
         &self,
         renames: &SheetRenames,
@@ -333,9 +333,9 @@ impl Session {
         }
         next.validate()?;
         next.validate_manifest_location("project.ocep")?;
-        // Equal input images of a sheet must stay equal after rewrite, even
-        // when seen as Current vs TaskBefore/TaskAfter. Otherwise recovery of
-        // a partial transaction would conflict with its own copied drawing.
+        // Imagens de entrada iguais de uma folha precisam continuar iguais após a reescrita,
+        // mesmo vistas como Current vs TaskBefore/TaskAfter. Caso contrário, a recuperação de
+        // uma transação parcial entraria em conflito com o seu próprio desenho copiado.
         let mut versions = BTreeMap::new();
         let mut checked_rewrite = |context: &RewriteContext,
                                    bytes: &[u8],
@@ -421,7 +421,7 @@ impl Session {
         }
         self.verify_capture(&stamp).await?;
         let bytes = crate::package::encode(&files)?;
-        // The same bounded decoder used by restore verifies names/completeness.
+        // O mesmo decodificador limitado usado pelo restore verifica nomes/completude.
         crate::package::decode(&bytes)?;
         Ok(CapturedProject { bytes, stamp })
     }

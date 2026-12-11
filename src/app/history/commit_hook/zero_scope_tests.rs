@@ -1,4 +1,4 @@
-//! Zero-step handler probes, independent of a normal message's auto-commit.
+//! Sondagens do tratador de zero passos, independentes do commit automático de uma mensagem normal.
 use super::*;
 
 fn pending(held: bool, graph: bool) -> (OpenCADStudio, usize, Handle, u64) {
@@ -30,8 +30,8 @@ fn unchanged(app: &OpenCADStudio, i: usize, handle: Handle, revision: u64, held:
 #[test]
 fn zero_steps_preserve_normal_pending_before_the_message_boundary() {
     let (mut app, i, handle, revision) = pending(false, false);
-    // UndoMany uses this primitive. A normal message boundary can later
-    // auto-commit a non-held record; this assertion isolates the zero request.
+    // O UndoMany usa esta primitiva. Uma fronteira normal de mensagem pode depois
+    // fazer commit automático de um registro não retido; esta asserção isola o pedido de zero.
     app.undo_steps_reported(0, false);
     unchanged(&app, i, handle, revision, false, false);
 }

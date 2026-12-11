@@ -1,11 +1,10 @@
-//! File operations around SQLite. OPFS paths belong to the installed VFS;
-//! std::fs cannot see them on wasm32-unknown-unknown.
+//! Operações de arquivo em torno do SQLite.
 
 use crate::Result;
 use std::path::Path;
 
-/// SQLite owns sidecar names. A caller must never use a journal/WAL/shared
-/// memory/super-journal name as a database or backup: SQLite can delete it.
+/// O SQLite é dono dos nomes de arquivos auxiliares. Um chamador nunca deve usar um nome de
+/// journal/WAL/memória compartilhada/super-journal como banco ou backup: o SQLite pode apagá-lo.
 pub(crate) fn validate_database_path(path: &Path) -> Result<()> {
     let name = path
         .file_name()

@@ -1,5 +1,5 @@
-//! Resource identity/lifetime controls through public messages and real locks.
-//! Written only. Queued/Finished observations do NOT prove the physical post-CAS gap.
+//! Controles de identidade/tempo de vida de recursos por mensagens públicas e travas reais.
+//! Só escritos. Observações Queued/Finished NÃO provam a lacuna física pós-CAS.
 use super::*;
 use crate::io::edit_lock::{EditLease, EditLeaseError, FileFingerprint};
 use crate::ui::messages::SaveMsg;
@@ -38,8 +38,8 @@ fn evidence(app: &OpenCADStudio, label: &str, files: &[&Path], extra: Value) {
     }
 }
 
-/// Keep a guard/setup failure visible, including its original panic payload.
-/// No header normalization, flag cleanup, pending construction or private writer.
+/// Mantém visível uma falha de guarda/preparação, incluindo o payload original do pânico.
+/// Sem normalização de cabeçalho, limpeza de flags, construção pendente nem gravador privado.
 fn start(app: &mut OpenCADStudio, message: Message, label: &str, files: &[&Path]) -> iced::Task<Message> {
     evidence(app, &format!("{label}-update-before"), files, json!({"message":format!("{message:?}")}));
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(||app.update(message))) {
@@ -95,20 +95,20 @@ fn fixture(block_b: bool) -> (Fixture, Option<EditLease>) {
     let mut source = document::Document::new();
     source.add_entity(EntityType::Line(Line::from_points(
         Vector3::new(0.0,0.0,0.0),Vector3::new(10.0,0.0,0.0)))).unwrap();
-    // Public IO creates only fixture input, not the Save writer under test.
+    // O IO público cria só a entrada da fixture, não o gravador de Salvar em teste.
     crate::io::save(&source,&b).unwrap();
     crate::io::save(&source,&d).unwrap();
     let foreign_b = block_b.then(||EditLease::acquire(&b).expect("real editor B"));
     let mut app = listen(false);
-    // Isolate legitimate recovery IO; do not disable autosave or clear jobs.
+    // Isola o IO legítimo de recuperação; não desativa o salvamento automático nem limpa tarefas.
     app.prefs.save_file_path = scratch.path().join("recovery").to_string_lossy().into_owned();
-    // Native GUI context used by existing Save-As tests; no integrity/pending flag.
+    // Contexto de GUI nativa usado pelos testes existentes de Salvar Como; sem flag de integridade/pendência.
     let (reply,task) = app.control_request(json!({"protocol":1,"op":"open","path":b,
         "client_id":"native-io-fixture","request_id":"open-b"}));
     evidence(&app,"open-b-reply",&[&b,&d],reply.clone());
     assert_ne!(reply["ok"],false,"public open rejected: {reply}");
     app.drive_headless_task(task).expect("public Control open Task");
-    // The open runs headlessly; install GUI context only for subsequent GUI saves.
+    // A abertura roda sem interface; instala o contexto de GUI só para os salvamentos seguintes pela GUI.
     app.windows.main_window = Some(iced::window::Id::unique());
     evidence(&app,"open-b-complete",&[&b,&d],reply);
     let tab = &app.tabs[app.active_tab];
@@ -213,7 +213,7 @@ fn cancel_locked_save_as_d_preserves_blocked_b_and_does_not_leave_a_destination_
     let released_d = EditLease::acquire(&f.d).expect("CancelD left no adopted D in tabB");
     drop(released_d);
     drop(foreign_b);
-    // Same original chain continues to a legitimate current-file SaveB.
+    // A mesma cadeia original continua até um SaveB legítimo do arquivo atual.
     step(&mut f.app,Message::Save(SaveMsg::File),"save-b-needs-own-retry",&[&f.b]);
     assert_eq!(f.app.active_modal,Some(crate::app::ModalKind::FileInUse));
     let reply = Message::Save(SaveMsg::FileInUseRetry(f.app.native_save_callback_id(crate::app::ModalKind::FileInUse)));
@@ -260,7 +260,7 @@ fn queued_public_save_owns_the_sidecar_after_its_editor_is_dropped() {
     let task = start(&mut f.app,Message::Save(SaveMsg::File),"queued-save-b",&[&f.b]);
     evidence(&f.app,"queued-before-editor-drop",&[&f.b],json!({"sidecar":sidecar}));
     assert!(f.app.file_jobs.active_save_jobs.contains_key(&f.app.tabs[f.app.active_tab].id));
-    // The unpolled public Task owns Work; no claim that IO has started.
+    // A Task pública não consultada é dona do Work; nada afirma que o IO começou.
     drop(f.app);
     let probe = std::fs::OpenOptions::new().read(true).write(true).open(&sidecar).unwrap();
     assert!(matches!(probe.try_lock(),Err(std::fs::TryLockError::WouldBlock)),
@@ -305,11 +305,11 @@ fn held_public_finished_does_not_claim_to_retain_a_physical_io_exclusion() {
     drop(f.app);
     let next_editor = EditLease::acquire(&f.b).expect("Finished is not the physical IO guard");
     drop(next_editor);
-    drop(completion); // held message never supplied adoption or a lock lifetime.
+    drop(completion); // a mensagem retida nunca forneceu adoção nem tempo de vida de trava.
 }
 
-// Final-entry preflight controls below are additions. The six resource tests
-// above and their helpers are preserved, including their original assertions.
+// Os controles de verificação prévia da entrada final abaixo são acréscimos. Os seis testes de recurso
+// acima e seus auxiliares são preservados, incluindo suas asserções originais.
 fn alias_records(doc: &document::Document) -> Value {
     json!({"entities":doc.entities().collect::<Vec<_>>(),"objects":doc.objects,
         "block_records":doc.block_records,"classes":doc.classes,"layers":doc.layers,
@@ -389,7 +389,7 @@ fn alias_directory(target: &Path,link: &Path) {
 fn alias_headless_fixture() -> Fixture {
     let (Fixture{app,b,d,_scratch},foreign_b) = fixture(false);
     assert!(foreign_b.is_none());
-    drop(app); // Release the real GUI editor before a new headless editor opens B.
+    drop(app); // Libera o editor GUI real antes que um novo editor sem interface abra B.
     let mut app = listen(false);
     assert!(app.windows.main_window.is_none(),"genuine headless Control fixture");
     app.prefs.save_file_path = _scratch.path().join("headless-recovery").to_string_lossy().into_owned();
@@ -443,7 +443,7 @@ fn alias_distinct_e(f: &Fixture) -> PathBuf {
 fn alias_assert_publication(app: &OpenCADStudio,path: &Path) {
     let resident = &app.tabs[app.active_tab].scene.session.document;
     let reopened = crate::io::load_file(path).unwrap();
-    // Raw entity/object/table records, never codec-normalize the resident side.
+    // Registros brutos de entidade/objeto/tabela; nunca normalizar pelo codec o lado residente.
     assert_eq!(alias_records(&reopened),alias_records(resident),"published complete records");
     assert!(!app.tabs[app.active_tab].dirty);
     assert!(app.content_matches_persisted(app.active_tab));
@@ -465,7 +465,7 @@ fn final_alias_gui_save_as_is_refused_by_preflight_before_io_without_touching_b_
             "must reach THIS preflight, not another guard/modal; B blocked={block_b}");
         assert_eq!(alias_authority(&f.app),authority);
         assert_eq!(alias_entry(&f.b),before_b);assert_eq!(alias_entry(&f.d),before_d);assert_eq!(alias_entry(&e),before_e);
-        drop(foreign_b); // A genuine B-without-lease branch, never a cleared flag.
+        drop(foreign_b); // Um ramo genuíno de B sem concessão (lease), nunca um flag limpo.
     }
 }
 
@@ -496,8 +496,8 @@ fn final_alias_control_in_gui_context_reaches_owned_queue_preflight_without_a_pi
     let authority = alias_authority(&f.app);
     let before = [&f.b,&f.d,&e].map(|p|alias_entry(p));
     let reply = alias_control_save(&mut f.app,&f.d,&[&f.b,&f.d,&e]);
-    // This public branch prepares before queueing. If its existing undo/header
-    // guard stops earlier, preserve that same panic; do not claim preflight.
+    // Este ramo público prepara antes de enfileirar. Se a guarda existente de desfazer/cabeçalho
+    // parar antes, preserva esse mesmo pânico; não afirma verificação prévia.
     assert!(f.app.command_line.last_error.as_deref().is_some_and(|s|
         s.contains("Native Save-As destination preflight") && s.contains("Final alias/reparse")),
         "owned queue preflight must be the refusal reached; public reply: {reply}");

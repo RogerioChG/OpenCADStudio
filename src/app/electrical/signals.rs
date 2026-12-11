@@ -1,10 +1,10 @@
-//! AESOURCE, AEDESTINATION, AEUPDATESIGREF and AEMULTIBUS carried out on
-//! the drawing.
+//! AESOURCE, AEDESTINATION, AEUPDATESIGREF e AEMULTIBUS executados no
+//! desenho.
 //!
-//! These commands run beside the rest of the Electrical tab: an interactive
-//! step queues a [`SigRequest`] on its document's [`DocQueue`] and
-//! dispatches the hidden `_AESIGAPPLY`, which has the whole application at
-//! hand.
+//! Estes comandos rodam ao lado do resto da guia Elétrica: um passo
+//! interativo enfileira um [`SigRequest`] no [`DocQueue`] do seu documento e
+//! despacha o oculto `_AESIGAPPLY`, que tem a aplicação inteira à
+//! mão.
 
 use std::collections::HashMap;
 
@@ -24,27 +24,27 @@ use crate::command::result::DocumentEdit;
 use crate::command::{CadCommand, CmdResult};
 use crate::scene::model::wire_model::WireModel;
 
-/// What a signal or bus command asks of the drawing.
+/// O que um comando de sinal ou de barramento pede ao desenho.
 #[derive(Debug, Clone)]
 pub(super) enum SigRequest {
-    /// Open the signal code dialog for an arrow on the wire end `at`.
+    /// Abre o diálogo de código de sinal para uma seta na ponta de fio `at`.
     Dialog { kind: SignalKind, at: P2, side: u8 },
     Insert { kind: SignalKind, at: P2, side: u8, code: String, desc: String },
-    /// Refresh every arrow's `XREF` and `WIRENO`. `report` says so when
-    /// nothing changes; a refresh that follows another command (AEWIRENO)
-    /// stays quiet then, leaving that command's own message last.
+    /// Atualiza o `XREF` e o `WIRENO` de todas as setas. `report` avisa quando
+    /// nada muda; uma atualização que segue outro comando (AEWIRENO)
+    /// fica quieta nesse caso, deixando a mensagem desse comando por último.
     Update { report: bool },
 }
 
 fn start_apply(app: &mut OpenCADStudio, _text: &str, _i: usize) -> Option<Task<Message>> {
-    // Each request runs on the document that queued it.
+    // Cada pedido roda no documento que o enfileirou.
     super::apply_queued(app);
     Some(Task::none())
 }
 
 inventory::submit!(crate::app::commands::AppCommandStart::internal(&["_AESIGAPPLY"], start_apply));
 
-/// The signal arrows of a drawing.
+/// As setas de sinal de um desenho.
 pub(super) fn read_arrows(doc: &document::Document) -> Vec<Arrow> {
     let mut out = Vec::new();
     for e in doc.entities() {
@@ -62,8 +62,8 @@ pub(super) fn read_arrows(doc: &document::Document) -> Vec<Arrow> {
     out
 }
 
-/// Add the drawing's signal links to a snapshot so wire networks continue
-/// from each source arrow to its destinations.
+/// Adiciona as ligações de sinal do desenho a um instantâneo, para que as redes de fio
+/// continuem de cada seta de origem até seus destinos.
 pub(super) fn augment(doc: &document::Document, snap: &mut drawing::Snapshot) {
     snap.schematic.links = el::signals::links(&read_arrows(doc));
 }
@@ -119,7 +119,7 @@ fn num_of(v: Option<&DialogValue>) -> Option<f64> {
     }
 }
 
-// ── AESOURCE / AEDESTINATION: the wire end ───────────────────────────────
+// ── AESOURCE / AEDESTINATION: a ponta do fio ─────────────────────────────
 
 struct SignalPick {
     q: DocQueue,
@@ -183,7 +183,7 @@ fn start_destination(app: &mut OpenCADStudio, _t: &str, i: usize) -> Option<Task
     start_signal(app, i, SignalKind::Destination)
 }
 
-// ── The signal code dialog ───────────────────────────────────────────────
+// ── O diálogo de código de sinal ─────────────────────────────────────────
 
 pub(super) struct SignalDialog {
     q: DocQueue,
@@ -192,7 +192,7 @@ pub(super) struct SignalDialog {
     side: u8,
     code: String,
     desc: String,
-    /// Source codes offered to a destination.
+    /// Códigos de origem oferecidos a um destino.
     codes: Vec<String>,
     chosen: usize,
     answered: bool,
@@ -204,7 +204,7 @@ impl SignalDialog {
             SignalKind::Source => (Vec::new(), el::signals::next_code(arrows)),
             SignalKind::Destination => {
                 let mut codes = el::signals::unmatched_sources(arrows);
-                // Sources already in use can feed more destinations.
+                // Origens já em uso podem alimentar mais destinos.
                 for a in arrows.iter().filter(|a| a.kind == SignalKind::Source && !a.code.trim().is_empty()) {
                     if !codes.iter().any(|c| c.eq_ignore_ascii_case(a.code.trim())) {
                         codes.push(a.code.trim().to_string());
@@ -308,11 +308,11 @@ struct BusCmd {
     wires: usize,
     spacing: f64,
     layer: String,
-    /// The dialog was answered and points are being picked.
+    /// O diálogo foi respondido e os pontos estão sendo escolhidos.
     picking: bool,
-    /// The first pick, before the bus's direction is known.
+    /// O primeiro ponto escolhido, antes de se saber a direção do barramento.
     start: Option<P2>,
-    /// Where each wire of the bus stands now.
+    /// Onde cada fio do barramento está agora.
     ends: Vec<P2>,
     drawn: bool,
 }
@@ -329,7 +329,7 @@ impl BusCmd {
         Some(el::signals::bus_run(&el::signals::bus_starts(s, q, self.wires, self.spacing), q))
     }
     fn finish(&mut self) -> CmdResult {
-        // The dots join the bus's undo step.
+        // Os pontos entram no passo de desfazer do barramento.
         if self.drawn { self.q.push_following(super::Request::DotTees) } else { CmdResult::Cancel }
     }
     fn def(&self) -> DialogDef {
@@ -436,7 +436,7 @@ fn start_multibus(app: &mut OpenCADStudio, _t: &str, i: usize) -> Option<Task<Me
     }
     let s = app.electrical_snapshot(i).schematic.settings;
     let layer = s.wire_layers.first().cloned().unwrap_or_else(|| "WIRES".into());
-    // Three-phase buses run at half the rung spacing by default.
+    // Barramentos trifásicos usam, por padrão, metade do espaçamento entre degraus.
     let spacing = if s.rung_spacing > 0.0 { s.rung_spacing / 2.0 } else { 10.0 };
     let q = app.el_queue(i);
     start_with(app, i, Box::new(BusCmd { q, wires: 3, spacing, layer, picking: false, start: None, ends: Vec::new(), drawn: false }))
@@ -454,17 +454,17 @@ inventory::submit!(crate::app::commands::AppCommandStart::new(&["AEDESTINATION"]
 inventory::submit!(crate::app::commands::AppCommandStart::new(&["AEUPDATESIGREF"], start_update));
 inventory::submit!(crate::app::commands::AppCommandStart::new(&["AEMULTIBUS"], start_multibus));
 
-// ── Carrying out ─────────────────────────────────────────────────────────
+// ── Execução ─────────────────────────────────────────────────────────────
 
 impl OpenCADStudio {
-    /// The snapshot with the signal links in.
+    /// O instantâneo com as ligações de sinal incluídas.
     pub(super) fn signal_snapshot(&self, i: usize) -> drawing::Snapshot {
         let mut snap = self.electrical_snapshot(i);
         augment(&self.tabs[i].scene.session.document, &mut snap);
         snap
     }
 
-    /// Carry out one signal request: one undo step.
+    /// Executa um pedido de sinal: um passo de desfazer.
     pub(super) fn signal(&mut self, i: usize, r: SigRequest) {
         self.el_request(i, |app| app.signal_one(i, r));
     }
@@ -538,7 +538,7 @@ impl OpenCADStudio {
         self.tabs[i].scene.select_entities(&handles);
     }
 
-    /// The arrows whose `XREF` or `WIRENO` should change, updated.
+    /// As setas cujo `XREF` ou `WIRENO` deve mudar, já atualizadas.
     fn signal_changes(&self, i: usize) -> Vec<EntityType> {
         let doc = &self.tabs[i].scene.session.document;
         let arrows = read_arrows(doc);
@@ -601,8 +601,8 @@ mod tests {
     fn source_and_destination_link_their_networks() {
         let (mut app, i) = app();
         app.electrical(i, super::super::Request::InsertLadder(ladder()));
-        // A coil on rung 100 whose right wire ends in a source arrow; a
-        // lamp on rung 102 fed from a destination arrow.
+        // Uma bobina no degrau 100 cujo fio da direita termina numa seta de origem; uma
+        // lâmpada no degrau 102 alimentada por uma seta de destino.
         app.electrical(i, super::super::Request::InsertComponent { symbol: "HCR1".into(), at: p(20.0, 0.0), values: vec![("TAG1".into(), "K100".into())] });
         app.electrical(i, super::super::Request::InsertComponent { symbol: "HLT1".into(), at: p(150.0, -40.0), values: vec![("TAG1".into(), "H102".into())] });
         let snap = app.electrical_snapshot(i);
@@ -614,13 +614,13 @@ mod tests {
 
         let _ = app.el_queue(i).push_signal(SigRequest::Insert { kind: SignalKind::Source, at: p(80.0, 0.0), side: 4, code: "SIG1".into(), desc: "TO LAMP".into() });
         let _ = app.dispatch_command("_AESIGAPPLY");
-        // A second source of the same code is refused.
+        // Uma segunda origem com o mesmo código é recusada.
         app.signal(i, SigRequest::Insert { kind: SignalKind::Source, at: p(100.0, -40.0), side: 1, code: "sig1".into(), desc: String::new() });
         let arrows = read_arrows(&app.tabs[i].scene.session.document);
         assert_eq!(arrows.len(), 1);
         assert_eq!(app.electrical_snapshot(i).schematic.components.len(), 2, "an arrow is not a component");
 
-        // The destination dialog offers the unmatched source.
+        // O diálogo de destino oferece a origem sem par.
         let d = SignalDialog::new(app.el_queue(i), &arrows, SignalKind::Destination, p(100.0, -40.0), 1);
         assert_eq!(d.code, "SIG1");
         assert_eq!(d.desc, "TO LAMP");
@@ -635,7 +635,7 @@ mod tests {
         assert_eq!(attr(&app, i, dst.key, "XREF"), "from 100");
         assert_eq!(dst.at, p(100.0, -40.0));
 
-        // The two loose networks are one now, numbered from line 100.
+        // As duas redes soltas agora são uma, numerada a partir da linha 100.
         let snap = app.signal_snapshot(i);
         let s = &snap.schematic;
         let nets = s.networks();
@@ -646,7 +646,7 @@ mod tests {
         assert!(s.dangling_ends().is_empty(), "{:?}", s.dangling_ends());
 
         let labels = app.tabs[i].history.undo_stack.step_labels(None).len();
-        // Up to date: AEUPDATESIGREF changes nothing.
+        // Atualizado: AEUPDATESIGREF não muda nada.
         app.signal(i, SigRequest::Update { report: true });
         assert_eq!(app.tabs[i].history.undo_stack.step_labels(None).len(), labels);
     }
@@ -667,7 +667,7 @@ mod tests {
         let CmdResult::Edit(DocumentEdit::CommitEntities(lines)) = cmd.on_point(DVec3::new(50.0, -30.0, 0.0)) else { panic!("no wires") };
         assert_eq!(lines.len(), 6);
         assert!(lines.iter().all(|e| e.common().layer == "WIRES"));
-        // Enter ends the bus and dots its tees.
+        // Enter encerra o barramento e põe os pontos nas suas derivações em T.
         assert!(matches!(cmd.on_enter(), CmdResult::Dispatch(_)));
     }
 }
@@ -709,7 +709,7 @@ mod audit_tests {
             let _ = back.automation_op(&format!(r#"{{"op":"open","path":"{path}"}}"#));
             let j = back.active_tab;
             check(&back, j, ext);
-            // Symbols inserted after the round trip use the blocks read back.
+            // Símbolos inseridos depois da ida e volta usam os blocos lidos de volta.
             back.electrical(j, super::super::Request::InsertComponent { symbol: "HCR21".into(), at: p(150.0, -60.0), values: vec![("TAG2".into(), "X0".into())] });
             let snap = back.electrical_snapshot(j);
             let issues = el::audit::run(&snap.schematic);

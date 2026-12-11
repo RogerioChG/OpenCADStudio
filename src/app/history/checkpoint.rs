@@ -1,12 +1,12 @@
-//! DRAFT: scratch-only saved-content identity; not compiled or accepted.
-//! Revisions still guard concurrency. These tokens identify reachable content.
+//! RASCUNHO: identidade do conteúdo salvo só de rascunho; não compilado nem aceito.
+//! As revisões ainda protegem a concorrência. Estes tokens identificam conteúdo alcançável.
 use super::{HistorySnapshot, OpenCADStudio};
 use rustc_hash::FxHashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-// Allocation is monotonic; current content is not. Replay restores an old
-// token. Process-unique allocation also prevents ABA after HistoryState reset.
+// A alocação é monotônica; o conteúdo atual não é. A reaplicação restaura um token
+// antigo. A alocação única por processo também evita ABA após reset do HistoryState.
 fn new_content_token() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
@@ -53,8 +53,8 @@ pub(in crate::app) struct Checkpoint {
     pub(super) redo: Vec<Transition>,
 }
 
-/// Belongs to the document, not to the currently active history graph. BEDIT
-/// may move/swap that graph while a writer and its confirmed baseline live on.
+/// Pertence ao documento, não ao grafo de histórico ativo no momento. O BEDIT
+/// pode mover/trocar esse grafo enquanto um gravador e sua base confirmada continuam vivos.
 #[derive(Default)]
 pub(in crate::app) struct SavedContent {
     initialized: bool,
@@ -98,8 +98,8 @@ impl Checkpoint {
         }
     }
 
-    /// BSAVE records the already-current editor content in its parent graph.
-    /// Both after-images identify the same editable content, not a new edit.
+    /// O BSAVE registra o conteúdo do editor, já atual, no seu grafo pai.
+    /// As duas imagens posteriores identificam o mesmo conteúdo editável, não uma nova edição.
     pub(in crate::app) fn bind_latest_after(&mut self, state: u64) {
         if let Some(last) = self.undo.last_mut() {
             last.after = state;
@@ -133,8 +133,8 @@ impl Checkpoint {
         if state.persistent {
             self.current = if undo { state.before } else { state.after };
         } else {
-            // Session-only replay cannot change the current document identity,
-            // even if a stable save was confirmed after this entry was made.
+            // A reaplicação só de sessão não pode mudar a identidade do documento atual,
+            // mesmo que um salvamento estável tenha sido confirmado depois desta entrada.
             state.before = self.current;
             state.after = self.current;
         }
@@ -142,9 +142,9 @@ impl Checkpoint {
         destination.resize(old_len, Transition::default());
         destination.push(state);
     }
-    /// A source image changed in place (live editing), or an intermediate
-    /// source was withdrawn. Rewrite the affected suffix's identities, keeping
-    /// the original predecessor. Old saved points in that suffix are unreachable.
+    /// Uma imagem de origem mudou no lugar (edição ao vivo), ou uma origem
+    /// intermediária foi retirada. Reescreve as identidades do sufixo afetado,
+    /// mantendo o predecessor original. Pontos salvos antigos nesse sufixo ficam inalcançáveis.
     pub(super) fn reidentify_suffix(&mut self, first: usize, before: u64) {
         let mut previous = before;
         for index in first..self.undo.len() {
@@ -164,8 +164,8 @@ impl Checkpoint {
         let before = self.undo.remove(index).before;
         self.reidentify_suffix(index, before);
     }
-    /// Coalescing has observed and appended real persistent material to the
-    /// source's after-image. Its old session-only kind is no longer accurate.
+    /// A coalescência observou e acrescentou material persistente real à imagem
+    /// posterior da origem. Seu antigo tipo "só de sessão" deixou de ser preciso.
     pub(super) fn changed_persistent_source(&mut self, index: usize, len: usize) {
         self.undo.resize(len, Transition::default());
         if let Some(state) = self.undo.get_mut(index) {
@@ -180,16 +180,16 @@ impl Checkpoint {
         }
     }
     fn invalidate_transition_lineage(&mut self) {
-        // Losing the content lineage does not change the snapshot's real kind.
-        // A known session-only entry stays transparent after source rewrites.
+        // Perder a linhagem do conteúdo não muda o tipo real do instantâneo.
+        // Uma entrada conhecida como só de sessão continua transparente após reescritas da origem.
         for transition in self.undo.iter_mut().chain(self.redo.iter_mut()) {
             transition.before = 0;
             transition.after = 0;
         }
     }
     fn invalidate_unrecorded_content(&mut self) {
-        // Explicit fallback for a real persistent write outside a recorded
-        // transition. Navigation or a known Undo/Redo roundtrip is not one.
+        // Alternativa explícita para uma gravação persistente real fora de uma
+        // transição registrada. Navegação ou uma ida e volta conhecida de Desfazer/Refazer não é uma.
         self.invalidate_transition_lineage();
         self.current = self.fresh();
     }
@@ -216,8 +216,8 @@ impl OpenCADStudio {
         {
             return true;
         }
-        // Image loadedness and stat baselines are session-only. Root DWG XREF
-        // unloaded flags are written by document_for_save and are material.
+        // Estado de carregamento de imagens e bases de stat são só de sessão. Os
+        // flags de XREF descarregada do DWG raiz são gravados por document_for_save e são materiais.
         delta
             .reference_session
             .as_ref()
@@ -237,8 +237,8 @@ impl OpenCADStudio {
     }
 
     pub(super) fn preserve_unknown_dirty_before(&mut self, i: usize) {
-        // The legacy dirty-before flag reports prior unknown work. It cannot
-        // be certified clean merely because a bootstrap token still matches.
+        // O sinalizador legado de estado modificado anterior (dirty-before) indica trabalho anterior desconhecido. O estado não
+        // pode ser considerado sem alterações pendentes só porque um token de inicialização ainda corresponde.
         self.tabs[i]
             .history
             .checkpoint
@@ -254,7 +254,7 @@ impl OpenCADStudio {
             tab.saved_content.generation = Some(tab.document_generation);
         }
     }
-    /// Capture beside the exact document snapshot sent to a writer.
+    /// Captura ao lado do instantâneo exato do documento enviado a um gravador.
     pub(in crate::app) fn capture_content_version(
         &mut self,
         i: usize,
@@ -269,9 +269,9 @@ impl OpenCADStudio {
         if stable && (state.current == 0 || (tab.dirty && known_clean)) {
             state.current = state.fresh();
         }
-        // Open/held scopes cannot certify a reachable saved boundary yet.
-        // Never claim equality for them: use an opaque saved point, and stay
-        // conservatively dirty until a stable save establishes one.
+        // Escopos abertos/retidos ainda não podem certificar um limite salvo alcançável.
+        // Nunca afirme igualdade para eles: use um ponto salvo opaco, e mantenha, por precaução,
+        // o estado modificado até que um salvamento estável estabeleça um.
         let content = if stable { state.current } else { state.fresh() };
         ContentVersion {
             tab_id: tab.id,
@@ -286,8 +286,8 @@ impl OpenCADStudio {
         }
     }
 
-    /// Content equivalence alone does not authorize an old save continuation
-    /// (e.g. close, or install a F1 replacement after Undo then Redo).
+    /// A equivalência de conteúdo sozinha não autoriza a continuação de um salvamento
+    /// antigo (por exemplo, fechar, ou instalar uma substituição F1 após Desfazer e Refazer).
     pub(in crate::app) fn content_capture_still_exact(&self, version: &ContentVersion) -> bool {
         self.tabs
             .iter()
@@ -303,8 +303,8 @@ impl OpenCADStudio {
             })
     }
 
-    /// Confirm only after durable success, using the writer's captured version,
-    /// not the then-current revision. B becomes baseline even when C is current.
+    /// Confirma só após sucesso durável, usando a versão capturada pelo gravador,
+    /// não a revisão atual naquele momento. B vira base mesmo quando C é o atual.
     pub(in crate::app) fn confirm_persisted_content(
         &mut self,
         version: ContentVersion,
@@ -319,8 +319,8 @@ impl OpenCADStudio {
             return false;
         };
         let tab = &mut self.tabs[i];
-        // The caller must first adopt a confirmed Save As destination. Project
-        // callers use their durable drawing path, never a temporary export.
+        // O chamador precisa primeiro adotar um destino de Salvar Como confirmado. Chamadores
+        // de projeto usam o caminho durável do desenho, nunca uma exportação temporária.
         if tab.current_path.as_deref() != Some(path) {
             return false;
         }
@@ -337,8 +337,8 @@ impl OpenCADStudio {
         self.restored_content_is_saved(i) && !self.tabs[i].dirty
     }
 
-    /// A known persistent write without a history transition must declare that
-    /// loss of lineage explicitly. Do not infer it from revision/camera guards.
+    /// Uma gravação persistente conhecida sem transição de histórico precisa declarar
+    /// explicitamente essa perda de linhagem. Não a deduza de guardas de revisão/câmera.
     pub(in crate::app) fn note_unrecorded_persistent_content(&mut self, i: usize) {
         self.tabs[i]
             .history
@@ -360,9 +360,9 @@ impl OpenCADStudio {
                 .is_none_or(|path| tab.current_path.as_ref() == Some(path))
     }
 
-    /// Explicit lifecycle hook after a real open, or after F1 has validated its
-    /// full captured identity and installed the document actually written. This
-    /// does not authorize installation; the existing race/CAS guards still do.
+    /// Gancho explícito de ciclo de vida após uma abertura real, ou após o F1 ter validado
+    /// sua identidade capturada completa e instalado o documento realmente gravado. Isto
+    /// não autoriza a instalação; as guardas existentes de corrida/CAS continuam autorizando.
     fn reset_installed_content_checkpoint(&mut self, i: usize, path: &Path, clean: bool) -> bool {
         if self.tabs[i].current_path.as_deref() != Some(path) {
             return false;
@@ -382,7 +382,7 @@ impl OpenCADStudio {
     }
 
     pub(in crate::app) fn adopt_loaded_content(&mut self, i: usize, path: &Path) -> bool {
-        // Repairs/recovery that deliberately opened dirty remain unsaved.
+        // Documentos abertos com estado modificado por reparo/recuperação continuam não salvos.
         let clean = !self.tabs[i].dirty;
         self.reset_installed_content_checkpoint(i, path, clean)
     }
@@ -401,14 +401,14 @@ impl OpenCADStudio {
 
     #[cfg(feature = "electrical-project")]
     pub(in crate::app) fn adopt_confirmed_replacement(&mut self, i: usize, path: &Path) -> bool {
-        // PRECONDITION: caller validated the captured identity before replacing
-        // the document and installed the version actually written, not current C.
+        // PRÉ-CONDIÇÃO: o chamador validou a identidade capturada antes de substituir
+        // o documento e instalou a versão realmente gravada, não a C atual.
         self.reset_installed_content_checkpoint(i, path, true)
     }
 
-    /// A project writer published a new image, rather than the captured
-    /// resident image. Until that image is installed, no reachable history
-    /// point is known to equal the new persisted content.
+    /// Um gravador de projeto publicou uma nova imagem, em vez da imagem residente
+    /// capturada. Até essa imagem ser instalada, não se sabe de nenhum ponto
+    /// alcançável do histórico igual ao novo conteúdo persistido.
     #[cfg(feature = "electrical-project")]
     pub(in crate::app) fn confirm_persisted_replacement(
         &mut self,
@@ -433,8 +433,8 @@ impl OpenCADStudio {
         true
     }
 
-    /// A completion observed that its published file is no longer current.
-    /// Forget the saved point without pretending the resident content changed.
+    /// Uma conclusão observou que o arquivo que publicou não é mais o atual.
+    /// Esquece o ponto salvo sem fingir que o conteúdo residente mudou.
     #[cfg(feature = "electrical-project")]
     pub(in crate::app) fn invalidate_persisted_content(&mut self, i: usize) {
         let tab = &mut self.tabs[i];

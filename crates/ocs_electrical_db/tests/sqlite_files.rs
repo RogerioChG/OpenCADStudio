@@ -1,5 +1,5 @@
-//! File-level behaviour of the SQLite stores: creation, reopening, wrong or
-//! damaged files, the initial schema and the derived index reset.
+//! Comportamento em nível de arquivo dos armazenamentos SQLite: criação, reabertura,
+//! arquivos errados ou danificados, o esquema inicial e o reset do índice derivado.
 
 #[test]
 fn sqlite_sidecar_names_cannot_be_databases_or_backups() {
@@ -11,12 +11,12 @@ fn sqlite_sidecar_names_cannot_be_databases_or_backups() {
     for suffix in ["-journal", "-wal", "-shm", "-mj0123456789", "-JOURNAL"] {
         let source = dir.path().join(format!("source{suffix}.db"));
         let sidecar = std::path::PathBuf::from(format!("{}{suffix}", source.display()));
-        // Both orders: a sidecar cannot be created before or after its source.
+        // As duas ordens: um arquivo auxiliar não pode ser criado antes nem depois da sua fonte.
         assert!(matches!(
             SqliteCatalogStore::create(&sidecar, &owner, "keep"),
             Err(StoreError::Invalid(_))
         ));
-        // Super-journal marker is reserved anywhere in a filename.
+        // O marcador de super-journal é reservado em qualquer parte de um nome de arquivo.
         if suffix.starts_with("-mj") {
             continue;
         }
@@ -90,7 +90,7 @@ fn initial_schema_is_stamped_and_reopens() {
     assert_eq!(store.catalog_info().unwrap().catalog_id, g(2));
     store.close().unwrap();
 
-    // A closed database is a single file: no journal left behind.
+    // Um banco de dados fechado é um único arquivo: nenhum journal fica para trás.
     let leftovers: Vec<_> = std::fs::read_dir(dir.path())
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
@@ -146,7 +146,7 @@ fn wrong_kind_and_damaged_files_are_refused() {
             ..
         })
     ));
-    // The index discard never removes a permanent database.
+    // O descarte do índice nunca remove um banco de dados permanente.
     assert!(SqliteIndexStore::discard(&logical).is_err());
     assert!(logical.exists());
     SqliteLogicalStore::open(&logical).unwrap().close().unwrap();
@@ -220,7 +220,7 @@ fn index_of_another_version_is_reset_and_another_project_is_refused() {
         .unwrap();
     index.close().unwrap();
 
-    // Pretend an older build wrote it: it is emptied, not migrated.
+    // Finge que uma versão mais antiga o gravou: ele é esvaziado, não migrado.
     rusqlite::Connection::open(&path)
         .unwrap()
         .execute_batch("PRAGMA user_version = 0;")
@@ -240,7 +240,7 @@ fn index_of_another_version_is_reset_and_another_project_is_refused() {
     let index = SqliteIndexStore::open(&path, &g(2)).unwrap();
     assert_eq!(index.index_status().unwrap().project_id, g(2));
 
-    // A damaged index file may be discarded and rebuilt.
+    // Um arquivo de índice danificado pode ser descartado e reconstruído.
     index.close().unwrap();
     std::fs::write(&path, vec![0x5a; 4096]).unwrap();
     assert!(matches!(
@@ -260,7 +260,7 @@ fn negative_catalog_revision_is_reported_as_corrupt() {
         .close()
         .unwrap();
 
-    // Simulate a damaged file: bypass the schema's CHECK (revision >= 0).
+    // Simula um arquivo danificado: contorna o CHECK do esquema (revision >= 0).
     let conn = rusqlite::Connection::open(&path).unwrap();
     conn.execute_batch(
         "PRAGMA ignore_check_constraints = ON;
@@ -278,8 +278,8 @@ fn negative_catalog_revision_is_reported_as_corrupt() {
     store.close().unwrap();
 }
 
-/// Reviewer P3: an older index of another project must be refused before
-/// the version reset, leaving the file and its owner untouched.
+/// Revisor P3: um índice mais antigo de outro projeto precisa ser recusado antes
+/// do reset de versão, deixando o arquivo e seu dono intactos.
 #[test]
 fn older_index_of_another_project_is_refused_before_any_reset() {
     let dir = tempfile::tempdir().unwrap();
@@ -319,7 +319,7 @@ fn older_index_of_another_project_is_refused_before_any_reset() {
     assert_eq!(owner, g(1).to_string());
     drop(conn);
 
-    // Its own project still opens it, and the old version is reset.
+    // O próprio projeto ainda o abre, e a versão antiga é zerada.
     let index = SqliteIndexStore::open(&path, &g(1)).unwrap();
     assert_eq!(index.index_status().unwrap().state, IndexState::Empty);
 }

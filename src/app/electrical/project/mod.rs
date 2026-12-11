@@ -1,4 +1,4 @@
-//! Host integration for the Electrical Project Manager (F1).
+//! Integração do hospedeiro com o Gerenciador de projetos elétricos (F1).
 mod operations;
 mod wdp_import;
 mod drawings;
@@ -147,9 +147,9 @@ impl OpenCADStudio {
         if let Some((id,path,bytes))=done.opened {
           if self.file_jobs.opening.is_some(){self.el_error(crate::t!("Finish the current file open first").into_owned());return Task::none();}
           self.palettes.electrical.project.state.selected=Some(id);
-          // Activating a project sheet already resident must keep its draft
-          // and its persisted base. In particular a web open must not install
-          // the saved bytes over an unsaved Surfer destination.
+          // Ativar uma folha do projeto que já está carregada precisa manter seu rascunho
+          // e sua base persistida. Em particular, uma abertura na web não pode instalar
+          // os bytes salvos por cima de um destino Surfer não salvo.
           if let Some(index)=self.tabs.iter().position(|tab|tab.current_path.as_ref().is_some_and(|p|p.to_string_lossy()==path)) {return self.update(Message::Tab(crate::ui::messages::TabMsg::Switch(index)));}
           self.palettes.electrical.project.bases.insert(path.clone(),project::hash(&bytes));
           {let _=bytes;return self.update(Message::FileOpen(crate::ui::messages::FileOpenMsg::OpenRecent(path.into())));}
@@ -267,10 +267,10 @@ impl OpenCADStudio {
  pub(in crate::app) fn project_observe(&mut self)->Task<Message>{
   let host=&mut self.palettes.electrical.project;
   host.document_bases.retain(|(id,generation),_|self.tabs.iter().any(|t|t.id==*id&&t.document_generation==*generation));
-  // The core derives dirty from the content actually confirmed on disk.
-  // Undo/Redo may restore that content at a newer monotonic revision. Keep
-  // revision/epoch checks for continuation ownership, never overwrite dirty
-  // from a revision comparison here. Source hashes still validate disk bases.
+  // O núcleo deduz o estado modificado a partir do conteúdo de fato confirmado no disco.
+  // Desfazer/Refazer podem restaurar esse conteúdo numa revisão monotônica mais nova. Mantém
+  // as verificações de revisão/época para a posse da continuação; nunca sobrescreve o estado
+  // modificado a partir de uma comparação de revisões aqui. Os hashes das fontes ainda validam as bases em disco.
   if let Some((path,guid))=host.surf.clone(){if let Some(tab)=self.tabs.iter_mut().find(|tab|tab.current_path.as_ref().is_some_and(|p|p.to_string_lossy()==path)){
    let handles:Vec<_>=tab.scene.session.document.entities().filter(|e|super::drawing::record_of(e).is_some_and(|r|drawings::has_guid(&r,&guid))).map(|e|e.common().handle).collect();
    if !handles.is_empty(){tab.scene.select_entities(&handles);tab.scene.zoom_to_entities(&handles);host.surf=None;}

@@ -77,7 +77,7 @@ pub struct MechanicalProfile {
 }
 
 impl MechanicalProfile {
-    /// Initial metric authoring defaults. No normative compliance is asserted.
+    /// Padrões métricos iniciais de criação. Nenhuma conformidade normativa é afirmada.
     pub fn metric() -> Self {
         use LayerRole::*;
         Self {
@@ -138,7 +138,7 @@ pub struct PartView {
     pub entity_ids: Vec<EntityId>,
 }
 
-/// Exact structured identity; no delimiter ambiguity or process-random hash.
+/// Identidade estruturada exata; sem ambiguidade de delimitador nem hash aleatório por processo.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct BomKey {
     pub code: String,
@@ -171,7 +171,7 @@ pub struct BomRow {
 pub struct BomItemNumber {
     pub key: BomKey,
     pub item_number: u32,
-    /// User-fixed numbers are reserved, including while their item is inactive.
+    /// Números fixados pelo usuário ficam reservados, inclusive enquanto o item está inativo.
     #[serde(default)]
     pub fixed: bool,
 }
@@ -203,7 +203,7 @@ pub struct PartsList {
 pub struct Balloon {
     pub id: BalloonId,
     pub bom_id: BomId,
-    /// Stable anchor, even when mutable properties split or merge BOM rows.
+    /// Âncora estável, mesmo quando propriedades mutáveis dividem ou juntam linhas da BOM.
     pub occurrence_id: OccurrenceId,
     pub item_key: BomKey,
     pub entity_id: EntityId,

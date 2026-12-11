@@ -1,45 +1,45 @@
-//! The one error type every store returns.
+//! O único tipo de erro que todo armazenamento retorna.
 
 use std::fmt;
 use std::path::PathBuf;
 
 use crate::store::DbKind;
 
-/// Result alias used across the crate.
+/// Alias de resultado usado em todo o crate.
 pub type Result<T, E = StoreError> = std::result::Result<T, E>;
 
-/// Why a store operation failed.
+/// Por que uma operação de armazenamento falhou.
 ///
-/// The variants are part of the contract: callers tell "the file is not
-/// there" ([`StoreError::Missing`]) from "the file is damaged"
-/// ([`StoreError::Corrupt`]) because the plan forbids silently recreating a
-/// missing or damaged permanent database (§5.3.2).
+/// As variantes fazem parte do contrato: quem chama distingue "o arquivo não
+/// está lá" ([`StoreError::Missing`]) de "o arquivo está danificado"
+/// ([`StoreError::Corrupt`]) porque o plano proíbe recriar em silêncio um
+/// banco permanente ausente ou danificado (§5.3.2).
 #[derive(Debug)]
 pub enum StoreError {
-    /// Opening a database that does not exist. Permanent databases are never
-    /// created implicitly on open.
+    /// Abrir um banco que não existe. Bancos permanentes nunca são criados
+    /// implicitamente ao abrir.
     Missing(PathBuf),
-    /// Creating a database over an existing file.
+    /// Criar um banco por cima de um arquivo existente.
     AlreadyExists(PathBuf),
-    /// The file is a database of another kind (or not one of ours at all).
-    /// `found` is `None` when it carries no OpenCAD Studio application id.
+    /// O arquivo é um banco de outro tipo (ou nem é um dos nossos).
+    /// `found` é `None` quando ele não carrega nenhum id de aplicação do OpenCAD.
     WrongKind {
         expected: DbKind,
         found: Option<DbKind>,
     },
-    /// The file is not a readable SQLite database, or a snapshot is malformed.
+    /// O arquivo não é um banco SQLite legível, ou um instantâneo está malformado.
     Corrupt(String),
-    /// The database was written by a newer schema than this build knows.
+    /// O banco foi gravado por um esquema mais novo do que esta compilação conhece.
     NewerSchema {
         kind: DbKind,
         found: u32,
         supported: u32,
     },
-    /// The derived index belongs to another project.
+    /// O índice derivado pertence a outro projeto.
     ProjectMismatch { expected: String, found: String },
-    /// A schema migration failed. The database was rolled back (and, when the
-    /// transaction alone could not guarantee that, restored from `backup`);
-    /// it is still at version `from`.
+    /// Uma migração de esquema falhou. O banco foi revertido (e, quando só a
+    /// transação não podia garantir isso, restaurado a partir de `backup`);
+    /// ele continua na versão `from`.
     Migration {
         kind: DbKind,
         from: u32,
@@ -48,26 +48,26 @@ pub enum StoreError {
         backup: Option<PathBuf>,
         restored_from_backup: bool,
     },
-    /// A migration broke its transaction and automatic restoration failed.
-    /// The permanent file may be missing/damaged; keep the verified backup
-    /// and require explicit recovery, never create an empty replacement.
+    /// Uma migração quebrou sua transação e a restauração automática falhou.
+    /// O arquivo permanente pode estar ausente/danificado; mantenha o backup
+    /// verificado e exija recuperação explícita, nunca crie um substituto vazio.
     Recovery {
         path: PathBuf,
         backup: PathBuf,
         message: String,
     },
-    /// A record named by an operation does not exist.
+    /// Um registro citado por uma operação não existe.
     NotFound { what: &'static str, key: String },
-    /// An operation would break an invariant (dangling reference, a
-    /// dependent record, a duplicate unique key). Nothing was written.
+    /// Uma operação quebraria um invariante (referência pendente, um registro
+    /// dependente, uma chave única duplicada). Nada foi gravado.
     Conflict(String),
-    /// An operation carries an invalid value. Nothing was written.
+    /// Uma operação carrega um valor inválido. Nada foi gravado.
     Invalid(String),
-    /// A text that should be a GUID is not one.
+    /// Um texto que deveria ser um GUID não é.
     InvalidGuid(String),
-    /// File-system failure around the database (backups, restores).
+    /// Falha do sistema de arquivos em torno do banco (backups, restaurações).
     Io(std::io::Error),
-    /// Any other backend failure.
+    /// Qualquer outra falha do backend.
     Backend(String),
 }
 

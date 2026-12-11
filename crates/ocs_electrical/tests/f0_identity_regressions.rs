@@ -8,9 +8,9 @@ fn slot(key: u64, record: Option<Record>) -> IdSlot {
 fn migration_reserves_every_guid_allocated_in_the_same_plan() {
     let a = Guid::from_random([1; 16]);
     let b = Guid::from_random([2; 16]);
-    // Model an entropy source returning the same candidate twice. The
-    // planner promises each object an identity of its own, including IDs
-    // assigned earlier in this very migration.
+    // Modela uma fonte de entropia que devolve o mesmo candidato duas vezes. O
+    // planejador promete a cada objeto uma identidade própria, incluindo IDs
+    // atribuídos antes nesta mesma migração.
     let mut candidates = [a, a, b].into_iter();
     let plan = assign_ids(&[slot(1, None), slot(2, None)], &mut || candidates.next().expect("third candidate is free"));
     assert_eq!(plan.len(), 2);

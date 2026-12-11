@@ -109,7 +109,7 @@ fn table_update_preserves_handles_width_position_styles_headers_and_row_identity
     table.set_cell_text(0, 0, "Número personalizado");
     table.rows[1].height = 17.0;
     table.rows[2].height = 23.0;
-    // Pin B ahead of A, preserving the formatting attached to each BOM key.
+    // Fixa B à frente de A, preservando a formatação ligada a cada chave da BOM.
     set_item_number(&mut session, &a, Some(12)).unwrap();
     set_item_number(&mut session, &b, Some(8)).unwrap();
     update(&mut session).unwrap();
@@ -135,9 +135,9 @@ fn unchanged_bom_preserves_the_entire_table_and_its_existing_picture() {
     let Some(EntityType::Table(table)) = session.document.get_entity_mut(handle) else {
         panic!()
     };
-    // An imported picture and authored row geometry must survive an update
-    // which changes no BOM values. Do not regenerate it using another style
-    // resolver merely because OCMUPDATE was requested.
+    // Uma imagem importada e a geometria de linha criada pelo autor precisam
+    // sobreviver a uma atualização que não muda nenhum valor da BOM. Não a
+    // regenere com outro resolvedor de estilo só porque OCMUPDATE foi pedido.
     table.block_record_handle = Some(Handle::new(242));
     table.block_name = "*T2".into();
     table.rows[0].height = 9.166666507720947;
@@ -147,7 +147,7 @@ fn unchanged_bom_preserves_the_entire_table_and_its_existing_picture() {
     update(&mut session).unwrap();
     assert_eq!(session.document.get_entity(handle), Some(&before));
 
-    // Equal values also remain untouched during an unrelated annotation edit.
+    // Valores iguais também ficam intocados durante uma edição de anotação não relacionada.
     create_balloon(&mut session, &occurrence, [0.; 3], [5., 5., 0.]).unwrap();
     update(&mut session).unwrap();
     assert_eq!(session.document.get_entity(handle), Some(&before));
@@ -185,9 +185,10 @@ fn changed_bom_invalidates_picture_but_preserves_authorial_table_styles_and_geom
     }
 }
 
-/// Measure the actual GPU glyph geometry of one ordinary text cell. Other
-/// cells are emptied only in this diagnostic clone, keeping the target's
-/// effective table/row/column/cell styles, wrapping width and position intact.
+/// Mede a geometria real de glifos na GPU de uma célula de texto comum. As
+/// outras células são esvaziadas só neste clone de diagnóstico, mantendo
+/// intactos os estilos efetivos de tabela/linha/coluna/célula do alvo, a
+/// largura de quebra e a posição.
 fn assert_table_cell_glyphs_fit(session: &Session, handle: Handle, row: usize, column: usize) {
     let Some(EntityType::Table(table)) = session.document.get_entity(handle) else {
         panic!()
@@ -248,9 +249,9 @@ fn assert_table_cell_glyphs_fit(session: &Session, handle: Handle, row: usize, c
             && high[1] <= top + epsilon,
         "cell ({row},{column}) {label:?} overflows: glyphs={low:?}..{high:?}, cell=[{left},{bottom},{right},{top}]"
     );
-    // The fitter uses line height plus the same effective top/bottom margins
-    // as layout. This is distinct from the atlas quad's measured clearance:
-    // its transparent padding is not an ink contour or a drawing margin.
+    // O ajustador usa a altura da linha mais as mesmas margens efetivas
+    // superior/inferior do layout. Isso é diferente da folga medida do quad
+    // do atlas: sua margem interna transparente (padding) não é contorno de tinta nem margem de desenho.
     let before = table.clone();
     let needed = ocs_model::entities::table::minimum_row_heights(table, &session.document);
     assert_eq!(table, &before);
@@ -319,8 +320,8 @@ fn new_row_height_growth_invalidates_picture_when_projection_values_are_identica
     state.parts_lists[0].rows.clear();
     store_document(&mut session.document, &state).unwrap();
 
-    // A stale empty snapshot can mark the row as new even when the current
-    // values and default formatting are already exactly the projection.
+    // Um instantâneo vazio desatualizado pode marcar a linha como nova mesmo
+    // quando os valores atuais e a formatação padrão já são exatamente a projeção.
     let mut projected = before.clone();
     let fresh = write_table(&mut projected, &state.try_bom().unwrap(), &[]).fresh;
     assert_eq!(fresh, vec![1]);
@@ -691,7 +692,7 @@ fn missing_or_invalid_balloon_components_are_located_without_changing_bom() {
             .iter()
             .any(|d| d.code == "MEC_ORPHAN_REFERENCE" && d.handles.contains(&text)));
     }
-    // Restore the valid composite for the detached-leader case.
+    // Restaura o composto válido para o caso da linha de chamada desconectada.
     session.document = valid_composite;
     let leader = refs[1];
     let Some(EntityType::Leader(detached)) = session.document.get_entity_mut(leader) else {
@@ -822,8 +823,8 @@ fn mechanical_placement_is_staged_and_late_refusal_keeps_live_document_and_recor
     assert_eq!(s.layer_table_dirty, dirty);
     assert!(recorder.take_before_images().is_empty());
     s.document.end_entity_change_recording();
-    // The unsupported TABLE did not change; update is a real no-op and must not
-    // be refused or create a derived NOD record.
+    // A TABLE sem suporte não mudou; a atualização é uma não operação real e
+    // não pode ser recusada nem criar um registro NOD derivado.
     update(&mut s).unwrap();
     assert_eq!(s.document, saved);
 }
@@ -976,9 +977,9 @@ fn mechanical_literal_description_without_eligible_cache_keeps_public_number_edi
         props.description = "A{B}".into();
         let id = reference_part(&mut s, &[handle], props).unwrap();
         let table = create_parts_list(&mut s, [0.; 3]).unwrap();
-        // An optional derived cache may be absent in documents created before
-        // this schema. This fixture removes only our KNOWN empty registration;
-        // it does not discard an unknown schema or mechanical STATE.
+        // Um cache derivado opcional pode estar ausente em documentos criados
+        // antes deste esquema. Esta fixture remove só nosso registro vazio
+        // CONHECIDO; ela não descarta um esquema desconhecido nem o STATE mecânico.
         if absent {
             s.document
                 .remove_subdictionary("OCS_TABLE_DERIVED_PLACEMENT");
@@ -1069,7 +1070,7 @@ fn captured_update_repairs_genuine_fixture_preserving_state_chunks_and_second_no
 #[test]
 fn captured_update_not_applicable_future_is_pure_and_late_integrity_error_aborts_all() {
     let mut session=captured_test_fixture();let m=model(&session);
-    // Future payload is optional/not applicable while the TABLE/domain is unchanged.
+    // Um payload futuro é opcional/não aplicável enquanto a TABLE/domínio não muda.
     for list in &m.parts_lists {
         let h=Handle::new(list.entity_id);
         let dict=session.document.get_subdictionary("OCS_TABLE_DERIVED_PLACEMENT").unwrap();
@@ -1083,8 +1084,8 @@ fn captured_update_not_applicable_future_is_pure_and_late_integrity_error_aborts
     session.layer_table_dirty=false;let exact=session.document.clone();let rec=session.document.begin_entity_change_recording();
     let report=update_captured(&mut session).unwrap();session.document.end_entity_change_recording();
     assert_eq!(report.not_applicable.len(),2);assert!(report.rebuilt.is_empty());assert_eq!(session.document,exact);assert!(!session.layer_table_dirty);assert!(rec.take_before_images().is_empty());
-    // First list can genuinely repair; edited member on the second must abort
-    // the entire candidate, not publish first-list handles/proof/STATE.
+    // A primeira lista pode de fato reparar; um membro editado na segunda deve
+    // abortar o candidato inteiro, sem publicar identificadores/prova/STATE da primeira lista.
     let mut session=captured_test_fixture();let m=model(&session);let h=Handle::new(m.parts_lists[1].entity_id);
     let Some(EntityType::Table(t))=session.document.get_entity(h) else {panic!()};
     let b=session.document.block_records.get(&t.block_name).unwrap();
@@ -1127,8 +1128,8 @@ fn captured_update_late_corrupt_payload_aborts_real_first_repair_before_publicat
         assert_eq!(m.parts_lists.len(),2);
         let first=Handle::new(m.parts_lists[0].entity_id);
         let second=Handle::new(m.parts_lists[1].entity_id);
-        // Prove the first real old-source target can repair before testing a
-        // later failure. This unpublished control never touches live state.
+        // Prova que o primeiro alvo real de origem antiga pode reparar antes de
+        // testar uma falha posterior. Este controle não publicado nunca toca o estado ativo.
         let mut control=session.document.clone();
         let preserve=matches!(control.get_entity(first),Some(EntityType::Table(t)) if t.block_record_handle.is_none());
         assert_eq!(ocs_model::entities::table::picture::refresh_table_picture_in_candidate(
@@ -1150,7 +1151,7 @@ fn captured_update_late_corrupt_payload_aborts_real_first_repair_before_publicat
         }
         r.entries.truncate(1);
         r.entries.push(XRecordEntry::string(1,if corruption=="invalid_json" {"{invalid known payload".into()} else {serde_json::to_string(&value).unwrap()}));
-        // Routine stays false/read-only for both unsupported and corrupt data.
+        // A rotina fica false/somente leitura tanto para dados sem suporte quanto corrompidos.
         let before_routine=session.document.clone();
         assert!(!ocs_model::entities::table::picture::refresh_table_picture(&mut session.document,second,false));
         assert_eq!(session.document,before_routine);

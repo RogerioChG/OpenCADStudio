@@ -1,5 +1,5 @@
-//! Bounded, derived placement in NOD. Never TABLE authoring or mechanical STATE.
-//! Register only on the Session candidate before publication.
+//! Posicionamento derivado e limitado no NOD. Nunca autoria de TABLE nem STATE mecânico.
+//! Registrar só no candidato da Session antes da publicação.
 use document::entities::table::CellType;
 use document::entities::{AttachmentPoint, Table};
 use document::objects::{ObjectType, XRecord, XRecordEntry, XRecordValue};
@@ -47,7 +47,7 @@ struct PictureProof {
     layout: String,
     members: String,
     shape: String,
-    // Resource-independent generation inputs; never infer these from native None.
+    // Entradas de geração independentes de recurso; nunca inferi-las a partir de None nativo.
     recipe: String,
     block: String,
 }
@@ -116,8 +116,8 @@ fn unique(
     }
     Ok(first)
 }
-// Private typed classification keeps unsupported envelopes distinct from
-// provenance, JSON and known-schema integrity failures throughout capture.
+// A classificação tipada privada mantém envelopes não suportados distintos de
+// falhas de procedência, de JSON e de integridade de esquema conhecido em toda a captura.
 enum PlacementRecord {
     Absent,
     Known(Handle, Payload),
@@ -165,8 +165,8 @@ fn read_record(
     }
     let value: Value =
         serde_json::from_str(&text).map_err(|_| error(source, "invalid placement JSON"))?;
-    // Classify only a bounded, valid envelope as an unsupported version.
-    // Known corruption never becomes optional NotApplicable for batch repair.
+    // Classifica como versão não suportada só um envelope limitado e válido.
+    // Corrupção conhecida nunca vira NotApplicable opcional para reparo em lote.
     let version = value.get("schema_version").and_then(Value::as_u64)
         .and_then(|v| u32::try_from(v).ok()).filter(|v| *v != 0)
         .ok_or_else(|| error(source, "invalid placement schema version"))?;
@@ -205,8 +205,8 @@ fn record(doc: &Document, source: Handle) -> Result<Option<(Handle, Payload)>, T
         PlacementRecord::Unsupported { version } => Err(error(source, &format!("unsupported placement schema {version}, payload retained"))),
     }
 }
-// Absolute origin is deliberately outside local layout dependencies. It is
-// applied by the TABLE/INSERT frame, so coherent XYZ translation reuses proof.
+// A origem absoluta fica deliberadamente fora das dependências locais de layout. Ela é
+// aplicada pelo quadro TABLE/INSERT, então uma translação XYZ coerente reaproveita a prova.
 pub(super) struct Context {
     common: String,
     fonts: BTreeMap<(String, String), Option<String>>,
@@ -270,9 +270,9 @@ impl Context {
                 false,
             )
             .and_then(|h| doc.text_styles.iter().find(|s| s.handle == h));
-            // Native generation resolves the style identity/name, while font,
-            // width factor, oblique and glyphs are read live by the renderer.
-            // Keep the former in the recipe, and the latter in the effect proof.
+            // A geração nativa resolve a identidade/nome do estilo, enquanto fonte,
+            // fator de largura, ângulo de inclinação e glifos são lidos ao vivo pelo renderizador.
+            // Mantenha os primeiros na receita e os últimos na prova de efeito.
             if !effects {
                 resources.push(json!({"style":ts.map(|s| (s.handle, &s.name))}));
                 continue;
@@ -287,10 +287,10 @@ impl Context {
         }
         let mut logical=serde_json::to_value(self.prepared.as_ref()?.cell(row,col)?).ok()?;
         let obj = logical.as_object_mut()?;
-        // These fields are export caches, not authoring. Their selected anchor
-        // is captured separately below through the guarded resolver. Once an
-        // anchor is registered it is the selected derived placement, bound to
-        // the logical layout and to the payload checksum, not to Save's caches.
+        // Estes campos são caches de exportação, não autoria. A âncora selecionada
+        // deles é capturada à parte, abaixo, pelo resolvedor protegido. Depois que uma
+        // âncora é registrada, ela é o posicionamento derivado selecionado, vinculado ao
+        // layout lógico e ao checksum do payload, não aos caches do Save.
         for key in [
             "geometry",
             "geometries",
@@ -306,8 +306,8 @@ impl Context {
         for content in obj.get_mut("contents")?.as_array_mut()? {
             content.as_object_mut()?.remove("geometry");
         }
-        // IDs are references. The selected format/grid/margins are resolved
-        // below instead of hashing the codec's role-ID spelling.
+        // IDs são referências. O formato/grade/margens selecionados são resolvidos
+        // abaixo, em vez de fazer hash da grafia de role-ID do codec.
         obj.remove("style_id");
         digest(&json!({"context":self.common,"row_height":t.rows[row].height,"cell":logical,
             "resolved":super::effective::row_image(t,doc,row,col),"resources":resources}))
@@ -355,9 +355,9 @@ impl Context {
                 false,
             )
             .and_then(|h| doc.text_styles.iter().find(|s| s.handle == h));
-            // Native generation resolves the style identity/name, while font,
-            // width factor, oblique and glyphs are read live by the renderer.
-            // Keep the former in the recipe, and the latter in the effect proof.
+            // A geração nativa resolve a identidade/nome do estilo, enquanto fonte,
+            // fator de largura, ângulo de inclinação e glifos são lidos ao vivo pelo renderizador.
+            // Mantenha os primeiros na receita e os últimos na prova de efeito.
             if !effects {
                 resources.push(json!({"style":ts.map(|s| (s.handle, &s.name))}));
                 continue;
@@ -372,10 +372,10 @@ impl Context {
         }
         let mut logical = serde_json::to_value(cell).ok()?;
         let obj = logical.as_object_mut()?;
-        // These fields are export caches, not authoring. Their selected anchor
-        // is captured separately below through the guarded resolver. Once an
-        // anchor is registered it is the selected derived placement, bound to
-        // the logical layout and to the payload checksum, not to Save's caches.
+        // Estes campos são caches de exportação, não autoria. A âncora selecionada
+        // deles é capturada à parte, abaixo, pelo resolvedor protegido. Depois que uma
+        // âncora é registrada, ela é o posicionamento derivado selecionado, vinculado ao
+        // layout lógico e ao checksum do payload, não aos caches do Save.
         for key in [
             "geometry",
             "geometries",
@@ -505,8 +505,8 @@ pub fn preserved_cell_anchor(
 
 fn common_image(doc: &Document, e: &EntityType, source: Handle, resources: bool, canonical: bool) -> Option<Value> {
     let c = e.common();
-    // The generated block owns its members. Unknown attached author data is
-    // outside this proof and cannot be silently replaced on the next update.
+    // O bloco gerado é dono dos seus membros. Dados de autor anexados desconhecidos ficam
+    // fora desta prova e não podem ser substituídos silenciosamente na próxima atualização.
     if !c.reactors.is_empty()
         || c.xdictionary_handle.is_some()
         || c.graphic_data.is_some()
@@ -550,8 +550,8 @@ fn common_image(doc: &Document, e: &EntityType, source: Handle, resources: bool,
     }
     let mut image = serde_json::to_value(c).ok()?;
     let map = image.as_object_mut()?;
-    // References None/Some are represented by the same resolved table record;
-    // entity_mode None/owned0 is represented by verified owner/membership.
+    // As referências None/Some são representadas pelo mesmo registro de tabela resolvido;
+    // entity_mode None/owned0 é representado por dono/pertencimento verificados.
     for key in [
         "raw_record",
         "extended_data",
@@ -634,8 +634,8 @@ fn member_image(
             if t.is_annotative {
                 return None;
             }
-            // This shared Model resolver retains a supplied effective axis and
-            // synthesizes the identical axis for None. Never drop orientation.
+            // Este resolvedor compartilhado do Model mantém um eixo efetivo fornecido e
+            // sintetiza o eixo idêntico para None. Nunca descarte a orientação.
             let axis = crate::entities::annotative::mtext_context_for(t).x_axis_dir;
             let layout = crate::entities::mtext::layout_of(t, doc, false);
             let mut strokes = Vec::new();
@@ -665,9 +665,9 @@ pub(super) fn picture_record<'a>(doc: &'a Document, t: &Table) -> Option<&'a doc
     let named = (!t.block_name.is_empty())
         .then(|| crate::entities::block_ref::block_record_by_name(doc, &t.block_name)).flatten();
     if let Some(handle) = t.block_record_handle {
-        // The actual TABLE renderer/reader binds active pictures by handle;
-        // DWG may omit the redundant name. Neither a supplied conflicting
-        // name nor an absent/ambiguous handle can authenticate another block.
+        // O renderizador/leitor real de TABLE vincula as imagens ativas pelo identificador;
+        // o DWG pode omitir o nome redundante. Nem um nome conflitante fornecido
+        // nem um identificador ausente/ambíguo podem autenticar outro bloco.
         let mut records = doc.block_records.iter().filter(|b| b.handle == handle);
         let block = records.next()?;
         if records.next().is_some() || (!t.block_name.is_empty() && named.is_none_or(|b| b.handle != handle)) {
@@ -685,12 +685,13 @@ fn block_image(block: &document::tables::BlockRecord) -> Option<String> {
         "xref":block.xref_path,"description":block.description,"preview":block.preview_data,"base":block.base_point}),
     )
 }
-// The recipe covers every authoring input used by prepared_source/native plan:
-// common grid/TableStyle/base/legacy/merge/break/orientation, all local logical
-// cell/content fields, row styles/heights and resolved text style identity/name.
-// Output caches are projected exactly as in cell(); absolute origin is a frame
-// translation. Selected anchors remain explicit generation inputs. No font
-// effect is removed from proof_for's independent layout/members fingerprints.
+// A receita cobre toda entrada de autoria usada por prepared_source/plano nativo:
+// grade comum/TableStyle/base/legado/mesclagem/quebra/orientação, todos os campos
+// locais lógicos de célula/conteúdo, estilos/alturas de linha e identidade/nome do
+// estilo de texto resolvido. Os caches de saída são projetados exatamente como em cell();
+// a origem absoluta é uma translação do quadro. As âncoras selecionadas continuam entradas
+// explícitas de geração. Nenhum efeito de fonte é removido das impressões digitais
+// independentes de layout/membros de proof_for.
 fn recipe_for(ctx: &mut Context, doc: &Document, t: &Table, p: &Payload) -> Option<String> {
     if p.schema_version==LEGACY_VERSION && !ctx.legacy {
         return recipe_for(&mut Context::legacy_new(doc,t)?,doc,t,p);
@@ -720,7 +721,7 @@ fn proof_for(ctx: &mut Context, doc: &Document, t: &Table, p: &Payload) -> Optio
             logical.update(ctx.cell(doc, t, row, col)?.as_bytes());
         }
     }
-    // Registered local anchors are actual layout inputs, not ignored caches.
+    // Âncoras locais registradas são entradas reais de layout, não caches ignorados.
     logical.update(
         serde_json::to_vec(
             &placements(ctx, doc, t, p)
@@ -893,8 +894,8 @@ fn empty(source: Handle) -> Payload {
         checksum: String::new(),
     }
 }
-/// Explicit opt-in only in a staged mechanical creation/copy. This is not a
-/// role/STATE authority and places no plain-text/grid restriction on the table.
+/// Só adesão explícita numa criação/cópia mecânica em preparação. Isto não é uma
+/// autoridade de papel/STATE e não impõe restrição de texto simples/grade à tabela.
 pub fn register_table_placement_target(
     doc: &mut Document,
     h: Handle,
@@ -974,9 +975,9 @@ pub fn stage_table_placement(
             }
         }
     }
-    // Cache limitations constrain preservation ONLY when it is applicable.
-    // A normal A{B}/large/rotated/merged table with no selected anchor keeps
-    // its pre-existing public behavior; unknown records were still rejected.
+    // As limitações de cache restringem a preservação SÓ quando ela se aplica.
+    // Uma tabela normal A{B}/grande/rotacionada/mesclada sem âncora selecionada mantém
+    // seu comportamento público anterior; registros desconhecidos continuavam rejeitados.
     if eligible.len() > MAX_CELLS {
         return Err(error(h, "too many eligible preserved anchors"));
     }
@@ -1029,8 +1030,8 @@ pub fn stage_table_placement(
     p.schema_version = VERSION;
     p.anchors = anchors;
     p.picture = None;
-    // Reserve constant space for the compact complete picture proof. It has
-    // aggregate hashes, not a per-member array whose size limits the command.
+    // Reserva espaço constante para a prova compacta e completa da imagem. Ela tem
+    // hashes agregados, não um vetor por membro cujo tamanho limitaria o comando.
     if serde_json::to_vec(&p)
         .map_err(|_| error(h, "payload failed"))?
         .len()
@@ -1108,8 +1109,8 @@ pub(super) fn apply_registered(doc: &mut Document, h: Handle, context: Option<&m
     }
 }
 
-/// Narrow compatibility discriminator. A current or resource-stale owned
-/// picture with the same authoring recipe is never a routine writer target.
+/// Discriminador estreito de compatibilidade. Uma imagem própria atual ou com recurso
+/// desatualizado e com a mesma receita de autoria nunca é alvo rotineiro do gravador.
 pub(super) enum CaptureState {
     Unregistered,
     Fresh,
@@ -1136,17 +1137,17 @@ pub(super) fn capture_state(
     Ok(CaptureState::Known {
         same_recipe: recipe_for(ctx,doc,t,&p).as_deref()==Some(proof.recipe.as_str()),
         current: projected.as_ref()==Some(proof),
-        // This projection depends on the existing members and their resources,
-        // independently of TABLE authoring/anchor eligibility. Thus a font
-        // change cannot masquerade as new authoring when anchors become stale.
+        // Esta projeção depende dos membros existentes e dos seus recursos,
+        // independentemente da elegibilidade de autoria/âncora da TABLE. Assim, uma
+        // troca de fonte não pode se passar por nova autoria quando as âncoras ficam desatualizadas.
         member_effects_current: projected.as_ref().is_some_and(|p|p.members==proof.members),
     })
 }
 
-/// Re-attest effects only when a previous complete proof still owns the exact
-/// ordered raw picture and generation recipe. Native key equality alone is not
-/// evidence: its comparison omits attributes and sorts/filters members.
-/// Unknown/no prior proof, foreign ownership or any raw mutation stays stale.
+/// Reatesta os efeitos só quando uma prova completa anterior ainda é dona exatamente da
+/// imagem bruta ordenada e da receita de geração. Igualdade da chave nativa sozinha não é
+/// evidência: sua comparação omite atributos e ordena/filtra membros.
+/// Prova anterior desconhecida/ausente, posse alheia ou qualquer mutação bruta continua desatualizada.
 pub(super) fn renew_unchanged_picture_proof(
     doc: &mut Document, h: Handle, context: Option<&mut Context>,
 ) -> bool {
@@ -1161,9 +1162,9 @@ pub(super) fn renew_unchanged_picture_proof(
     stamp_picture_proof(doc, h, Some(ctx))
 }
 
-/// The new proof is only for staged mechanical opt-in records. Generic TABLE
-/// generation keeps the pre-existing GENERATED_TEXT_APP behavior unchanged.
-/// This write is persistent and must finish inside the generation snapshot.
+/// A nova prova é só para registros mecânicos com adesão em preparação. A geração
+/// genérica de TABLE mantém inalterado o comportamento anterior de GENERATED_TEXT_APP.
+/// Esta gravação é persistente e precisa terminar dentro do instantâneo da geração.
 pub(super) fn stamp_picture_proof(doc: &mut Document, h: Handle, context: Option<&mut Context>) -> bool {
     let Some(ctx) = context else {
         return false;
@@ -1181,8 +1182,8 @@ pub(super) fn stamp_picture_proof(doc: &mut Document, h: Handle, context: Option
         return false;
     }
     p.picture = Some(proof);
-    // Staging reserved space and validated the known record before publication.
-    // Unknown/future data is never interpreted or replaced by this writer.
+    // A preparação reservou espaço e validou o registro conhecido antes da publicação.
+    // Dados desconhecidos/futuros nunca são interpretados nem substituídos por este gravador.
     match write_payload(doc, p) {
         Ok(()) => true,
         Err(error) => { log::warn!("{error}"); false }
@@ -1219,8 +1220,8 @@ fn picture_text_handles(doc: &Document, t: &Table) -> Vec<Handle> {
 #[cfg(test)]
 mod tests;
 
-// Test-only observation of the exact values passed to digest. This does not
-// change projection, validation, persistence or any digest bytes.
+// Observação, só para testes, dos valores exatos passados ao digest. Isto não
+// altera projeção, validação, persistência nem nenhum byte do digest.
 #[cfg(any(test, feature = "test-hooks"))]
 std::thread_local! {
     static PROJECTION_INPUTS: std::cell::RefCell<Option<Vec<Value>>> = const { std::cell::RefCell::new(None) };
@@ -1260,8 +1261,8 @@ pub fn table_placement_diagnostic(doc: &Document, h: Handle) -> Value {
 pub(super) fn uses_legacy_projection(doc:&Document,h:Handle)->bool {
     matches!(read_record(doc,h),Ok(PlacementRecord::Known(_,p)) if p.schema_version==LEGACY_VERSION)
 }
-// Includes nested foreign data in otherwise-known scalar structs (Vector3
-// derives do not deny extra fields). No value/float spelling comparison.
+// Inclui dados estrangeiros aninhados em structs escalares de resto conhecidas (os derives
+// de Vector3 não recusam campos extras). Sem comparação de valor/grafia de float.
 fn uninterpreted_payload_field(input:&Value,typed:&Value)->bool {
     match (input,typed) {
         (Value::Object(a),Value::Object(b))=>a.iter().any(|(k,v)|b.get(k).is_none_or(|known|uninterpreted_payload_field(v,known))),
@@ -1270,8 +1271,8 @@ fn uninterpreted_payload_field(input:&Value,typed:&Value)->bool {
         _=>false,
     }
 }
-/// The caller already owns an unpublished candidate/full structural capture.
-/// A3 is never interpreted as4: its exact old proof must validate first.
+/// O chamador já é dono de um candidato não publicado/captura estrutural completa.
+/// A projeção 3 nunca é interpretada como a 4: sua prova antiga exata precisa ser validada antes.
 pub(super) fn migrate_projection_in_candidate(doc:&mut Document,h:Handle)->Result<bool,TablePlacementError> {
     let mut p=match read_record(doc,h)? {
         PlacementRecord::Known(_,p)=>p,

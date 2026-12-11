@@ -232,10 +232,10 @@ fn physical_osmode_zero_and_nonzero_codec_and_adoption_observation() {
             if stored!=0 {
                 assert_eq!(runtime_after,stored,"nonzero file state must be adopted");
             }
-            // Zero is physically present above. The existing adoption source
-            // deliberately keeps app defaults for every header zero. Record
-            // that disagreement without approving it or silently imposing a
-            // new policy. A green codec control is not zero-adoption acceptance.
+            // O zero está fisicamente presente acima. A fonte de adoção existente
+            // mantém de propósito os padrões do app para todo zero do cabeçalho. Registra
+            // essa divergência sem aprová-la nem impor em silêncio uma
+            // nova política. Um controle de codec verde não é aceitação da adoção de zeros.
         }
     }
 }

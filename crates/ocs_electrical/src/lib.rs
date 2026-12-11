@@ -1,13 +1,13 @@
-//! The engine behind OpenCAD Studio's **Electrical** ribbon tab: control
-//! schematics in the manner of AutoCAD Electrical — ladders with line
-//! references, a symbol library of blocks with attributes, component tags,
-//! wires and wire numbers, parent/child cross-references, reports and the
-//! electrical audit.
+//! O motor por trás da guia **Elétrica** da faixa de opções do OpenCAD:
+//! esquemas de comando à maneira do AutoCAD Electrical — escadas com
+//! referências de linha, uma biblioteca de símbolos de blocos com atributos,
+//! tags de componentes, fios e números de fio, referências cruzadas pai/filho,
+//! relatórios e a auditoria elétrica.
 //!
-//! The crate knows nothing of the drawing codec or the UI: the application
-//! reads the drawing into a [`model::Schematic`], asks the engine, and writes
-//! the answer back as entities. That keeps every rule here testable with a
-//! plain `cargo test -p ocs_electrical`.
+//! O crate não sabe nada do codec de desenho nem da interface: a aplicação lê
+//! o desenho para um [`model::Schematic`], consulta o motor e grava a resposta
+//! de volta como entidades. Isso mantém toda regra daqui testável com um
+//! simples `cargo test -p ocs_electrical`.
 
 pub mod audit;
 pub mod connectivity;
@@ -23,9 +23,9 @@ pub mod symbols;
 pub mod tags;
 pub mod xref;
 
-/// Layer names, as AutoCAD Electrical's defaults.
+/// Nomes de camada, como os padrões do AutoCAD Electrical.
 pub mod layers {
-    /// Wires are lines on this layer (and any layer the wire types add).
+    /// Fios são linhas nesta camada (e em qualquer camada que os tipos de fio acrescentem).
     pub const WIRES: &str = "WIRES";
     pub const LADDER: &str = "LADDER";
     pub const LINE_REF: &str = "LINEREF";
@@ -39,8 +39,8 @@ pub mod layers {
     pub const REPORTS: &str = "REPORTS";
 }
 
-/// AutoCAD-style wildcard match, case-insensitive: `*` any run, `?` one
-/// character, `#` a digit, `@` a letter.
+/// Comparação com curingas no estilo do AutoCAD, sem diferenciar maiúsculas:
+/// `*` qualquer sequência, `?` um caractere, `#` um dígito, `@` uma letra.
 pub fn wildcard(pattern: &str, text: &str) -> bool {
     fn go(p: &[char], t: &[char]) -> bool {
         match p.first() {

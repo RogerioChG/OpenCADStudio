@@ -1,5 +1,5 @@
-//! Source verification for the derived index. The baseline belongs to the
-//! active host session: opening a session invalidates the on-disk index.
+//! Verificação das origens do índice derivado. A linha de base pertence à
+//! sessão ativa do hospedeiro: abrir uma sessão invalida o índice em disco.
 use super::*;
 
 pub(super) async fn key(session:&Session)->Result<String,String>{

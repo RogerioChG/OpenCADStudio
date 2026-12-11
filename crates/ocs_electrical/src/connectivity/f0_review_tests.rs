@@ -1,4 +1,4 @@
-//! Independent review regressions. Keep the pairwise oracle unchanged.
+//! Regressões da revisão independente. Mantenha o oráculo par a par inalterado.
 use super::*;
 use crate::geom::p;
 
@@ -24,8 +24,8 @@ fn conflicting_batch_entries_obey_delta_apply_order() {
     });
     for step in 0..48 {
         let x = (step % 3) as f64 * 10.0;
-        // Removal followed by modification/addition revives the key;
-        // last addition wins, including rail changes and zero length.
+        // Remoção seguida de modificação/adição revive a chave;
+        // a última adição vence, incluindo mudanças de trilho e comprimento zero.
         let d = Delta {
             wires_removed: vec![1, 1, 999],
             wires_modified: vec![wire(1, p(100.0, 0.0), p(110.0, 0.0), true)],
@@ -83,9 +83,9 @@ fn tolerance_and_overflow_queries_match_the_pairwise_oracle() {
     }
 }
 
-/// Repeated bridge removal/rejoin, with a 2,000-wire connected sheet.
-/// The timer includes the delta AND all materialized networks/pins; oracle
-/// construction stays outside the timed interval.
+/// Remoção/reconexão repetida da ponte, com uma folha conectada de 2.000 fios.
+/// O cronômetro inclui o delta E todas as redes/pinos materializados; a
+/// construção do oráculo fica fora do intervalo cronometrado.
 #[test]
 #[ignore]
 fn connected_sheet_bench() {

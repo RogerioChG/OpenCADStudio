@@ -1,10 +1,11 @@
-//! The drawing as the electrical engine sees it, and back.
+//! O desenho do jeito que o motor elétrico o vê, e o caminho de volta.
 //!
-//! Reading follows AutoCAD Electrical's conventions so its drawings work
-//! here too: settings from the `WD_M` block's attributes, components from
-//! block references carrying `TAG1`/`TAG2` with `X?TERMnn` connection
-//! points, wires from lines on the wire layers, wire numbers from `WD_WN*`
-//! blocks. Ladders carry an `OCS_ELECTRICAL` XDATA record.
+//! A leitura segue as convenções do AutoCAD Electrical, para que os desenhos
+//! dele também funcionem aqui: configurações a partir dos atributos do bloco
+//! `WD_M`, componentes a partir de referências de bloco com `TAG1`/`TAG2` e
+//! pontos de conexão `X?TERMnn`, fios a partir de linhas nas camadas de fio,
+//! números de fio a partir dos blocos `WD_WN*`. As escadas carregam um
+//! registro XDATA `OCS_ELECTRICAL`.
 
 use std::collections::HashMap;
 
@@ -21,13 +22,13 @@ use el::record::{Record, APP};
 use el::settings::Settings;
 use el::symbols::{AttrDef, Oriented};
 
-/// Block names of the annotations.
+/// Nomes de bloco das anotações.
 pub(super) const WD_M: &str = "WD_M";
 pub(super) const WIRENO_H: &str = "WD_WNH";
 pub(super) const WIRENO_V: &str = "WD_WNV";
 pub(super) const DOT: &str = "WDDOT";
 
-/// The category layers, with their colour (ACI).
+/// As camadas das categorias, com sua cor (ACI).
 pub(super) const LAYERS: &[(&str, i16)] = &[
     ("WIRES", 7),
     ("LADDER", 7),
@@ -43,7 +44,7 @@ pub(super) const LAYERS: &[(&str, i16)] = &[
     ("REPORTS", 7),
 ];
 
-/// A wire number block in the drawing.
+/// Um bloco de número de fio no desenho.
 #[derive(Debug, Clone)]
 pub(super) struct WireNumberRef {
     pub handle: Handle,
@@ -52,18 +53,18 @@ pub(super) struct WireNumberRef {
     pub fixed: bool,
 }
 
-/// What a read of the drawing found.
+/// O que uma leitura do desenho encontrou.
 #[derive(Debug, Default)]
 pub(super) struct Snapshot {
     pub schematic: Schematic,
-    /// Every entity of each ladder, by ladder id.
+    /// Todas as entidades de cada escada, por id da escada.
     pub ladder_parts: HashMap<String, Vec<Handle>>,
-    /// The ladders' short names (`L1`): their `NAME`, or a legacy local id.
+    /// Os nomes curtos das escadas (`L1`): seu `NAME`, ou um id local legado.
     pub ladder_ids: Vec<String>,
     pub wire_numbers: Vec<WireNumberRef>,
     pub dots: Vec<(Handle, P2)>,
     pub settings_insert: Option<Handle>,
-    /// Component handle → whether its tag is fixed (`TAG1F`).
+    /// Identificador do componente → se sua tag é fixa (`TAG1F`).
     pub fixed_tags: HashMap<u64, bool>,
 }
 
@@ -71,7 +72,7 @@ fn pt(v: &Vector3) -> P2 {
     p(v.x, v.y)
 }
 
-/// The electrical record an entity carries.
+/// O registro elétrico que uma entidade carrega.
 pub(super) fn record_of(e: &EntityType) -> Option<Record> {
     let rec = e.common().extended_data.get_record(APP)?;
     let strings: Vec<&str> = rec
@@ -93,13 +94,13 @@ pub(super) fn set_record(e: &mut EntityType, r: &Record) {
     e.common_mut().extended_data.upsert_record(rec);
 }
 
-/// Upper-cased attribute tag → (value, position) of an insert.
+/// Etiqueta de atributo em maiúsculas → (valor, posição) de uma inserção.
 pub(super) fn attributes(ins: &Insert) -> Vec<(String, String, P2)> {
     ins.attributes
         .iter()
         .map(|a| {
-            // An aligned attribute sits at its alignment point (connection
-            // points of blocks saved centre-aligned included).
+            // Um atributo alinhado fica no seu ponto de alinhamento (incluindo
+            // pontos de conexão de blocos salvos com alinhamento centralizado).
             let at = if a.horizontal_alignment == document::entities::HorizontalAlignment::Left { &a.insertion_point } else { &a.alignment_point };
             (a.tag.to_ascii_uppercase(), a.value.clone(), pt(at))
         })
@@ -116,11 +117,11 @@ fn connection_index(tag: &str) -> Option<&str> {
     (b.len() >= 7 && b[0] == b'X' && b[1].is_ascii_digit() && &tag[2..6] == "TERM").then(|| &tag[6..])
 }
 
-/// Read the drawing.
+/// Lê o desenho.
 pub(super) fn read(doc: &document::Document) -> Snapshot {
     let mut snap = Snapshot::default();
     let mut settings = Settings::default();
-    // Settings first: the wire layers decide what a line is.
+    // Configurações primeiro: as camadas de fio decidem o que é uma linha.
     for e in doc.entities() {
         if let EntityType::Insert(ins) = e {
             if ins.block_name.eq_ignore_ascii_case(WD_M) {
@@ -180,8 +181,8 @@ pub(super) fn read(doc: &document::Document) -> Snapshot {
             _ => {}
         }
     }
-    // One ladder per record and place: a COPY repeats the record unchanged
-    // and only moves the geometry, so a copy is told by its displacement.
+    // Uma escada por registro e posição: um COPY repete o registro sem mudança
+    // e só move a geometria, então uma cópia se reconhece pelo seu deslocamento.
     locate_ladder_parts(&mut ladder_found);
     let mut ladders: Vec<(Option<String>, (i64, i64), el::ladder::Ladder)> = Vec::new();
     for part in &ladder_found {
@@ -197,8 +198,8 @@ pub(super) fn read(doc: &document::Document) -> Snapshot {
     snap.ladder_ids = ladders.iter().filter_map(|(name, _, _)| name.clone()).collect();
     snap.schematic.ladders = ladders.into_iter().map(|(_, _, l)| l).collect();
     snap.schematic.settings = settings;
-    // A fixed wire number pins its wire's network; an unpinned one is the
-    // number the network carries until it is renumbered.
+    // Um número de fio fixo prende a rede do seu fio; um não fixo é o
+    // número que a rede carrega até ser renumerada.
     for n in &snap.wire_numbers {
         if let Some(w) = snap.schematic.wire_near(n.at, el::model::TOL * 10.0) {
             let wire = &mut snap.schematic.wires[w];
@@ -209,22 +210,22 @@ pub(super) fn read(doc: &document::Document) -> Snapshot {
             }
         }
     }
-    // Signal arrows carry networks from a source to its destinations.
+    // As setas de sinal levam redes de uma origem até seus destinos.
     super::signals::augment(doc, &mut snap);
     snap
 }
 
-/// One entity carrying a ladder record.
+/// Uma entidade que carrega um registro de escada.
 #[derive(Debug, Clone)]
 pub(super) struct LadderPartRef {
     pub handle: Handle,
     pub record: Record,
-    /// The entity as a primitive (a rail line or a reference text).
+    /// A entidade como primitiva (uma linha de trilho ou um texto de referência).
     pub prim: Option<Prim>,
-    /// Which ladder it is part of (see [`el::ladder::Ladder::locate_parts`]):
-    /// how far it sits from where its record places the ladder (non-zero
-    /// on the parts of a copy) and the instance. `None` when nothing of
-    /// the ladder fits it.
+    /// De qual escada ela faz parte (veja [`el::ladder::Ladder::locate_parts`]):
+    /// a que distância ela está de onde seu registro posiciona a escada (não
+    /// nula nas partes de uma cópia) e a instância. `None` quando nada da
+    /// escada se encaixa nela.
     pub place: Option<el::ladder::PartPlace>,
 }
 
@@ -233,13 +234,13 @@ impl LadderPartRef {
         self.place.map_or(p(0.0, 0.0), |q| q.offset)
     }
 
-    /// Whether its identity cannot be told: unplaced, or placed on a tie.
+    /// Se a sua identidade não pode ser determinada: não posicionada, ou posicionada num empate.
     pub fn undecided(&self) -> bool {
         self.place.is_none_or(|q| q.ambiguous)
     }
 }
 
-/// A ladder part's geometry, as the ladder draws it.
+/// A geometria de uma parte da escada, como a escada a desenha.
 fn ladder_prim(e: &EntityType) -> Option<Prim> {
     match e {
         EntityType::Line(l) => Some(Prim::Line { a: pt(&l.start), b: pt(&l.end) }),
@@ -259,9 +260,9 @@ fn ladder_prim(e: &EntityType) -> Option<Prim> {
     }
 }
 
-/// Fill in each ladder part's displacement from where its record places
-/// the ladder (see [`el::ladder::Ladder::locate_parts`]), comparing the
-/// parts that carry the same record.
+/// Preenche o deslocamento de cada parte da escada em relação a onde seu
+/// registro posiciona a escada (veja [`el::ladder::Ladder::locate_parts`]),
+/// comparando as partes que carregam o mesmo registro.
 pub(super) fn locate_ladder_parts(parts: &mut [LadderPartRef]) {
     let mut groups: Vec<(Record, Vec<usize>)> = Vec::new();
     for (k, part) in parts.iter().enumerate() {
@@ -282,11 +283,11 @@ pub(super) fn locate_ladder_parts(parts: &mut [LadderPartRef]) {
     }
 }
 
-// ── Stable ids ───────────────────────────────────────────────────────────
+// ── IDs estáveis ─────────────────────────────────────────────────────────
 
-/// A new GUID from the operating system's random source (the browser's on
-/// the web). Should that fail, a process-unique fallback keeps ids distinct
-/// within the session.
+/// Um novo GUID da fonte aleatória do sistema operacional (a do navegador,
+/// na web). Se isso falhar, um substituto único no processo mantém os ids
+/// distintos dentro da sessão.
 pub(super) fn new_guid() -> el::record::Guid {
     let mut bytes = [0u8; 16];
     if getrandom::fill(&mut bytes).is_err() {
@@ -298,10 +299,10 @@ pub(super) fn new_guid() -> el::record::Guid {
     el::record::Guid::from_random(bytes)
 }
 
-/// The record kind of an electrical entity that has no record yet:
-/// `WIRE` (a line on a wire layer), `WIRENO`, `DOT`, `ARROW` (signal
-/// arrows) or `COMP` (a block the reader takes for a component). `None`
-/// for anything else, the `WD_M` settings block included.
+/// O tipo de registro de uma entidade elétrica que ainda não tem registro:
+/// `WIRE` (uma linha numa camada de fio), `WIRENO`, `DOT`, `ARROW` (setas
+/// de sinal) ou `COMP` (um bloco que o leitor toma por componente). `None`
+/// para qualquer outra coisa, inclusive o bloco de configurações `WD_M`.
 pub(super) fn electrical_kind(e: &EntityType, settings: &Settings) -> Option<&'static str> {
     match e {
         EntityType::Line(l) if settings.is_wire_layer(&l.common.layer) => Some("WIRE"),
@@ -323,18 +324,18 @@ pub(super) fn electrical_kind(e: &EntityType, settings: &Settings) -> Option<&'s
     }
 }
 
-/// Give a new electrical entity its stable id: a fresh `ID=<GUID>` record
-/// of `kind` unless it already carries a record (a ladder part keeps its
-/// ladder's).
+/// Dá a uma nova entidade elétrica seu id estável: um registro novo
+/// `ID=<GUID>` do tipo `kind`, a menos que ela já tenha um registro (uma
+/// parte de escada mantém o da sua escada).
 pub(super) fn stamp_id(e: &mut EntityType, kind: &str) {
     if record_of(e).is_none() {
         set_record(e, &Record::new(kind, &new_guid().to_string()));
     }
 }
 
-/// [`stamp_id`] for what an electrical command adds: a line is a wire, a
-/// block reference whatever [`electrical_kind`] takes it for (the wire
-/// layers do not matter there).
+/// [`stamp_id`] para o que um comando elétrico adiciona: uma linha é um fio;
+/// uma referência de bloco é o que [`electrical_kind`] considerar (as
+/// camadas de fio não importam ali).
 pub(super) fn stamp_added(e: &mut EntityType) {
     let kind = match e {
         EntityType::Line(_) => Some("WIRE"),
@@ -346,12 +347,12 @@ pub(super) fn stamp_added(e: &mut EntityType) {
     }
 }
 
-/// Every entity that is, or should be, an electrical object with its
-/// current record, as the id migration (`AEASSIGNIDS`) sees them, and the
-/// handles of each slot's entity. The parts of a ladder whose instance
-/// cannot be told (see [`LadderPartRef::undecided`]) are left out, together
-/// with every part sharing their record, and listed last: their ids must
-/// not be guessed.
+/// Toda entidade que é, ou deveria ser, um objeto elétrico, com seu registro
+/// atual, do jeito que a migração de ids (`AEASSIGNIDS`) as vê, e os
+/// identificadores da entidade de cada posição. As partes de uma escada cuja instância
+/// não pode ser determinada (veja [`LadderPartRef::undecided`]) ficam de fora,
+/// junto com todas as partes que compartilham seu registro, e são listadas no
+/// fim: seus ids não podem ser adivinhados.
 pub(super) fn id_slots_checked(doc: &document::Document, settings: &Settings) -> (Vec<el::record::IdSlot>, Vec<Handle>, Vec<Handle>) {
     let mut ladder_parts: Vec<LadderPartRef> = Vec::new();
     let mut slots = Vec::new();
@@ -369,7 +370,7 @@ pub(super) fn id_slots_checked(doc: &document::Document, settings: &Settings) ->
         slots.push(el::record::IdSlot { key: e.common().handle.value(), record, kind: kind.unwrap_or("COMP").to_string(), offset: None, instance: 0 });
     }
     locate_ladder_parts(&mut ladder_parts);
-    // Records with an undecided part: their whole group stays as it is.
+    // Registros com uma parte indefinida: o grupo inteiro fica como está.
     let without_name = |r: &Record| {
         let mut r = r.clone();
         r.remove(el::record::NAME);
@@ -395,7 +396,7 @@ pub(super) fn id_slots_checked(doc: &document::Document, settings: &Settings) ->
     (kept_slots, kept_handles, undecided)
 }
 
-/// A block reference as a component, when it is one.
+/// Uma referência de bloco como componente, quando ela é um.
 fn component(ins: &Insert, settings: &Settings) -> Option<Component> {
     let a = attributes(ins);
     let tag_attr = ["TAG1", "TAG1F", "TAG2"].into_iter().find(|t| attr(&a, t).is_some());
@@ -449,9 +450,9 @@ fn component(ins: &Insert, settings: &Settings) -> Option<Component> {
     })
 }
 
-// ── Writing ──────────────────────────────────────────────────────────────
+// ── Escrita ──────────────────────────────────────────────────────────────
 
-/// Make the category layers that are missing. Returns whether any was made.
+/// Cria as camadas de categoria que faltam. Retorna se alguma foi criada.
 pub(super) fn ensure_layers(doc: &mut document::Document) -> bool {
     let mut made = false;
     for (name, color) in LAYERS {
@@ -470,7 +471,7 @@ fn v3(q: P2) -> Vector3 {
     Vector3::new(q.x, q.y, 0.0)
 }
 
-/// One primitive as a drawing entity on `layer`.
+/// Uma primitiva como entidade do desenho na camada `layer`.
 pub(super) fn entity(prim: &Prim, layer: &str) -> EntityType {
     let mut e = match prim {
         Prim::Line { a, b } => EntityType::Line(Line::from_points(v3(*a), v3(*b))),
@@ -488,7 +489,7 @@ pub(super) fn entity(prim: &Prim, layer: &str) -> EntityType {
             pl.is_closed = true;
             pl.vertices = pts.iter().map(|q| LwVertex::new(Vector2::new(q.x, q.y))).collect();
             if *filled {
-                // A filled polygon reads as a solid; polylines carry no fill.
+                // Um polígono preenchido é lido como sólido; polilinhas não têm preenchimento.
                 pl.constant_width = 0.0;
             }
             EntityType::LwPolyline(pl)
@@ -513,7 +514,7 @@ pub(super) fn text_entity(at: P2, h: f64, value: &str, align: HAlign, rot_deg: f
     t
 }
 
-/// The layer an attribute of a symbol is drawn on.
+/// A camada em que um atributo de um símbolo é desenhado.
 fn attr_layer(tag: &str) -> &'static str {
     match tag {
         "TAG1" | "TAG2" | "TAG1F" => "TAGS",
@@ -539,7 +540,7 @@ pub(super) fn attdef(a: &AttrDef) -> AttributeDefinition {
     d
 }
 
-/// Define the block of a library symbol when the drawing lacks it.
+/// Define o bloco de um símbolo da biblioteca quando o desenho não o tem.
 pub(super) fn ensure_symbol_block(scene: &mut crate::scene::Scene, sym: &Oriented) {
     if scene.session.document.block_records.get(&sym.block).is_some() {
         return;
@@ -549,7 +550,7 @@ pub(super) fn ensure_symbol_block(scene: &mut crate::scene::Scene, sym: &Oriente
     scene.define_block_raw(&sym.block, Vector3::ZERO, ents);
 }
 
-/// Define the annotation blocks (`WD_M`, wire numbers, tee dot).
+/// Define os blocos de anotação (`WD_M`, números de fio, ponto de derivação).
 pub(super) fn ensure_annotation_blocks(scene: &mut crate::scene::Scene, text_h: f64) {
     let doc = &scene.session.document;
     let need_wd_m = doc.block_records.get(WD_M).is_none();
@@ -574,8 +575,8 @@ pub(super) fn ensure_annotation_blocks(scene: &mut crate::scene::Scene, text_h: 
         d.horizontal_alignment = document::entities::HorizontalAlignment::Center;
         d.insertion_point = Vector3::new(0.0, text_h * 0.4, 0.0);
         d.alignment_point = d.insertion_point;
-        // The origin sits on the wire: a short invisible tick keeps the block
-        // from being empty of geometry.
+        // A origem fica sobre o fio: um pequeno traço invisível evita que o
+        // bloco fique sem geometria.
         let mut tick = Line::from_points(Vector3::ZERO, Vector3::new(0.0, 0.01, 0.0));
         tick.common.invisible = true;
         scene.define_block_raw(WIRENO_H, Vector3::ZERO, vec![EntityType::Line(tick), EntityType::AttributeDefinition(d)]);
@@ -592,8 +593,8 @@ pub(super) fn ensure_annotation_blocks(scene: &mut crate::scene::Scene, text_h: 
         scene.define_block_raw(WIRENO_V, Vector3::ZERO, vec![EntityType::Line(tick), EntityType::AttributeDefinition(d)]);
     }
     if need_dot {
-        // A filled dot: a closed polyline of two half-circles whose width
-        // fills it to the centre.
+        // Um ponto preenchido: uma polilinha fechada de dois semicírculos cuja
+        // largura o preenche até o centro.
         let r = 0.6;
         let mut pl = LwPolyline::new();
         pl.is_closed = true;
@@ -608,8 +609,8 @@ pub(super) fn ensure_annotation_blocks(scene: &mut crate::scene::Scene, text_h: 
     }
 }
 
-/// A reference to `block` at `at` with attribute values from `values`
-/// (upper-case tags); attributes missing from `values` keep their defaults.
+/// Uma referência a `block` em `at` com valores de atributo vindos de `values`
+/// (etiquetas em maiúsculas); atributos ausentes de `values` mantêm seus padrões.
 pub(super) fn make_insert(doc: &document::Document, block: &str, at: P2, scale: f64, layer: &str, values: &HashMap<String, String>) -> Insert {
     let mut ins = Insert::new(block.to_string(), v3(at)).with_uniform_scale(scale);
     ins.common.layer = layer.to_string();
@@ -617,8 +618,8 @@ pub(super) fn make_insert(doc: &document::Document, block: &str, at: P2, scale: 
     ins
 }
 
-/// Set attribute values on an insert (adding the attribute, invisible, when
-/// the block lacks it). Returns whether anything changed.
+/// Define valores de atributo numa inserção (adicionando o atributo, invisível,
+/// quando o bloco não o tem). Retorna se algo mudou.
 pub(super) fn set_attributes(ins: &mut Insert, values: &[(&str, String)]) -> bool {
     let mut changed = false;
     for (tag, value) in values {
@@ -643,7 +644,7 @@ pub(super) fn set_attributes(ins: &mut Insert, values: &[(&str, String)]) -> boo
     changed
 }
 
-/// The `WD_M` insert holding `settings`, new or updated.
+/// A inserção `WD_M` que guarda `settings`, nova ou atualizada.
 pub(super) fn settings_insert(doc: &document::Document, existing: Option<Handle>, settings: &Settings) -> EntityType {
     let pairs = settings.to_pairs();
     let mut ins = match existing.and_then(|h| doc.get_entity(h)) {
@@ -658,16 +659,16 @@ pub(super) fn settings_insert(doc: &document::Document, existing: Option<Handle>
     EntityType::Insert(ins)
 }
 
-/// The wires to replace so a symbol whose pins are `p1`, `p2` sits on them:
-/// the wire under both pins is cut around the symbol (AutoCAD Electrical
-/// breaks the wire a component is dropped on).
+/// Os fios a substituir para que um símbolo cujos pinos são `p1`, `p2` fique
+/// sobre eles: o fio sob os dois pinos é cortado em volta do símbolo (o
+/// AutoCAD Electrical quebra o fio sobre o qual um componente é inserido).
 pub(super) fn break_wire(s: &Schematic, p1: P2, p2: P2) -> Option<(u64, Vec<(P2, P2)>, String)> {
     let w = s.wires.iter().find(|w| el::geom::on_segment(p1, w.a, w.b, el::model::TOL) && el::geom::on_segment(p2, w.a, w.b, el::model::TOL))?;
     Some((w.key, el::model::split_around(w.a, w.b, p1, p2), w.layer.clone()))
 }
 
-/// The wire that heals the gap a removed symbol leaves: the two wires that
-/// end on its pins, joined when they run along one line.
+/// O fio que fecha a lacuna deixada por um símbolo removido: os dois fios que
+/// terminam nos seus pinos, unidos quando correm ao longo de uma mesma linha.
 pub(super) fn heal_wire(s: &Schematic, pins: &[P2]) -> Option<(u64, u64, Line)> {
     if pins.len() != 2 {
         return None;
@@ -679,7 +680,7 @@ pub(super) fn heal_wire(s: &Schematic, pins: &[P2]) -> Option<(u64, u64, Line)> 
     }
     let far = |w: &Wire, q: P2| if w.a.approx(q, el::model::TOL) { w.b } else { w.a };
     let (a, b) = (far(w1, pins[0]), far(w2, pins[1]));
-    // Colinear: the joined line passes through both pins.
+    // Colineares: a linha unida passa pelos dois pinos.
     if !(el::geom::on_segment(pins[0], a, b, 1e-6) && el::geom::on_segment(pins[1], a, b, 1e-6)) {
         return None;
     }

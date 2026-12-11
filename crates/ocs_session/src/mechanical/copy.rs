@@ -1,12 +1,12 @@
-//! Explicit semantic copy for the initial flat mechanical model.
+//! Cópia semântica explícita para o modelo mecânico plano inicial.
 //!
-//! Copies a leaf occurrence, its additional views, attached balloons and the
-//! drawing's parts-list projections. Lists are refreshed against the destination
-//! BOM. Only translation in millimeter model space is supported. An empty
-//! destination may adopt the source's default metric profile and its defaults;
-//! other documents must already declare millimeter coordinates. Assembly expansion,
-//! arbitrary block definitions and foreign mechanical schemas need their own
-//! adapters; refusing those is preferable to silently copying geometry alone.
+//! Copia uma ocorrência folha, suas vistas adicionais, os balões anexados e as
+//! projeções de lista de peças do desenho. As listas são atualizadas contra a BOM
+//! do destino. Só translação no espaço do modelo em milímetros é suportada. Um
+//! destino vazio pode adotar o perfil métrico padrão da origem e seus padrões;
+//! outros documentos já precisam declarar coordenadas em milímetros. Expansão de
+//! montagens, definições de bloco arbitrárias e esquemas mecânicos estrangeiros
+//! precisam de adaptadores próprios; recusá-los é preferível a copiar só a geometria em silêncio.
 use super::{MechanicalDocument, MechanicalError};
 use crate::clipboard::kernel::{copy_to_clipboard_kernel, paste_entities_kernel, PasteSpace};
 use crate::Session;
@@ -20,8 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OccurrenceCopy {
     pub occurrence_id: String,
-    /// Explicit source-to-destination lookup; numeric source handles must never
-    /// be interpreted as destination associations without consulting this map.
+    /// Mapeamento explícito de origem para destino; identificadores numéricos da origem
+    /// nunca podem ser interpretados como associações do destino sem consultar este mapa.
     pub handle_map: BTreeMap<Handle, Handle>,
 }
 
@@ -32,7 +32,7 @@ fn fresh(ids: impl Iterator<Item = u64>) -> Result<u64, MechanicalError> {
         .ok_or_else(|| MechanicalError::message("Mechanical copy identity exhausted"))
 }
 
-/// A semantic copy creates a physical occurrence; extra views never add to BOM.
+/// Uma cópia semântica cria uma ocorrência física; vistas extras nunca somam na BOM.
 pub fn copy_occurrence(
     session: &mut Session,
     occurrence_id: &str,
@@ -43,10 +43,10 @@ pub fn copy_occurrence(
     copy_document(&source, session, occurrence_id, offset, true)
 }
 
-/// Imports a leaf occurrence using content equality for definition reuse.
-/// Identical codes alone do not establish identity. Existing destination
-/// entities and their associations remain authoritative even when their local
-/// numeric handles coincide with source handles.
+/// Importa uma ocorrência folha usando igualdade de conteúdo para reaproveitar
+/// a definição. Códigos idênticos sozinhos não estabelecem identidade. As
+/// entidades existentes do destino e suas associações continuam valendo mesmo
+/// quando seus identificadores numéricos locais coincidem com identificadores da origem.
 pub fn copy_occurrence_between(
     source: &Session,
     target: &mut Session,
@@ -178,8 +178,8 @@ fn copy_document(
     super::storage::validate(&source_model)?;
     let mut model = super::storage::known(&target.document)?;
     super::storage::validate(&model)?;
-    // F1 has no unit-conversion adapter. A profile is metadata and cannot be
-    // used as evidence that unprofiled CAD coordinates are millimeters.
+    // F1 não tem adaptador de conversão de unidades. Um perfil é metadado e não
+    // pode servir de evidência de que coordenadas CAD sem perfil estão em milímetros.
     if source.header.insertion_units != 4 {
         return Err(MechanicalError::message(
             "Mechanical copy requires explicit millimeter source CAD units; convert the drawing first",
@@ -350,16 +350,16 @@ fn copy_document(
     }
     let mut staged = target.document.clone();
     if model.profile.is_none() && source_model.profile.is_some() {
-        // Install all authoring defaults as well as the persisted profile.
-        // Copying only the profile JSON would leave an empty destination
-        // without the styles/layers needed by its next annotation operation.
+        // Instala todos os padrões de autoria além do perfil persistido.
+        // Copiar só o JSON do perfil deixaria um destino vazio sem os
+        // estilos/camadas de que sua próxima operação de anotação precisa.
         let mut prepared = Session::new();
         prepared.document = staged;
         super::apply_metric_profile(&mut prepared)?;
         staged = prepared.document;
     }
-    // Disjoint numeric handles make accidental source-handle reuse observable
-    // even when the destination was initially empty. Allocation is O(1).
+    // Identificadores numéricos disjuntos tornam observável a reutilização acidental de
+    // identificadores da origem, mesmo quando o destino estava vazio no início. A alocação é O(1).
     let source_floor = source
         .entities()
         .map(|entity| entity.common().handle.value())
@@ -397,9 +397,9 @@ fn copy_document(
             "Mechanical copy could not recreate every entity",
         ));
     }
-    // Only new mapped TABLEs lose source-local derived placement. Do not
-    // interpret source numeric IDs as destination associations or erase any
-    // existing destination sidecar, even on an identity collision.
+    // Só as TABLEs novas mapeadas perdem o posicionamento derivado local da origem.
+    // Não interprete IDs numéricos da origem como associações do destino nem apague
+    // nenhum sidecar existente do destino, mesmo numa colisão de identidade.
     for list in &lists {
         let old = Handle::new(list.entity_id);
         let new = handle_map[&old];
@@ -504,9 +504,9 @@ fn copy_document(
         )?);
         list.bom_id = model.bom.id;
         list.entity_id = map(list.entity_id)?;
-        // Row presentation is keyed by physical occurrence identity. A copied
-        // snapshot must not retain source-local IDs that happen to identify a
-        // different part in the destination.
+        // A apresentação das linhas é indexada pela identidade da ocorrência
+        // física. Um instantâneo copiado não pode reter IDs locais da origem que
+        // por acaso identifiquem outra peça no destino.
         for row in &mut list.rows {
             if !within {
                 row.occurrence_ids.retain(|occurrence| *occurrence == id);
@@ -525,8 +525,8 @@ fn copy_document(
         staged.header.measurement = source.header.measurement;
     }
     model.refresh_bom().map_err(MechanicalError::from_error)?;
-    // Derived balloon refresh validates destination IDs and self-handles.
-    // Stamp every copied marker before refreshing; all edits remain staged.
+    // A atualização derivada dos balões valida IDs do destino e identificadores próprios.
+    // Carimba todo marcador copiado antes de atualizar; todas as edições continuam preparadas.
     stamp_model(&mut staged, &model)?;
     for (handle, source_id) in components {
         super::stamp(

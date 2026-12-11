@@ -1,23 +1,23 @@
-//! Guard of the vendored codec (`vendor/acadrust`).
+//! Guarda do codec vendorizado (`vendor/acadrust`).
 //!
-//! When the workspace patches `acadrust` to the local copy, `build.rs` declares
-//! as the host's codec source the upstream commit named by
-//! `vendor/acadrust/OCS_UPSTREAM_SHA256.json`, so API v4..v13 plugins built
-//! against that commit still load. That is only honest while the local copy
-//! keeps the upstream's types and signatures. These tests hold it to that:
+//! Quando o workspace aponta `acadrust` para a cópia local, `build.rs` declara
+//! como fonte do codec do hospedeiro o commit do upstream indicado em
+//! `vendor/acadrust/OCS_UPSTREAM_SHA256.json`, para que plugins das APIs v4..v13 compilados
+//! contra aquele commit continuem carregando. Isso só é honesto enquanto a cópia local
+//! mantiver os tipos e as assinaturas do upstream. Estes testes a obrigam a isso:
 //!
-//! - every upstream file is present, and one that differs from the upstream is
-//!   listed under `production_changes` with its upstream and local SHA-256 (a
-//!   stale hash fails, forcing a review of the new change);
-//! - each listed change says `api_surface_unchanged: true` with a
-//!   justification, and the file's *item surface* (the file with comments,
-//!   literal contents and every `fn` body removed: items, fields, variants,
-//!   signatures, constants, visibility) hashes to the upstream's recorded one;
-//! - a file the upstream does not have is a listed test or metadata file;
-//! - the embedded host source is the one the lock or the manifest names.
+//! - todo arquivo do upstream está presente, e um que difere do upstream está
+//!   listado em `production_changes` com seu SHA-256 do upstream e local (um
+//!   hash desatualizado falha, forçando a revisão da nova mudança);
+//! - cada mudança listada diz `api_surface_unchanged: true` com uma
+//!   justificativa, e a *superfície de itens* do arquivo (o arquivo sem comentários,
+//!   sem o conteúdo dos literais e sem o corpo de cada `fn`: itens, campos, variantes,
+//!   assinaturas, constantes, visibilidade) tem o mesmo hash registrado para o upstream;
+//! - um arquivo que o upstream não tem é um arquivo de teste ou de metadados listado;
+//! - a fonte do hospedeiro embutida é a que o lock ou o manifesto indicam.
 //!
-//! With `OCS_ACADRUST_UPSTREAM_DIR` pointing at a checkout of the upstream
-//! commit, the recorded upstream hashes and surfaces are recomputed from it.
+//! Com `OCS_ACADRUST_UPSTREAM_DIR` apontando para um checkout do commit do
+//! upstream, os hashes e superfícies registrados do upstream são recalculados a partir dele.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -43,7 +43,7 @@ fn manifest() -> Value {
     serde_json::from_str(&text).expect("vendor manifest is JSON")
 }
 
-/// The `source` line of the lock's `acadrust` package, if it has one.
+/// A linha `source` do pacote `acadrust` no lock, se houver.
 fn lock_acadrust_source() -> Option<String> {
     let lock = std::fs::read_to_string(workspace_root().join("Cargo.lock")).unwrap();
     let block = lock
@@ -65,7 +65,7 @@ fn files_under(root: &Path) -> BTreeSet<String> {
         for entry in std::fs::read_dir(&dir).unwrap() {
             let path = entry.unwrap().path();
             let relative = path.strip_prefix(root).unwrap();
-            // A local build of the vendored crate is not part of the copy.
+            // Uma compilação local do crate vendorizado não faz parte da cópia.
             if relative == Path::new("target") || relative == Path::new(".git") {
                 continue;
             }
@@ -179,8 +179,8 @@ fn vendored_codec_differs_from_upstream_only_where_listed() {
     assert!(problems.is_empty(), "vendor/acadrust:\n{}", problems.join("\n"));
 }
 
-/// Recomputes the recorded upstream side from a checkout of the upstream
-/// commit, when one is given.
+/// Recalcula o lado registrado do upstream a partir de um checkout do commit
+/// do upstream, quando um é fornecido.
 #[test]
 fn recorded_upstream_side_matches_an_upstream_checkout() {
     let Some(dir) = std::env::var_os("OCS_ACADRUST_UPSTREAM_DIR") else {
@@ -257,17 +257,17 @@ fn sha256_matches_known_vectors() {
     );
 }
 
-// ── Item surface ────────────────────────────────────────────────────────────
+// ── Superfície de itens ─────────────────────────────────────────────────────
 
 fn is_ident(ch: char) -> bool {
     ch.is_alphanumeric() || ch == '_'
 }
 
-/// The file with comments, string/char literal contents and `fn` bodies
-/// removed, whitespace kept only where it separates two words and trailing
-/// commas dropped. Item declarations, struct fields, enum variants,
-/// visibility, signatures and constants stay, private ones included, since a
-/// private field changes a shared type's layout too.
+/// O arquivo sem comentários, sem o conteúdo dos literais de string/char e sem os corpos de `fn`,
+/// com espaços mantidos só onde separam duas palavras e sem vírgulas finais.
+/// Declarações de itens, campos de struct, variantes de enum,
+/// visibilidade, assinaturas e constantes ficam, inclusive as privadas, pois um
+/// campo privado também muda o layout de um tipo compartilhado.
 fn item_surface(source: &str) -> String {
     normalize_space(&drop_fn_bodies(&strip_comments_and_literals(source)))
 }
@@ -419,7 +419,7 @@ fn normalize_space(c: &[char]) -> String {
                 out.push(' ');
             }
         } else {
-            // A trailing comma is layout (rustfmt adds or drops it).
+            // Uma vírgula final é layout (o rustfmt a acrescenta ou remove).
             if matches!(c[i], '}' | ')' | ']') && out.ends_with(',') {
                 out.pop();
             }
@@ -430,7 +430,7 @@ fn normalize_space(c: &[char]) -> String {
     out
 }
 
-// ── SHA-256 (FIPS 180-4), so the guard needs no new dependency ──────────────
+// ── SHA-256 (FIPS 180-4), para que a guarda não precise de nova dependência ──
 
 fn sha256(data: &[u8]) -> [u8; 32] {
     const K: [u32; 64] = [

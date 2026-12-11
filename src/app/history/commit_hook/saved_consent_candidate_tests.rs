@@ -1,4 +1,4 @@
-//! Four bounded candidate probes. Public producers only; no production fix.
+//! Quatro sondagens de candidatos delimitadas. Só produtores públicos; nenhuma correção de produção.
 use super::*;
 use crate::ui::messages::ExternalChangeMsg;
 
@@ -45,8 +45,8 @@ fn request_save_as(app: &mut OpenCADStudio, path: &std::path::Path, format: &str
         Message::Save(SaveMsg::DialogFormatChanged(format.into())),
         &format!("{name}-format"),
     );
-    // This is the public callback of the native destination picker. The path
-    // is the test's own selection; no pending save is constructed by the test.
+    // Este é o callback público do seletor nativo de destino. O caminho
+    // é a escolha do próprio teste; o teste não constrói nenhum salvamento pendente.
     drive_observed(
         app,
         Message::Save(SaveMsg::DialogPathPicked(Some(path.to_owned()))),
@@ -79,8 +79,8 @@ fn alpha_b_cannot_consume_or_approve_conversion_a_from_another_tab() {
         let a_index = f.app.tabs.iter().position(|t| t.id == a).unwrap();
         let task = f.app.update(Message::Tab(TabMsg::Switch(a_index)));
         f.app.drive_headless_task(task).unwrap();
-        // Same native GUI fixture context as existing IFCCAD consent tests;
-        // no pending is manufactured and no window/guard is disabled.
+        // Mesmo contexto de fixture de GUI nativa dos testes de consentimento IFCCAD existentes;
+        // nenhum pendente é fabricado e nenhuma janela/guarda é desativada.
         f.app.windows.main_window = Some(iced::window::Id::unique());
         let target_a = f._scratch.path().join("conversion-a.dwg");
         let target_b = f._scratch.path().join("alpha-b.ifccad");
@@ -102,8 +102,8 @@ fn alpha_b_cannot_consume_or_approve_conversion_a_from_another_tab() {
         observe(&f.app, "overlap-after-public-b");
         let alpha_b = native_pending(f.app.pending.pending_ifccad_alpha_save.as_ref());
         if alpha_b["tab"] != json!(b) {
-            // A refusal that preserves A is a public boundary, not a test of
-            // accepting overlapping alpha. Record the unexecuted branch.
+            // Uma recusa que preserva A é uma fronteira pública, não um teste de
+            // aceitar alfa sobreposto. Registra o ramo não executado.
             evidence(
                 "overlap-public-boundary",
                 &json!({"reply":reply,"alpha":alpha_b,"branch":"alphaB not reached; no overlap acceptance executed"}),
@@ -197,8 +197,8 @@ fn stale_consent_after_new_or_open_keeps_c_and_cleans_only_its_old_modal() {
                     f.app.automation_op(&json!({"op":"new"}).to_string())["ok"],
                     true
                 );
-                // New C is deliberately empty: no keyboard event is sent through
-                // the old modal before its explicit stale Proceed.
+                // O novo C fica vazio de propósito: nenhum evento de teclado é enviado
+                // pelo modal antigo antes do seu Proceed obsoleto explícito.
             } else {
                 let path = f._scratch.path().join("loaded-c.dwg");
                 let mut document = document::Document::new();
@@ -236,8 +236,8 @@ fn stale_consent_after_new_or_open_keeps_c_and_cleans_only_its_old_modal() {
             assert_eq!(material(&f.app.tabs[i].document_for_save()), c);
             assert_eq!(f.app.tabs[i].current_path, path_c);
             assert_eq!(f.app.tabs[i].dirty, dirty_c);
-            // Always exercise legitimate Cancel before the cleanup oracle, so
-            // data safety and the orphan-modal observation stay distinguishable.
+            // Sempre exercita o Cancel legítimo antes do oráculo de limpeza, para que
+            // a segurança dos dados e a observação do modal órfão continuem distinguíveis.
             drive_observed(&mut f.app, Message::CloseModal, &format!("{label}-cancel"));
             assert_eq!(material(&f.app.tabs[i].document_for_save()), c);
             assert_eq!(f.app.tabs[i].current_path, path_c);
@@ -284,14 +284,14 @@ fn real_file_in_use_then_new_c_cannot_be_requalified_by_the_old_retry() {
             f.app.automation_op(&json!({"op":"new"}).to_string())["ok"],
             true
         );
-        // Keep the genuine new empty C; do not send Enter through the old modal.
+        // Mantém o C novo e vazio genuíno; não envia Enter pelo modal antigo.
         let i = f.app.active_tab;
         assert_ne!(f.app.tabs[i].document_generation, generation);
         let c = material(&f.app.tabs[i].document_for_save());
         let path_c = f.app.tabs[i].current_path.clone();
         let dirty_c = f.app.tabs[i].dirty;
         publication("file-in-use-target-before-stale-retry", &blocked);
-        drop(foreign); // Release the actual blocker, never an app guard flag.
+        drop(foreign); // Libera o bloqueador real, nunca um sinalizador de guarda do app.
         drive_observed(
             &mut f.app,
             retained_error_reply,
@@ -343,7 +343,7 @@ fn real_cas_refusal_then_new_c_cannot_authorize_the_old_overwrite() {
             f.app.automation_op(&json!({"op":"new"}).to_string())["ok"],
             true
         );
-        // Keep the genuine new empty C; no accidental modal confirmation.
+        // Mantém o C novo e vazio genuíno; nenhuma confirmação acidental do modal.
         let i = f.app.active_tab;
         assert_ne!(f.app.tabs[i].document_generation, generation);
         let c = material(&f.app.tabs[i].document_for_save());
@@ -448,9 +448,9 @@ fn retained_conversion_proceed_cannot_approve_a_new_generation_in_the_same_slot(
         assert_eq!(pending_a["tab"], json!(tab));
         assert_eq!(pending_a["generation"], json!(generation_a));
         assert!(!f.app.save_warnings.conversion_losses.is_empty());
-        // This is the public button message for A, deliberately held instead
-        // of dispatched. A legitimate Back makes room for the next dialog;
-        // no pending, job, lease or authority flag is manufactured or cleared.
+        // Esta é a mensagem pública do botão para A, deliberadamente retida em vez
+        // de despachada. Um Back legítimo abre espaço para a próxima caixa de diálogo;
+        // nenhum pendente, job, concessão ou sinalizador de autoridade é fabricado ou apagado.
         let retained_proceed_a = f.app.conversion_loss_proceed_message();
         observe(&f.app, "same-slot-retained-first-message");
         let back_a = f.app.conversion_loss_back_message();

@@ -1,4 +1,4 @@
-//! Bind project publications to the content and path captured by their writer.
+//! Vincula as publicações do projeto ao conteúdo e ao caminho capturados pelo seu gravador.
 use super::*;
 use super::drawings::{SavedIdentity, Snapshot};
 use std::path::Path;
@@ -36,8 +36,8 @@ impl OpenCADStudio {
     pub(super) fn project_capture_snapshots(&mut self, session: &Session) -> Result<Vec<Snapshot>, String> {
         let result = self.project_collect_snapshots(session);
         if let Err(error) = &result {
-            // Synchronous preflight failures are visible in the same panel as
-            // errors returned by the asynchronous project worker.
+            // Falhas síncronas da verificação prévia aparecem no mesmo painel que
+            // os erros devolvidos pelo worker assíncrono do projeto.
             self.palettes.electrical.project.error = Some(error.clone());
         }
         result
@@ -168,9 +168,9 @@ impl OpenCADStudio {
             let exact = self.project_capture_still_exact(&identity);
             if !self.confirm_persisted_replacement(version, &path) { continue; }
             if !exact {
-                // Persisted B' is not a reachable point of C's old history.
-                // Keep the draft and its old disk authority, requiring explicit
-                // reload/recovery before it can overwrite the project result.
+                // O B' persistido não é um ponto alcançável do histórico antigo de C.
+                // Mantém o rascunho e sua antiga autoridade em disco, exigindo
+                // recarga/recuperação explícita antes que ele possa sobrescrever o resultado do projeto.
                 error.get_or_insert_with(|| crate::t!("An open drawing changed during project update; its draft was preserved. Reload or recover explicitly.").into_owned());
                 continue;
             }

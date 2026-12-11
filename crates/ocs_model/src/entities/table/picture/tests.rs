@@ -42,7 +42,7 @@ fn assert_authoring_kept(actual: &Table, original: &Table) {
     let mut actual = actual.clone();
     actual.block_name = original.block_name.clone();
     actual.block_record_handle = original.block_record_handle;
-    // Derived reference changes invalidate only the byte-for-byte raw cache.
+    // Mudanças de referência derivadas invalidam só o cache bruto byte a byte.
     actual.common.raw_record = original.common.raw_record.clone();
     assert_eq!(&actual, original);
 }
@@ -248,7 +248,7 @@ fn copied_or_imported_author_mtext_does_not_opt_in_from_name_or_stale_tag() {
     assert!(refresh_table_picture(&mut doc, handle, true));
     let mut text = picture_texts(&doc, handle).remove(0);
     assert!(is_generated_picture_text(&text, &doc));
-    // A copied entity has another identity even when its source tag survived.
+    // Uma entidade copiada tem outra identidade mesmo quando a tag de origem sobreviveu.
     text.common.handle = Handle::NULL;
     assert!(!is_generated_picture_text(&text, &doc));
     let mut ordinary = MText::new();

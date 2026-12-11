@@ -1,29 +1,31 @@
-//! Stable ids of electrical objects (F0.2) and `AEASSIGNIDS`, the internal
-//! command that migrates a drawing to them.
+//! IDs estáveis de objetos elétricos (F0.2) e `AEASSIGNIDS`, o comando
+//! interno que migra um desenho para eles.
 //!
-//! Every electrical object carries `ID=<GUID>` in its `OCS_ELECTRICAL`
-//! XDATA record. Objects made by the Electrical commands get theirs when
-//! they are added (`el_add`, `AEWIRE`, `AEMULTIBUS`); a wire broken by a
-//! component keeps its id on the first piece, a wire healed after an
-//! erase keeps the first piece's, and a toggled contact keeps its own.
-//! The id is plain XDATA, so it survives saving and reopening DWG/DXF.
+//! Todo objeto elétrico leva `ID=<GUID>` no seu registro XDATA
+//! `OCS_ELECTRICAL`. Objetos criados pelos comandos da Elétrica recebem o
+//! seu quando são adicionados (`el_add`, `AEWIRE`, `AEMULTIBUS`); um fio
+//! interrompido por um componente mantém seu id no primeiro pedaço, um fio
+//! recomposto depois de um apagamento mantém o do primeiro pedaço, e um
+//! contato alternado mantém o seu próprio. O id é XDATA simples, então
+//! sobrevive a salvar e reabrir DWG/DXF.
 //!
-//! `AEASSIGNIDS` (no ribbon button) gives an id to every electrical object
-//! that lacks one — drawings made before stable ids, and blocks drawn in
-//! AutoCAD Electrical the reader recognizes (components, wire numbers,
-//! signal arrows, wires on the wire layers) — and renews ids found on more
-//! than one object. A plain COPY copies XDATA, so a copy repeats its
-//! original's GUID: the oldest object (lowest handle) keeps it and the
-//! others get new ones; the parts of a copied ladder are told from the
-//! original's by their displacement and share one new GUID (with their
-//! record moved to where they are, and a free name).
+//! `AEASSIGNIDS` (sem botão na faixa de opções) dá um id a todo objeto
+//! elétrico que não tem — desenhos feitos antes dos ids estáveis e blocos
+//! desenhados no AutoCAD Electrical que o leitor reconhece (componentes,
+//! números de fio, setas de sinal, fios nas camadas de fio) — e renova ids
+//! encontrados em mais de um objeto. Um COPY simples copia o XDATA, então
+//! uma cópia repete o GUID do original: o objeto mais antigo (menor identificador)
+//! fica com ele e os outros recebem novos; as partes de uma escada copiada
+//! são distinguidas das do original pelo deslocamento e compartilham um
+//! GUID novo (com o registro movido para onde estão, e um nome livre).
 //!
-//! Not done yet: renewing the GUID at the moment of the COPY. The post-commit
-//! hook (`live.rs`, F0.3/F2.1) sees the added handles of a COPY step; the
-//! rule to add there is "an added entity whose GUID another entity already
-//! carries gets a new one" (the same planner, [`el::record::assign_ids`],
-//! limited to the step's entities). Until then, `AEASSIGNIDS` repairs it,
-//! and the project index (F1) must treat a duplicate GUID as a conflict.
+//! Ainda não feito: renovar o GUID no momento do COPY. O gancho pós-commit
+//! (`live.rs`, F0.3/F2.1) vê os identificadores adicionados de um passo de COPY; a
+//! regra a acrescentar lá é "uma entidade adicionada cujo GUID outra
+//! entidade já carrega recebe um novo" (o mesmo planejador,
+//! [`el::record::assign_ids`], limitado às entidades do passo). Até lá,
+//! `AEASSIGNIDS` corrige isso, e o índice do projeto (F1) precisa tratar um
+//! GUID duplicado como conflito.
 
 use iced::Task;
 use ocs_electrical as el;
@@ -32,15 +34,15 @@ use super::drawing;
 use crate::app::{Message, OpenCADStudio};
 
 impl OpenCADStudio {
-    /// Give every electrical object of tab `i` an id of its own. Returns
-    /// how many entities changed.
+    /// Dá a todo objeto elétrico da aba `i` um id próprio. Retorna
+    /// quantas entidades mudaram.
     pub(in crate::app::electrical) fn el_assign_ids(&mut self, i: usize) -> usize {
         let doc = &self.tabs[i].scene.session.document;
         let settings = drawing::read(doc).schematic.settings;
         let (slots, handles, undecided) = drawing::id_slots_checked(doc, &settings);
         let plan = el::record::assign_ids(&slots, &mut drawing::new_guid);
-        // Never a guess: ladders whose copies cannot be told apart stay as
-        // they are, selected for the user to look at.
+        // Nunca um palpite: escadas cujas cópias não dá para distinguir
+        // ficam como estão, selecionadas para o usuário examinar.
         if !undecided.is_empty() {
             self.tabs[i].scene.select_entities(&undecided);
         }
@@ -107,13 +109,13 @@ mod tests {
         el::ladder::Ladder { origin: p(x, 0.0), width: 200.0, spacing: 20.0, rungs: 4, first_ref: 100, increment: 1, show_refs: true, draw_rungs: true, phases: 1 }
     }
 
-    /// Handle → record of every entity carrying one.
+    /// Identificador → registro de toda entidade que tem um.
     fn records(app: &OpenCADStudio, i: usize) -> HashMap<Handle, el::record::Record> {
         app.tabs[i].scene.session.document.entities().filter_map(|e| Some((e.common().handle, drawing::record_of(e)?))).collect()
     }
 
-    /// A drawing made with the Electrical commands: ladder, components,
-    /// wire numbers, a signal arrow.
+    /// Um desenho feito com os comandos da Elétrica: escada, componentes,
+    /// números de fio, uma seta de sinal.
     fn circuit(app: &mut OpenCADStudio, i: usize) {
         app.electrical(i, Request::InsertLadder(ladder(0.0)));
         app.electrical(i, Request::InsertComponent { symbol: "HPB11".into(), at: p(40.0, 0.0), values: vec![("TAG1".into(), "PB100".into())] });
@@ -129,7 +131,7 @@ mod tests {
         let doc = &app.tabs[i].scene.session.document;
         let snap = drawing::read(doc);
         let recs = records(&app, i);
-        // Components, wires (rails share the ladder's), wire numbers.
+        // Componentes, fios (os trilhos compartilham o da escada), números de fio.
         for c in &snap.schematic.components {
             let r = &recs[&Handle::new(c.key)];
             assert_eq!(r.kind, "COMP");
@@ -146,14 +148,14 @@ mod tests {
             assert_eq!(r.kind, "WIRENO");
             assert!(el::record::is_guid(&r.id));
         }
-        // The ladder keeps its short name beside its GUID.
+        // A escada mantém seu nome curto ao lado do GUID.
         assert_eq!(snap.ladder_ids, vec!["L1".to_string()]);
         let ladder_ids: HashSet<&str> = recs.values().filter(|r| r.kind == "LADDER").map(|r| r.id.as_str()).collect();
         assert_eq!(ladder_ids.len(), 1, "every part shares the ladder's GUID");
-        // No two objects share a GUID (the ladder's parts are one object).
+        // Dois objetos nunca compartilham um GUID (as partes da escada são um objeto).
         let single: Vec<&str> = recs.values().filter(|r| r.kind != "LADDER").map(|r| r.id.as_str()).collect();
         assert_eq!(single.iter().collect::<HashSet<_>>().len(), single.len());
-        // Nothing for the migration to do.
+        // Nada para a migração fazer.
         assert_eq!(app.el_assign_ids(i), 0);
 
         let by_kind_and_place = |app: &OpenCADStudio, i: usize| -> Vec<(String, String, String)> {
@@ -205,7 +207,7 @@ mod tests {
     fn aeassignids_migrates_old_drawings_and_renews_copies() {
         let (mut app, i) = app();
         circuit(&mut app, i);
-        // Make it an old drawing: no records but the ladder's, with a local id.
+        // Transforma em desenho antigo: nenhum registro além do da escada, com id local.
         let ents: Vec<EntityType> = app.tabs[i].scene.session.document.entities().cloned().collect();
         for mut e in ents {
             match drawing::record_of(&e) {
@@ -221,17 +223,17 @@ mod tests {
                 None => {}
             }
         }
-        // A wire drawn with LINE on the wire layer, and an AutoCAD
-        // Electrical block (no record).
+        // Um fio desenhado com LINE na camada de fio, e um bloco do AutoCAD
+        // Electrical (sem registro).
         let mut line = Line::from_points(Vector3::new(0.0, -100.0, 0.0), Vector3::new(30.0, -100.0, 0.0));
         line.common.layer = "WIRES".into();
         let plain = app.tabs[i].scene.add_entities(vec![EntityType::Line(line)])[0];
         assert!(drawing::record_of(app.tabs[i].scene.session.document.get_entity(plain).unwrap()).is_none());
-        // COPY of the ladder: XDATA copied as is, geometry moved.
+        // COPY da escada: XDATA copiado como está, geometria movida.
         let snap = drawing::read(&app.tabs[i].scene.session.document);
         let coil = snap.schematic.components.iter().find(|c| c.tag == "CR100" && c.role == el::symbols::Role::Parent).unwrap().key;
         let ladder_parts: Vec<Handle> = snap.ladder_parts.values().flatten().copied().collect();
-        // The real COPY of the scene.
+        // O COPY real da cena.
         let copy = |app: &mut OpenCADStudio, hs: &[Handle], dx: f64| -> Vec<Handle> {
             app.tabs[i].scene.copy_entities(hs, &crate::command::EntityTransform::Translate(glam::DVec3::new(dx, 0.0, 0.0)))
         };
@@ -252,8 +254,8 @@ mod tests {
         for nref in &snap.wire_numbers {
             assert_eq!(recs[&nref.handle].kind, "WIRENO");
         }
-        // The ladder and its copy: one GUID each, shared by their parts;
-        // names kept and made unique; the copy's record moved with it.
+        // A escada e sua cópia: um GUID cada, compartilhado pelas partes;
+        // nomes mantidos e tornados únicos; o registro da cópia movido com ela.
         let original: HashSet<&str> = ladder_parts.iter().map(|h| recs[h].id.as_str()).collect();
         let copied: HashSet<&str> = ladder_copy.iter().map(|h| recs[h].id.as_str()).collect();
         assert_eq!((original.len(), copied.len()), (1, 1));
@@ -265,8 +267,8 @@ mod tests {
         names.sort();
         assert_eq!(names, vec!["L1".to_string(), "L2".to_string()]);
 
-        // COPY after the migration: the copies repeat GUIDs, the originals
-        // keep theirs, a second run renews only the copies.
+        // COPY depois da migração: as cópias repetem GUIDs, os originais
+        // mantêm os seus, uma segunda execução renova só as cópias.
         let coil_id = recs[&Handle::new(coil)].id.clone();
         let ladder_id = recs[&ladder_parts[0]].id.clone();
         let coil_copy = copy(&mut app, &[Handle::new(coil)], 1000.0)[0];
@@ -283,7 +285,7 @@ mod tests {
         assert_eq!(copied2.len(), 1, "one new GUID shared by the copy's parts");
         assert!(!copied2.contains(ladder_id.as_str()) && copied2.is_disjoint(&copied));
         assert_eq!(recs[&ladder_copy2[0]].get(el::record::NAME), Some("L3"));
-        // Idempotent.
+        // Idempotente.
         assert_eq!(app.el_assign_ids(i), 0);
     }
 
@@ -306,11 +308,11 @@ mod tests {
         assert_eq!(records(&app, i)[&Handle::new(contact)].id, id);
     }
 
-    /// Regression: COPY of a ladder touching the original, exactly one
-    /// ladder width to the right or to the left (a rail of the copy lies on
-    /// a rail of the original, records identical byte for byte). Each copy
-    /// gets one GUID of its own shared by all its parts; the original keeps
-    /// its GUID; a second run changes nothing.
+    /// Regressão: COPY de uma escada encostada no original, exatamente uma
+    /// largura de escada à direita ou à esquerda (um trilho da cópia fica
+    /// sobre um trilho do original, registros idênticos byte a byte). Cada
+    /// cópia recebe um GUID próprio compartilhado por todas as suas partes; o
+    /// original mantém seu GUID; uma segunda execução não muda nada.
     #[test]
     fn adjacent_ladder_copies_get_one_guid_each() {
         for dxs in [vec![200.0], vec![-200.0], vec![200.0, -200.0]] {
@@ -339,8 +341,8 @@ mod tests {
         }
     }
 
-    /// A lone rail copied onto the original's other rail cannot be told
-    /// from it: AEASSIGNIDS reports it and changes no ladder record.
+    /// Um trilho solto copiado sobre o outro trilho do original não pode ser
+    /// distinguido dele: AEASSIGNIDS o relata e não muda nenhum registro de escada.
     #[test]
     fn an_undecidable_ladder_copy_is_reported_not_guessed() {
         let (mut app, i) = app();
@@ -366,25 +368,25 @@ mod tests {
         assert_eq!(after, before, "nothing guessed");
     }
 
-    /// What `AEASSIGNIDS` said, run as the command.
+    /// O que o `AEASSIGNIDS` disse, executado como comando.
     fn run_said(app: &mut OpenCADStudio) -> Vec<String> {
         let before = app.command_line.history.len();
         let _ = app.dispatch_command("AEASSIGNIDS");
         app.command_line.history[before..].iter().map(|entry| entry.text.clone()).collect()
     }
 
-    /// The three outcomes of `AEASSIGNIDS` each say only what happened:
-    /// nothing to do; everything held back for ambiguity (no success
-    /// message); some ids assigned and some ladder parts held back.
+    /// Os três desfechos do `AEASSIGNIDS` dizem cada um só o que aconteceu:
+    /// nada a fazer; tudo retido por ambiguidade (sem mensagem de sucesso);
+    /// alguns ids atribuídos e algumas partes de escada retidas.
     #[test]
     fn aeassignids_tells_done_held_back_and_partial_apart() {
         let up_to_date = "Every electrical object already has an ID of its own.";
-        // Nothing to do.
+        // Nada a fazer.
         let (mut app, i) = app();
         app.electrical(i, Request::InsertLadder(el::ladder::Ladder { show_refs: false, ..ladder(0.0) }));
         let said = run_said(&mut app);
         assert_eq!(said, vec![up_to_date.to_string()], "{said:?}");
-        // Held back only: a stray rail on the other rail, nothing else to do.
+        // Só retido: um trilho solto sobre o outro trilho, nada mais a fazer.
         let doc = &app.tabs[i].scene.session.document;
         let parts: Vec<Handle> = drawing::read(doc).ladder_parts.values().flatten().copied().collect();
         let left = *parts
@@ -402,7 +404,7 @@ mod tests {
         assert_eq!(said.len(), 1, "{said:?}");
         assert!(said[0].starts_with("✕ INVALID: 3 ladder part(s) could not be told apart from a copy"), "{said:?}");
         assert!(!said.iter().any(|s| s == up_to_date || s.starts_with("IDs assigned")), "{said:?}");
-        // Partial: a wire without an id gets one, the ladder is held back.
+        // Parcial: um fio sem id recebe um, a escada fica retida.
         let mut line = Line::from_points(Vector3::new(0.0, -200.0, 0.0), Vector3::new(30.0, -200.0, 0.0));
         line.common.layer = "WIRES".into();
         app.tabs[i].scene.add_entities(vec![EntityType::Line(line)]);
@@ -411,7 +413,7 @@ mod tests {
             said,
             vec!["✕ INVALID: IDs assigned to 1 electrical object(s) (0 copied ID(s) renewed); 3 ladder part(s) held back: they could not be told apart from a copy. Erase or redraw the stray parts and run AEASSIGNIDS again.".to_string()],
         );
-        // All assigned: the plain message.
+        // Tudo atribuído: a mensagem simples.
         let (mut app, i) = self::app();
         let mut line = Line::from_points(Vector3::new(0.0, 0.0, 0.0), Vector3::new(30.0, 0.0, 0.0));
         line.common.layer = "WIRES".into();

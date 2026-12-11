@@ -1,5 +1,5 @@
-//! Reproducible F0 host demo with authored CSV oracles and physical round trips.
-//! It is deliberately separate from the twenty-sheet F1 acceptance scenario.
+//! Demonstração reprodutível do hospedeiro no F0, com oráculos CSV escritos à mão e idas e voltas físicas.
+//! É deliberadamente separada do cenário de aceite F1 de vinte folhas.
 
 use super::*;
 use serde::Deserialize;
@@ -141,8 +141,8 @@ fn f0_demo_save_reopen_matches_authored_csv_and_preserves_guids() {
         serde_json::from_str(include_str!("../../../docs/electrical/demo/f0-demo.json"))
             .expect("versioned fixture");
     let temporary = tempfile::tempdir().expect("demo temp directory");
-    // No environment variable is required. An explicit output directory keeps
-    // artifacts for a later GUI review; the test still verifies every artifact.
+    // Nenhuma variável de ambiente é necessária. Uma pasta de saída explícita guarda
+    // os artefatos para uma revisão posterior na GUI; o teste ainda verifica cada artefato.
     let output = if let Some(base) = std::env::var_os("OCS_UI_GATE_DEMO_DIR") {
         std::fs::create_dir_all(&base).expect("create demo output base");
         tempfile::Builder::new()

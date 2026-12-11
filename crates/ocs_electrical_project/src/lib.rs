@@ -1,6 +1,6 @@
-//! Electrical project model and durable lifecycle, independent of CAD/UI.
-//! The host supplies saved drawings and session projections. Permanent data
-//! remains SQLite; rebuilding the index never writes it.
+//! Modelo de projeto elétrico e ciclo de vida durável, independente de CAD/interface.
+//! O hospedeiro fornece desenhos salvos e projeções da sessão. Os dados permanentes
+//! continuam no SQLite; reconstruir o índice nunca os grava.
 
 pub mod manifest;
 pub mod repository;
