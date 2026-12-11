@@ -242,7 +242,7 @@ fn the_preview_pairs_the_big_font_found_next_to_the_drawing() {
 fn the_preview_draws_the_bold_and_italic_face_the_drawing_draws() {
     use crate::scene::text::sysfont;
     let mut app = manager();
-    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/web/fonts/latin.ttf"))
+    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/noto/latin.ttf"))
         .expect("bundled web font");
     let (bundled, _) = sysfont::register_font_file("Preview-Test.ttf", &bytes).expect("a face");
     // A family with a real italic face, where the machine has one.

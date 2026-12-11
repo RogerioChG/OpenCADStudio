@@ -987,34 +987,6 @@ inventory::submit!(crate::app::commands::AppCommandStart::new(
     start_geographiclocation
 ));
 
-fn start_report(app: &mut OpenCADStudio, _command_text: &str, _i: usize) -> Option<Task<Message>> {
-    // Pre-fill the GitHub issue body with version + platform so
-    // reports arrive with the basics already filled in. The rule
-    // is `***`: text typed right above a `---` line turns into a
-    // Markdown heading.
-    let body = format!(
-        "<!-- Describe the issue and the steps to reproduce it. -->\n\n\n\
-         ***\n- Open CAD Studio: v{}\n- Revision: {} ({}, {})\n- Platform: {}\n",
-        env!("OCS_FULL_VERSION"),
-        env!("OCS_GIT_REV"),
-        env!("OCS_COMMIT_DATE"),
-        env!("OCS_BUILD_PROFILE"),
-        crate::sys::platform_info(),
-    );
-    let url = format!(
-        "https://github.com/RogerioChG/OpenCAD/issues/new?body={}",
-        crate::sys::percent_encode(&body)
-    );
-    app.command_line
-        .push_info(crate::t!("Opening feedback page...").as_ref());
-    Some(crate::sys::open_url(&url, app.windows.main_window))
-}
-
-inventory::submit!(crate::app::commands::AppCommandStart::new(
-    &["REPORT"],
-    start_report
-));
-
 fn start_about(_app: &mut OpenCADStudio, _command_text: &str, _i: usize) -> Option<Task<Message>> {
     Some(Task::done(Message::About(AboutMsg::Open)))
 }

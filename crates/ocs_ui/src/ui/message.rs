@@ -234,7 +234,7 @@ pub enum Message {
     BlockCycle(crate::ui::messages::BlockCycleMsg),
     /// The block editor's action bars.
     BlockActionBar(crate::ui::messages::BlockActionBarMsg),
-    /// The About window, the graphics warning and the donation prompt.
+    /// The About window and the graphics warning.
     About(crate::ui::window::about::AboutMsg),
     /// Close whatever in-canvas modal dialog is open (Plan B).
     CloseModal,

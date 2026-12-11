@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate the language fonts served to the web build.
+# Regenerate the Noto language subsets in assets/fonts/noto (the desktop app
+# embeds lao.ttf as a UI fallback; text tests read the others).
 # The active language file is shared by the UI, drawing text and navigation
 # labels. Every file contains the common Latin ranges, so startup needs one
 # request; drawings can still fetch an additional script when necessary.

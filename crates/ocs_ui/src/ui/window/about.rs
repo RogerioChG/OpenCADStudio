@@ -306,7 +306,7 @@ pub fn view_window(
     .into()
 }
 
-/// The About window, the graphics warning and the donation prompt: the messages it sends the application.
+/// The About window and the graphics warning: the messages it sends the application.
 #[derive(Debug, Clone)]
 pub enum AboutMsg {
     // ── About window ────────────────────────────────────────────────────
@@ -318,5 +318,4 @@ pub enum AboutMsg {
     /// the verdict it described, so only a different one prompts again.
     GpuWarningSilence,
     CopyInfo,
-    DonationPromptDonate,
 }

@@ -90,7 +90,7 @@ fn a_system_font_stores_its_file_with_the_family_and_drops_stroke_settings() {
     use crate::scene::text::sysfont;
     // The bundled web font, on every machine; and a family with an
     // installed file, where the machine has one.
-    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/web/fonts/latin.ttf"))
+    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/noto/latin.ttf"))
         .expect("bundled web font");
     let (bundled, _) = sysfont::register_font_file("TextStyle-Test.ttf", &bytes).expect("a face");
     let installed = sysfont::families()

@@ -10,7 +10,6 @@ pub mod inquiry;
 pub mod layers;
 pub mod modify;
 pub mod properties;
-pub mod report;
 pub mod select;
 pub mod units;
 

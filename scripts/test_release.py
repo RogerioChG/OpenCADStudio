@@ -16,36 +16,6 @@ import release
 
 
 class ReleaseTests(unittest.TestCase):
-    def test_web_source_selection(self):
-        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/pages.yml").read_text()
-        source = workflow.split("      - name: Resolve release source\n", 1)[1]
-        script = textwrap.dedent(source.split("        run: |\n", 1)[1].split("\n      - uses:", 1)[0])
-        mock_gh = 'gh() { if [ "$1" = release ]; then echo v2026.37; else echo release-sha; fi; }\n'
-        cases = (
-            ({}, "release-sha", None),
-            ({"RELEASE_TAG": "v2026.37", "RELEASE_COMMIT": "release-sha"}, "release-sha", None),
-            ({"RELEASE_COMMIT": "wrong-sha"}, None, "Release tag and commit do not match"),
-            ({"BUILD_MAIN": "true"}, "main-sha", None),
-            ({"BUILD_MAIN": "true", "GITHUB_REF": "refs/heads/other"}, None, "Web hotfixes must run on main"),
-        )
-        with tempfile.TemporaryDirectory() as temp:
-            output = Path(temp) / "output"
-            for overrides, commit, error in cases:
-                with self.subTest(overrides=overrides):
-                    output.write_text("")
-                    result = subprocess.run(["bash", "-e", "-c", mock_gh + script], text=True, capture_output=True, env={
-                        **os.environ, "GITHUB_REPOSITORY": "owner/repo", "GITHUB_REF": "refs/heads/main",
-                        "GITHUB_SHA": "main-sha", "GITHUB_OUTPUT": str(output),
-                        "RELEASE_TAG": "", "RELEASE_COMMIT": "", "BUILD_MAIN": "false", **overrides,
-                    })
-                    if error:
-                        self.assertNotEqual(result.returncode, 0)
-                        self.assertIn(error, result.stdout)
-                        self.assertEqual(output.read_text(), "")
-                    else:
-                        self.assertEqual(result.returncode, 0, result.stderr)
-                        self.assertEqual(output.read_text(), f"tag=v2026.37\ncommit={commit}\n")
-
     def test_build_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
             binary = str(Path(temp) / "build-script")
@@ -257,34 +227,6 @@ class ReleaseTests(unittest.TestCase):
         updated_lock = release.update_cargo_lock_version(cargo_lock, "OpenCADStudio", "2026.47.0", "2026.48.0")
         self.assertIn('name = "unrelated"\nversion = "2026.47.0"', updated_lock)
         self.assertIn('name = "OpenCADStudio"\nversion = "2026.48.0"', updated_lock)
-
-    def test_sync_homebrew_validation_and_update(self):
-        with tempfile.TemporaryDirectory() as temp:
-            cask = Path(temp) / "open-cad-studio.rb"
-            cask.write_text(
-                textwrap.dedent("""\
-                    cask "open-cad-studio" do
-                      arch arm: "arm64", intel: "x86_64"
-
-                      version "2026.44"
-                      sha256 arm:   "0000000000000000000000000000000000000000000000000000000000000000",
-                             intel: "1111111111111111111111111111111111111111111111111111111111111111"
-                    end
-                """),
-                encoding="utf-8",
-            )
-            arm_sha = "a" * 64
-            intel_sha = "b" * 64
-            updated_version = release.sync_homebrew("v2026.48", arm_sha, intel_sha, cask)
-            self.assertEqual(updated_version, "2026.48")
-            text = cask.read_text(encoding="utf-8")
-            self.assertIn('version "2026.48"', text)
-            self.assertIn(f'sha256 arm:   "{arm_sha}"', text)
-            self.assertIn(f'intel: "{intel_sha}"', text)
-            with self.assertRaises(ValueError):
-                release.sync_homebrew("v2026.48", "not-a-sha", intel_sha, cask)
-            with self.assertRaises(ValueError):
-                release.sync_homebrew("bad-tag", arm_sha, intel_sha, cask)
 
 
 if __name__ == "__main__":

@@ -43,7 +43,7 @@ pub enum Script {
 
 impl Script {
     /// Same-origin asset path the web build fetches this script's font from.
-    /// Must match the files produced by `web/fonts/generate.sh`.
+    /// Must match the files produced by `assets/fonts/noto/generate.sh`.
     pub fn asset(self) -> &'static str {
         match self {
             Script::Latin => "fonts/latin.ttf",
@@ -236,7 +236,7 @@ pub fn set_cjk_lang_from_codepage(code_page: &str) -> bool {
 }
 
 /// The script font that covers `ch`, or `None` for control / uncovered code
-/// points. Ranges mirror the subset unicode ranges in `web/fonts/generate.sh`.
+/// points. Ranges mirror the subset unicode ranges in `assets/fonts/noto/generate.sh`.
 /// Chars outside every range (scripts with no shipped subset, e.g. most
 /// South-East Asian and African scripts) return `None` and render nothing —
 /// see `ttf_glyph::build_fallback`.

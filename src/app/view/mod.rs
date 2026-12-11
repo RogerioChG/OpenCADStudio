@@ -1189,9 +1189,6 @@ impl OpenCADStudio {
             .into()
         } else if tab.is_start {
             let page = start_page_view(
-                &self.start_feeds.videos,
-                self.start_feeds.videos_loading,
-                &self.start_feeds.video_thumbs,
                 &self.recent.recent_files,
                 self.recent.recent_pinned,
                 &self.recent_thumbs,
@@ -1204,7 +1201,6 @@ impl OpenCADStudio {
                 StartPanels {
                     recent: self.prefs.start_recent,
                     recent_centre: self.prefs.start_recent_centre,
-                    tutorials: self.prefs.start_tutorials,
                 },
             );
             if crate::scene::pipeline::viewport_pipeline_initialized() {
@@ -5570,9 +5566,6 @@ fn start_action_shape(mut style: button::Style) -> button::Style {
 }
 
 pub(super) fn start_page_view<'a>(
-    videos: &'a [crate::videos::VideoEntry],
-    videos_loading: bool,
-    video_thumbs: &'a std::collections::HashMap<String, iced::widget::image::Handle>,
     recents: &'a [std::path::PathBuf],
     pinned: usize,
     thumbs: &'a std::collections::HashMap<std::path::PathBuf, Option<iced::widget::image::Handle>>,
@@ -5586,9 +5579,6 @@ pub(super) fn start_page_view<'a>(
 ) -> Element<'a, Message> {
     responsive(move |size| {
         start_page_content(
-            videos,
-            videos_loading,
-            video_thumbs,
             recents,
             pinned,
             thumbs,
@@ -5612,13 +5602,9 @@ pub(super) struct StartPanels {
     pub recent: bool,
     /// Recent Documents in the middle, as wide as the page allows.
     pub recent_centre: bool,
-    pub tutorials: bool,
 }
 
 fn start_page_content<'a>(
-    videos: &'a [crate::videos::VideoEntry],
-    videos_loading: bool,
-    video_thumbs: &'a std::collections::HashMap<String, iced::widget::image::Handle>,
     recents: &'a [std::path::PathBuf],
     pinned: usize,
     thumbs: &'a std::collections::HashMap<std::path::PathBuf, Option<iced::widget::image::Handle>>,
@@ -5726,14 +5712,6 @@ fn start_page_content<'a>(
     .report_natural_width(action_width_out.clone());
 
     let mut secondary_items: Vec<Element<'a, Message>> = vec![
-        outline_btn(
-            crate::tr!("start", "send-feedback"),
-            Message::Ribbon(RibbonMsg::ToolClick {
-                tool_id: "REPORT".to_string(),
-                event: crate::modules::ModuleEvent::Command("REPORT".to_string()),
-            }),
-        )
-        .into(),
         outline_btn(crate::tr!("action", "options"), Message::Options(OptionsMsg::Open)).into(),
     ];
     secondary_items
@@ -5756,12 +5734,9 @@ fn start_page_content<'a>(
     .width(Fill)
     .height(Fill);
 
-    // Collapse side panels one at a time as width shrinks: Tutorials first,
-    // then Recent Documents. Without room
-    // for Recent Documents the page turns into tabs (`compact`).
+    // Without room for Recent Documents beside New/Open the page turns into
+    // tabs (`compact`).
     let panel_w = 280.0f32;
-    const VIDEO_PANEL_PADDING: f32 = 16.0;
-    const VIDEO_SCROLL_GUTTER: f32 = 14.0;
     let measured_action_w =
         f32::from_bits(action_width_out.load(std::sync::atomic::Ordering::Relaxed));
     let welcome_wide_min = measured_action_w.max(360.0);
@@ -5769,34 +5744,7 @@ fn start_page_content<'a>(
     // Recent Documents in the middle wants room for more than one column.
     let centre = show_recent && shown.recent_centre;
     let recent_min_w = if centre { panel_w * 2.0 } else { panel_w };
-    let panel_widths = [recent_min_w, panel_w];
-    // A panel hidden in Options takes no room.
-    let mut panel_visible = [show_recent, shown.tutorials];
-    let required_width = |visible: &[bool; 2]| {
-        let visible_panels = visible.iter().filter(|&&shown| shown).count();
-        welcome_wide_min
-            + panel_widths
-                .iter()
-                .zip(visible)
-                .filter_map(|(width, shown)| shown.then_some(*width))
-                .sum::<f32>()
-            + visible_panels as f32 * 16.0
-    };
-    // Re-measure after every collapse. There are no independent breakpoints:
-    // the available width and the panels' preferred widths decide the state.
-    for panel in [1usize, 0] {
-        if required_width(&panel_visible) <= avail {
-            break;
-        }
-        panel_visible[panel] = false;
-    }
-    let compact = show_recent && !panel_visible[0];
-    // Side panels keep their width beside the page; on a tab they fill it.
-    let side_w = if compact {
-        iced::Length::Fill
-    } else {
-        iced::Length::Fixed(panel_w)
-    };
+    let compact = show_recent && welcome_wide_min + recent_min_w + 16.0 > avail;
 
     let recent = show_recent.then(|| {
         recent_files_panel(
@@ -5822,114 +5770,6 @@ fn start_page_content<'a>(
         })
         .height(Fill);
 
-    // Tutorial-videos rail: the official playlist, fetched at boot (cached on
-    // disk) — thumbnail card + title per video, click opens the browser.
-    let videos_panel: Element<'a, Message> = {
-        // Derive the 16:9 cover box from the actual shared list width so the
-        // whole thumbnail remains visible when that width changes.
-        let thumb_h = (panel_w - VIDEO_PANEL_PADDING * 2.0 - VIDEO_SCROLL_GUTTER) * 9.0 / 16.0;
-        let mut list = column![text(crate::tr!("start", "tutorials"))
-            .size(crate::ui::style::start_metrics::SECTION_TITLE)]
-        .spacing(crate::ui::style::start_metrics::GAP_L)
-        .width(Fill)
-        // Keep the scrollbar off the thumbnails.
-        .padding(iced::Padding {
-            right: VIDEO_SCROLL_GUTTER,
-            ..iced::Padding::ZERO
-        });
-        for v in videos {
-            let mut card = column![]
-                .spacing(crate::ui::style::start_metrics::GAP)
-                .width(Fill);
-            if let Some(handle) = video_thumbs.get(&v.id) {
-                card = card.push(
-                    container(
-                        iced::widget::image(handle.clone())
-                            .width(Fill)
-                            .height(iced::Length::Fixed(thumb_h))
-                            .content_fit(iced::ContentFit::Contain),
-                    )
-                    .width(Fill)
-                    .height(iced::Length::Fixed(thumb_h))
-                    .style(|theme: &Theme| container::Style {
-                        border: Border {
-                            color: crate::ui::style::chrome::border(theme),
-                            width: crate::ui::style::kit_metrics::line(),
-                            radius: 6.0.into(),
-                        },
-                        ..Default::default()
-                    })
-                    .clip(true),
-                );
-            }
-            card = card.push(
-                text(v.title.clone())
-                    .size(crate::ui::style::text::UI_LARGE)
-                    .style(start_muted_style),
-            );
-            list = list.push(
-                mouse_area(card)
-                    .interaction(iced::mouse::Interaction::Pointer)
-                    .on_press(Message::FileOpen(FileOpenMsg::OpenUrl(crate::videos::watch_url(&v.id)))),
-            );
-        }
-        if videos.is_empty() {
-            let note = if videos_loading {
-                crate::tr!("start", "loading-videos")
-            } else {
-                crate::tr!("start", "videos-online")
-            };
-            list = list.push(
-                text(note)
-                    .size(crate::ui::style::text::UI_LARGE)
-                    .style(start_muted_style),
-            );
-        }
-        let playlist_btn = mouse_area(
-            container(
-                text(crate::tr!("start", "open-playlist")).size(crate::ui::style::text::UI_LARGE),
-            )
-            .padding(crate::ui::style::start_metrics::TAB_PAD)
-            .width(Fill)
-            .center_x(Fill)
-            .style(|theme: &Theme| {
-                let pair = theme.palette().danger.base;
-                container::Style {
-                    background: Some(Background::Color(pair.color)),
-                    border: Border {
-                        color: Color::TRANSPARENT,
-                        width: 0.0,
-                        radius: 6.0.into(),
-                    },
-                    text_color: Some(pair.text),
-                    ..Default::default()
-                }
-            }),
-        )
-        .interaction(iced::mouse::Interaction::Pointer)
-        .on_press(Message::FileOpen(FileOpenMsg::OpenUrl(crate::videos::PLAYLIST_URL.to_string())));
-        container(column![
-            iced::widget::scrollable(list).height(Fill),
-            Space::new().height(iced::Length::Fixed(
-                crate::ui::style::start_metrics::SECTION_GAP
-            )),
-            playlist_btn,
-        ])
-        .width(side_w)
-        .height(Fill)
-        .padding(VIDEO_PANEL_PADDING)
-        .style(|theme: &Theme| container::Style {
-            background: Some(Background::Color(crate::ui::style::chrome::panel(theme))),
-            border: Border {
-                color: crate::ui::style::chrome::border(theme),
-                width: crate::ui::style::kit_metrics::line(),
-                radius: 8.0.into(),
-            },
-            ..Default::default()
-        })
-        .into()
-    };
-
     let body: Element<'a, Message> = if !compact {
         // The panels side by side: Recent Documents first, or after New/Open
         // when it sits in the middle.
@@ -5939,10 +5779,7 @@ fn start_page_content<'a>(
         } else {
             (recent, Some(welcome))
         };
-        let row = first
-            .into_iter()
-            .chain(panel_visible[1].then_some(videos_panel))
-            .chain(second);
+        let row = first.into_iter().chain(second);
         iced::widget::Row::with_children(row)
             .spacing(crate::ui::style::start_metrics::GAP_XL)
             .height(Fill)
@@ -5992,14 +5829,9 @@ fn start_page_content<'a>(
             )
             .into()
         });
-        // Panels hidden in Options have no tab.
-        let videos_tab = shown.tutorials.then(|| {
-            tab_btn(crate::tr!("start", "videos"), super::StartSection::Videos).into()
-        });
         let tab_bar = Row::with_children(
             recent_tab
                 .into_iter()
-                .chain(videos_tab)
                 .chain([
                     tab_btn(crate::tr!("start", "welcome"), super::StartSection::Welcome).into(),
                 ]),
@@ -6014,20 +5846,9 @@ fn start_page_content<'a>(
                 .height(Fill)
                 .center_x(Fill)
                 .into(),
-            (super::StartSection::Recent, None) => welcome.into(),
-            (super::StartSection::Videos, _) if !shown.tutorials => welcome.into(),
-            (super::StartSection::Videos, _) => container(videos_panel)
-                .width(Fill)
-                .height(Fill)
-                .center_x(Fill)
-                .into(),
-            // This build has no Discussions or Supporters panels.
-            (
-                super::StartSection::Welcome
-                | super::StartSection::Discussions
-                | super::StartSection::Supporters,
-                _,
-            ) => welcome.into(),
+            (super::StartSection::Recent, None) | (super::StartSection::Welcome, _) => {
+                welcome.into()
+            }
         };
         column![
             container(tab_bar).center_x(Fill),
@@ -6752,9 +6573,6 @@ mod tests {
     fn recent_limit_plus_step_survives_an_overflowing_input() {
         let _ = start_page_content(
             &[],
-            false,
-            &std::collections::HashMap::new(),
-            &[],
             0,
             &std::collections::HashMap::new(),
             50,
@@ -6767,7 +6585,6 @@ mod tests {
             StartPanels {
                 recent: true,
                 recent_centre: false,
-                tutorials: true,
             },
         );
     }

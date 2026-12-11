@@ -46,23 +46,7 @@ jobs:
             python3 scripts/release.py prepare
           fi
 
-  # GITHUB_TOKEN releases do not trigger release events, so call both builds.
-  web:
-    needs: prepare
-    if: needs.prepare.outputs.ready == 'true'
-    permissions:
-      contents: write
-      discussions: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/pages.yml
-    with:
-      tag: ${{ needs.prepare.outputs.tag }}
-      commit: ${{ needs.prepare.outputs.commit }}
-    secrets:
-      OCS_PATREON_TOKEN: ${{ secrets.OCS_PATREON_TOKEN }}
-      OCS_GITHUB_TOKEN: ${{ secrets.OCS_GITHUB_TOKEN }}
-
+  # GITHUB_TOKEN releases do not trigger release events, so call the build.
   native:
     needs: prepare
     if: needs.prepare.outputs.ready == 'true'
@@ -74,7 +58,6 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag }}
       commit: ${{ needs.prepare.outputs.commit }}
     secrets:
-      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
       AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
@@ -83,5 +66,3 @@ jobs:
       AZURE_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_CERTIFICATE_PROFILE_NAME }}
       WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
       WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

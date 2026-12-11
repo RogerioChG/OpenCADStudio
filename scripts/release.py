@@ -199,22 +199,6 @@ def update_cargo_lock_version(content, package_name, old, new):
     return updated
 
 
-def sync_homebrew(tag, arm_sha, intel_sha, cask_path=Path("packaging/homebrew/open-cad-studio.rb")):
-    version = versions(tag)["version"]
-    for label, digest in (("arm", arm_sha), ("intel", intel_sha)):
-        if not re.fullmatch(r"[0-9a-f]{64}", digest):
-            raise ValueError(f"Invalid {label} SHA-256 digest: {digest!r}")
-    cask_path = Path(cask_path)
-    text = cask_path.read_text(encoding="utf-8")
-    text, v_count = re.subn(r'^(\s*version\s+")[^"]+(")', rf'\g<1>{version}\g<2>', text, count=1, flags=re.M)
-    text, arm_count = re.subn(r'^(\s*sha256\s+arm:\s*")[^"]+(")', rf'\g<1>{arm_sha}\g<2>', text, count=1, flags=re.M)
-    text, intel_count = re.subn(r'^(\s*intel:\s*")[^"]+(")', rf'\g<1>{intel_sha}\g<2>', text, count=1, flags=re.M)
-    if (v_count, arm_count, intel_count) != (1, 1, 1):
-        raise ValueError(f"Could not update Homebrew cask fields cleanly in {cask_path}")
-    cask_path.write_text(text, encoding="utf-8")
-    return version
-
-
 def prepare(publish):
     if run("git", "status", "--porcelain"):
         raise ValueError("Release preparation requires a clean working tree")
@@ -291,10 +275,9 @@ def verify_native(tag):
     release = gh("release", "view", tag, "--json", "assets,body,isDraft")
     expected = {
         f"OpenCADStudio-{tag}-{suffix}"
-        for suffix in ("linux-x86_64.AppImage", "linux-aarch64.AppImage", "linux-x86_64.snap",
+        for suffix in ("linux-x86_64.AppImage", "linux-aarch64.AppImage",
                        "windows-x86_64-portable.exe", "windows-x86_64-installer.msi",
-                       "windows-arm64-portable.exe", "windows-arm64-installer.msi",
-                       "macos-arm64.dmg", "macos-x86_64.dmg", "android-arm64.apk")
+                       "windows-arm64-portable.exe", "windows-arm64-installer.msi")
     }
     uploaded = {asset["name"] for asset in release["assets"] if asset["size"] > 0 and asset["state"] == "uploaded"}
     if release["isDraft"] or not release["body"].strip() or not expected <= uploaded:
@@ -311,19 +294,11 @@ def main():
     version_parser.add_argument("--tag", default="")
     verify_parser = commands.add_parser("verify-native")
     verify_parser.add_argument("--tag", required=True)
-    homebrew_parser = commands.add_parser("sync-homebrew")
-    homebrew_parser.add_argument("--tag", required=True)
-    homebrew_parser.add_argument("--arm-sha", required=True)
-    homebrew_parser.add_argument("--intel-sha", required=True)
-    homebrew_parser.add_argument("--cask", default="packaging/homebrew/open-cad-studio.rb")
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args.publish)
     elif args.command == "verify-native":
         verify_native(args.tag)
-    elif args.command == "sync-homebrew":
-        version = sync_homebrew(args.tag, args.arm_sha, args.intel_sha, args.cask)
-        output({"version": version, "cask": str(args.cask)})
     else:
         version = versions(args.tag or display_version(cargo_version()))
         if args.tag and version["cargo"] != cargo_version():

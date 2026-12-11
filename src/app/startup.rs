@@ -14,7 +14,6 @@ impl OpenCADStudio {
             self.pending.pending_startup_modals
                 .push_back(ModalKind::AssocPrompt);
         }
-        // This build has no donation prompt.
         self.show_next_startup_modal();
     }
 
@@ -24,7 +23,7 @@ impl OpenCADStudio {
         let showing = self.tool_ui.tool_windows.iter().any(|tool| {
             matches!(
                 tool.kind,
-                ModalKind::AssocPrompt | ModalKind::DonationPrompt | ModalKind::GpuWarning
+                ModalKind::AssocPrompt | ModalKind::GpuWarning
             )
         }) || self
             .pending.pending_startup_modals
@@ -123,12 +122,6 @@ impl OpenCADStudio {
             && self.active_modal.as_ref() == self.pending.pending_startup_modals.front()
         {
             self.pending.pending_startup_modals.pop_front();
-        }
-        if self.active_modal == Some(ModalKind::DonationPrompt)
-            && self.prefs.donation_prompt_version != env!("OCS_APP_VERSION")
-        {
-            self.prefs.donation_prompt_version = env!("OCS_APP_VERSION").to_string();
-            self.save_config();
         }
     }
 }
@@ -232,9 +225,7 @@ mod tests {
         let _ = app.update(Message::CloseModal);
         assert_eq!(app.active_modal, Some(ModalKind::AssocPrompt));
         let _ = app.update(Message::FileAssociation(crate::ui::messages::FileAssociationMsg::No));
-        // This build queues no donation prompt.
         assert_eq!(app.active_modal, Some(ModalKind::UpdateNotice));
-        assert!(app.prefs.donation_prompt_version.is_empty());
         let _ = app.update(Message::Update(UpdateMsg::NoticeClose));
         assert!(app.active_modal.is_none());
         assert!(app.pending.pending_startup_modals.is_empty());

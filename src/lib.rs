@@ -57,7 +57,6 @@ pub use ocs_base::par;
 #[cfg(not(target_arch = "wasm32"))]
 pub use ocs_model::parametric;
 pub use ocs_base::paths;
-pub mod patreon;
 pub mod perf {
     pub use ocs_base::perf::*;
     #[cfg(all(test, feature = "performance-audit"))]
@@ -76,7 +75,6 @@ pub use ocs_base::sysinfo;
 pub use ocs_base::text_match;
 pub use ocs_model::text;
 pub use ocs_ui::ui;
-pub mod videos;
 pub use ocs_base::wildcard;
 pub use ocs_base::xml_depth;
 

@@ -114,7 +114,7 @@ pub(super) struct State {
     pub start_enabled: bool,
     /// Set by the first control request of the session (or by a web host's
     /// boot-time opt-in): while control is enabled, startup prompts that
-    /// would block automation — the donation prompt — are suppressed (#1349).
+    /// would block automation are suppressed (#1349).
     pub automation_seen: bool,
     serial: u64,
     events: VecDeque<Value>,
@@ -741,16 +741,12 @@ impl OpenCADStudio {
 
     fn control_request_unguarded(&mut self, req: Value) -> (Value, Task<Message>) {
         // First control contact marks the session automated (#1349): a
-        // DonationPrompt that is still queued (not yet shown) is dropped so
-        // automation never waits behind it, and `queue_startup_prompts`
-        // stops queueing one. A prompt already on screen stays — a human
-        // may be reading it; clients close it with `close_modal`.
+        // startup prompt that is still queued (not yet shown) is dropped so
+        // automation never waits behind it. A prompt already on screen
+        // stays — a human may be reading it; clients close it with
+        // `close_modal`.
         if !self.control.automation_seen && self.control.enabled {
             self.control.automation_seen = true;
-            if !self.dialog_open(super::ModalKind::DonationPrompt) {
-                self.pending.pending_startup_modals
-                    .retain(|kind| kind != &super::ModalKind::DonationPrompt);
-            }
             if !self.dialog_open(super::ModalKind::AssocPrompt) {
                 self.pending.pending_startup_modals
                     .retain(|kind| kind != &super::ModalKind::AssocPrompt);
@@ -6656,7 +6652,7 @@ mod tests {
     #[test]
     fn font_register_makes_a_style_file_resolve() {
         use base64::Engine as _;
-        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/web/fonts/greek.ttf"))
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/noto/greek.ttf"))
             .expect("bundled web font");
         let mut app = OpenCADStudio::new_for_test();
         request(&mut app, json!({"op":"new"}));

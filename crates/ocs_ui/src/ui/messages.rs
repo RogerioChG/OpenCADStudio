@@ -194,7 +194,6 @@ pub enum ModalKind {
     PluginManager,
     PluginConsent,
     UpdateNotice,
-    DonationPrompt,
     LayerStateManager,
     LayerTranslator,
     DrawingUnits,
@@ -457,11 +456,8 @@ pub enum SaveContinuation {
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, serde::Serialize, serde::Deserialize)]
 pub enum StartSection {
     Recent,
-    Videos,
     #[default]
     Welcome,
-    Discussions,
-    Supporters,
 }
 
 #[derive(Debug, Clone)]
@@ -755,16 +751,6 @@ pub struct Stamp {
     pub len: u64,
 }
 
-/// One playlist entry, ready for the Start page.
-#[derive(Clone, Debug, serde::Deserialize)]
-pub struct VideoEntry {
-    pub id: String,
-    pub title: String,
-    /// JPEG bytes of the thumbnail (from cache or the network), if available.
-    #[serde(default)]
-    pub thumb: Option<Vec<u8>>,
-}
-
 /// Quad display-option messages, shared by the Options window, the status
 /// bar's QUAD popup and the `SETVAR` reflection of the quad sysvars. Kept
 /// here (next to the other quad glue) and re-exported via
@@ -826,7 +812,6 @@ impl ModalKind {
             | K::Options
             | K::XrefHelp
             | K::UpdateNotice
-            | K::DonationPrompt
             | K::GpuWarning
             | K::AssocPrompt
             | K::Unsaved
@@ -2092,15 +2077,13 @@ pub enum FileAssociationMsg {
     AssocResult(Result<String, String>),
 }
 
-/// The Start page: its sections, templates and what it fetched at boot: the messages it sends the application.
+/// The Start page: its sections and templates: the messages it sends the application.
 #[derive(Debug, Clone)]
 pub enum StartPageMsg {
     /// Select which section a narrow (tabbed) Start page shows.
     StartSectionSelect(StartSection),
     /// Open (true) or close the start page's template list.
     StartTemplates(bool),
-    /// Tutorial-playlist videos fetched at boot for the Start page.
-    VideosFetched(Result<Vec<VideoEntry>, String>),
     /// Set how many recent documents to keep (persisted).
     Limit(usize),
     View(RecentView),

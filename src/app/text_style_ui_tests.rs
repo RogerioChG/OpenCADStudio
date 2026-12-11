@@ -34,7 +34,7 @@ fn app_with(styles: Vec<TextStyle>) -> OpenCADStudio {
 /// is the bundled web font, so every machine has it, not only those with
 /// office fonts installed.
 fn font_list_open() -> OpenCADStudio {
-    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/web/fonts/latin.ttf"))
+    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/noto/latin.ttf"))
         .expect("bundled web font");
     let (family, _) = crate::scene::text::sysfont::register_font_file("FontList-Test.ttf", &bytes)
         .expect("a face");

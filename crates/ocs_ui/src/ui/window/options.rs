@@ -69,10 +69,6 @@ pub struct AppPrefs {
     pub start_recent: bool,
     /// The Start page puts Recent Documents in the middle.
     pub start_recent_centre: bool,
-    /// The Start page shows the Tutorials panel.
-    pub start_tutorials: bool,
-    /// The Start page shows the Discussions panel.
-    pub start_discussions: bool,
     /// ETRANSMIT/ARCHIVE: preserve, structured-by-type, or flat layout.
     pub transmittal_layout: crate::io::transmit::TransmittalLayout,
     /// TEXTFILL: fill TrueType glyphs rather than drawing them hollow.
@@ -551,11 +547,6 @@ pub fn view_window<'a>(
                         switch(prefs.start_recent_centre).on_toggle(|v0| {
                             Message::Options(OptionsMsg::StartRecentCentreChanged(v0))
                         }),
-                    ),
-                    Setting::new(
-                        crate::tr!("options", "start-tutorials"),
-                        switch(prefs.start_tutorials)
-                            .on_toggle(|v0| Message::Options(OptionsMsg::StartTutorialsChanged(v0))),
                     ),
                 ],
             ),
@@ -2514,8 +2505,6 @@ pub enum OptionsMsg {
     AppMenuRecentChanged(bool),
     StartRecentChanged(bool),
     StartRecentCentreChanged(bool),
-    StartTutorialsChanged(bool),
-    StartDiscussionsChanged(bool),
     /// Options: open the Plot / Page Setup dialog for every new layout.
     PageSetupOnNewLayoutChanged(bool),
     /// Toggle filled TrueType glyphs (TEXTFILL).

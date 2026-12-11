@@ -468,11 +468,6 @@ impl OpenCADStudio {
                 let info = crate::ui::window::about::report(&crate::BUILD_INFO);
                 crate::sys::clipboard_write(info)
             }
-            // This build has no donation page; the prompt is never queued.
-            AboutMsg::DonationPromptDonate => {
-                self.close_active_modal();
-                Task::none()
-            }
         }
     }
 }
@@ -1442,17 +1437,6 @@ impl OpenCADStudio {
                     self.start_page.start_templates = None;
                     return self.dispatch_command("NEW");
                 }
-                Task::none()
-            }
-            StartPageMsg::VideosFetched(Ok(videos)) => {
-                self.start_feeds.videos_loading = false;
-                self.set_videos(videos);
-                Task::none()
-            }
-            // Offline / markup change: keep whatever the on-disk cache seeded.
-            StartPageMsg::VideosFetched(Err(error)) => {
-                log::warn!("Start page videos: {error}");
-                self.start_feeds.videos_loading = false;
                 Task::none()
             }
         }

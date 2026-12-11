@@ -1519,10 +1519,6 @@ mod tests {
         icon_files(&icons_dir(), &mut files);
         assert!(files.len() > 800, "only {} icon files", files.len());
         for path in files {
-            // A brand logo, kept as its owner draws it.
-            if path.ends_with("reddit.svg") {
-                continue;
-            }
             let bytes = std::fs::read(&path).unwrap();
             let source = std::str::from_utf8(&bytes).unwrap();
             let name = path.display();

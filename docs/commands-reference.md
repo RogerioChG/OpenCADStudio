@@ -289,7 +289,6 @@ Generated from the command registry of OpenCADStudio `main` (commit f664c42, 202
 | `RECT_CEN` | — | Rectangle from its centre. † |
 | `RECT_ROT` | — | Rotated rectangle. † |
 | `REGION` | — | Converts closed 2D shapes (lines, polylines, circles) into a 2D surface region object. *Tip:* Regions support boolean operations (UNION, SUBTRACT, INTERSECT and calculation of mass/area properties. |
-| `REPORT` | — | Ribbon: Report. |
 | `REVCLOUD` | — | Creates a revision cloud composed of contiguous arc segments to highlight drawing changes. *Tip:* Use the "Arc length" option to scale the cloud scallops to match the sheet viewport scale before placing. |
 | `REVCLOUD_FREEHAND` | — | Revision cloud drawn freehand. † |
 | `REVCLOUD_POLYGONAL` | — | Revision cloud from polygon points. † |

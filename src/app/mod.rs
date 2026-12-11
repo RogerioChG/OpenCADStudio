@@ -574,8 +574,6 @@ pub(super) struct OpenCADStudio {
     pub(crate) constraint_ui: ConstraintUi,
     /// The application's OS windows (`AppWindows`).
     pub(crate) windows: AppWindows,
-    /// What the Start page fetched (`StartFeeds`).
-    pub(crate) start_feeds: StartFeeds,
     /// The drawing tabs' hover and menus (`DocTabsUi`).
     pub(crate) doc_tabs_ui: DocTabsUi,
     /// Drawings being opened, saved and autosaved (`FileJobs`).
@@ -1254,17 +1252,6 @@ pub(crate) struct AppWindows {
 }
 
 
-/// What the Start page fetched: supporters, videos, discussions and recent-file thumbnails.
-pub(crate) struct StartFeeds {
-    /// Tutorial-playlist videos for the Start page: seeded from the on-disk
-    /// cache at boot, refreshed by a live playlist fetch.
-    videos: Vec<crate::videos::VideoEntry>,
-    /// Decoded thumbnail handles keyed by video id — built once per video when
-    /// the list arrives, so the view never re-decodes JPEG bytes per frame.
-    video_thumbs: std::collections::HashMap<String, iced::widget::image::Handle>,
-    /// True while the boot-time playlist fetch is still in flight.
-    videos_loading: bool,
-}
 
 
 /// The drawing tabs' hover and menus.
@@ -2759,23 +2746,6 @@ pub use crate::scene::clipboard::*;
 pub use crate::ui::message::*;
 
 impl OpenCADStudio {
-    /// Install the Start-page video list, decoding each thumbnail's JPEG into
-    /// an image Handle exactly once (a fresh Handle per view frame would
-    /// re-upload the texture every frame).
-    fn set_videos(&mut self, videos: Vec<crate::videos::VideoEntry>) {
-        if videos.is_empty() {
-            return;
-        }
-        self.start_feeds.video_thumbs = videos
-            .iter()
-            .filter_map(|v| {
-                let bytes = v.thumb.clone()?;
-                Some((v.id.clone(), iced::widget::image::Handle::from_bytes(bytes)))
-            })
-            .collect();
-        self.start_feeds.videos = videos;
-    }
-
     pub(crate) fn new() -> Self {
         crate::sys::startup_times::mark("App::new: begin");
         let (config, config_notice) = config::AppConfig::load();
@@ -2980,11 +2950,6 @@ impl OpenCADStudio {
                 #[cfg(not(target_arch = "wasm32"))]
                 pointer_feed: None,
                 main_window: None,
-            },
-            start_feeds: StartFeeds {
-                videos: Vec::new(),
-                video_thumbs: std::collections::HashMap::new(),
-                videos_loading: false,
             },
             doc_tabs_ui: DocTabsUi {
                 hovered_doc_tab: None,
@@ -4307,29 +4272,6 @@ impl OpenCADStudio {
         };
         #[cfg(target_arch = "wasm32")]
         let plugin_failures = Task::none();
-        // Tutorial videos: show the on-disk cache instantly, refresh from the
-        // live playlist in the background. Nothing ships in the binary. The
-        // fetch runs on its own OS thread — its several sequential HTTP
-        // requests would otherwise sit on the async executor and hold up the
-        // rest of the boot tasks (the Start page waited on it).
-        #[cfg(not(target_arch = "wasm32"))]
-        let videos_fetch = {
-            s.set_videos(crate::videos::load_cached());
-            s.start_feeds.videos_loading = true;
-            let (tx, rx) = iced::futures::channel::oneshot::channel();
-            std::thread::spawn(move || {
-                let _ = tx.send(crate::videos::fetch_playlist());
-            });
-            Task::perform(
-                async move {
-                    rx.await
-                        .unwrap_or_else(|_| Err("video fetch thread died".into()))
-                },
-                |v0| Message::StartPage(StartPageMsg::VideosFetched(v0)),
-            )
-        };
-        #[cfg(target_arch = "wasm32")]
-        let videos_fetch = Task::none();
         // Recent-file thumbnails: decoded off-thread — parsing every recent
         // DWG's preview on the boot path held the first frame back.
         let thumbs_fetch = s.refresh_recent_thumbs();
@@ -4341,7 +4283,6 @@ impl OpenCADStudio {
                 focus_cmd,
                 cli_open,
                 script,
-                videos_fetch,
                 thumbs_fetch,
                 plugin_failures,
             ]),
@@ -4357,15 +4298,14 @@ impl OpenCADStudio {
         let mut s = Self::new();
         let embed_mode = crate::io::host_bridge::is_embed_mode();
         if embed_mode {
-            s.prefs.donation_prompt_version = env!("OCS_APP_VERSION").to_string();
             s.control.automation_seen = true;
             s.control.enabled = crate::io::host_bridge::is_automation_allowed();
             crate::io::host_bridge::install();
         }
         // A web host that intends to automate can opt in before the first
         // control request by setting `opencadstudio.automation` to "1" in
-        // localStorage (the same pre-load mechanism the settings use): the
-        // startup donation prompt then never queues (#1349).
+        // localStorage (the same pre-load mechanism the settings use): startup
+        // prompts then never queue (#1349).
         if !embed_mode
             && web_sys::window()
                 .and_then(|window| window.local_storage().ok().flatten())
@@ -4382,8 +4322,6 @@ impl OpenCADStudio {
             Task::done(Message::Platform(crate::ui::messages::PlatformMsg::PollWebFonts)),
             Task::done(Message::Platform(crate::ui::messages::PlatformMsg::ApplyWebFont(primary_font))),
         ]);
-        s.start_feeds.videos_loading = true;
-        let videos = Task::perform(crate::videos::fetch_playlist_web(), |v0| Message::StartPage(StartPageMsg::VideosFetched(v0)));
         let thumbs_fetch = if embed_mode {
             Task::none()
         } else {
@@ -4448,7 +4386,6 @@ impl OpenCADStudio {
             Task::batch([
                 focus,
                 fonts,
-                videos,
                 thumbs_fetch,
                 autosave_scan,
                 deep_link,
@@ -4470,7 +4407,6 @@ use crate::ui::messages::TabMsg;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ui::messages::FileOpenMsg;
 use crate::command::result::DocumentEdit;
-use crate::ui::messages::StartPageMsg;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ui::messages::ScriptMsg;
 

@@ -7071,7 +7071,6 @@ DEAD
             .expect("the start_allowed gate moved — re-point this test");
         // Welcome-page links plus app-wide configuration commands.
         let standalone = [
-            "REPORT",
             "ABOUT",
             "CHANGELOG",
             "CUI",

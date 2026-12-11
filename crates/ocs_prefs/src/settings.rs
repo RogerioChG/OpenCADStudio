@@ -582,12 +582,6 @@ pub struct UserSettings {
     /// page allows, with New/Open as a narrow column to its left.
     #[serde(default)]
     pub start_recent_centre: bool,
-    /// The Start page shows the Tutorials panel.
-    #[serde(default = "default_true")]
-    pub start_tutorials: bool,
-    /// The Start page shows the Discussions panel.
-    #[serde(default = "default_true")]
-    pub start_discussions: bool,
     /// Custom font source base URL (empty = the OpenCADStudio community
     /// repository). Each missing font is fetched as `{base}/{file_name}`,
     /// so an intranet folder or a private GitHub raw folder both work.
@@ -599,8 +593,6 @@ pub struct UserSettings {
     /// Preserve source paths, group resources by type, or keep every file flat.
     #[serde(default)]
     pub transmittal_layout: crate::io::transmit::TransmittalLayout,
-    /// App version whose donation prompt has been displayed.
-    pub donation_prompt_version: String,
     /// The graphics verdict (`GpuStatus::identity()`) whose warning popup the
     /// user chose not to see again. Empty = always show. Keyed by verdict so
     /// silencing "software rendering on llvmpipe" does not silence a later,
@@ -1110,12 +1102,9 @@ impl Default for UserSettings {
             app_menu_recent: true,
             start_recent: true,
             start_recent_centre: false,
-            start_tutorials: true,
-            start_discussions: true,
             font_source_url: String::new(),
             qnew_template: String::new(),
             transmittal_layout: crate::io::transmit::TransmittalLayout::Structured,
-            donation_prompt_version: String::new(),
             gpu_warning_silenced: String::new(),
             disabled_plugins: Vec::new(),
             plugin_repos: Vec::new(),
@@ -1570,8 +1559,6 @@ impl UserSettings {
             M::AppMenuRecentChanged(on) => self.app_menu_recent = on,
             M::StartRecentChanged(on) => self.start_recent = on,
             M::StartRecentCentreChanged(on) => self.start_recent_centre = on,
-            M::StartTutorialsChanged(on) => self.start_tutorials = on,
-            M::StartDiscussionsChanged(on) => self.start_discussions = on,
             M::ZoomWheelReversedChanged(reversed) => self.zoom_wheel_reversed = reversed,
             M::NavigationStyleChanged(style) => self.navigation_style = style,
             M::MenuBarChanged(shown) => self.show_menu_bar = shown,

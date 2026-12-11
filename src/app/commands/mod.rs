@@ -1235,7 +1235,6 @@ pub fn start_allowed(cmd: &str) -> bool {
             | "OPEN"
             | "EXIT"
             | "QUIT"
-            | "REPORT"
             | "CHANGELOG"
             | "ABOUT"
             | "PLUGINS"
@@ -1831,7 +1830,6 @@ inventory::submit!(crate::command::CommandRegistration {
         "QUIT",
         "REDO",
         "RENAME",
-        "REPORT",
         "SA",
         "SAVE",
         "SAVEAS",

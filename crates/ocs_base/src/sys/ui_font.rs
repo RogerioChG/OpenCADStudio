@@ -170,7 +170,7 @@ static GENERATION: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::
 /// fallback lands on an older looped face that is hard to read at ribbon
 /// sizes, so the Lao UI maps sans-serif to this one instead.
 #[cfg(not(target_arch = "wasm32"))]
-static LAO_UI_FONT_BYTES: &[u8] = include_bytes!("../../../../web/fonts/lao.ttf");
+static LAO_UI_FONT_BYTES: &[u8] = include_bytes!("../../../../assets/fonts/noto/lao.ttf");
 
 /// Load [`LAO_UI_FONT_BYTES`] once and return its family as the database
 /// spells it.

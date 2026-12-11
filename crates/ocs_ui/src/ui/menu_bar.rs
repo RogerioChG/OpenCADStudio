@@ -710,7 +710,6 @@ const MENUS: &[(&str, &[Entry])] = &[
         &[
             Cmd("Help", "HELP", "F1"),
             Cmd("Keyboard Shortcuts", "SHORTCUTS", ""),
-            Cmd("Send Feedback", "FEEDBACK", ""),
             Sep,
             Cmd("Check for Updates...", "CHECKFORUPDATES", ""),
             Cmd("About Open CAD Studio", "ABOUT", ""),

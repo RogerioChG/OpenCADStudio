@@ -55,7 +55,6 @@ impl OpenCADStudio {
             Some(K::PluginManager) => crate::tr!("modal", "plugin-manager"),
             Some(K::PluginConsent) => crate::t!("Approve Native Plugins").into_owned(),
             Some(K::UpdateNotice) => crate::tr!("modal", "update-available"),
-            Some(K::DonationPrompt) => crate::tr!("donation", "title"),
             Some(K::LayerStateManager) => crate::tr!("modal", "layer-state-manager"),
             Some(K::LayerTranslator) => crate::t!("Layer Translator").into_owned(),
             Some(K::DrawingUnits) => crate::t!("Drawing Units").into_owned(),
@@ -374,8 +373,6 @@ impl OpenCADStudio {
                             app_menu_recent: self.prefs.app_menu_recent,
                             start_recent: self.prefs.start_recent,
                             start_recent_centre: self.prefs.start_recent_centre,
-                            start_tutorials: self.prefs.start_tutorials,
-                            start_discussions: self.prefs.start_discussions,
                             transmittal_layout: self.prefs.transmittal_layout,
                             page_setup_on_new_layout: self.plot_ui.plot_dialog.page_setup_on_new_layout,
                             textfill: self.prefs.textfill,
@@ -1986,9 +1983,6 @@ impl OpenCADStudio {
                 crate::ui::style::dimstyle::view_window(self.dim_style_view(), flow)
             }),
             super::super::ModalKind::AssocPrompt => automatic_flow(ex, default_assoc_dialog_window),
-            super::super::ModalKind::DonationPrompt => {
-                sized_flow(ex, 540, 360, donation_dialog_window)
-            }
             super::super::ModalKind::GpuWarning => sized_flow(ex, 520, 400, |flow| {
                 gpu_warning_window(&self.gpu.gpu_status, flow)
             }),
@@ -3170,40 +3164,6 @@ fn gpu_warning_window(
     .style(dialog_body_style)
     .center_x(sizing.width)
     .center_y(sizing.height)
-    .padding([24, 28])
-    .into()
-}
-
-fn donation_dialog_window(sizing: crate::ui::modal::ModalSizing) -> Element<'static, Message> {
-    container(
-        column![
-            text(crate::tr!("donation", "heading")).size(18),
-            row![
-                text(crate::tr!("donation", "body")).size(14).width(Fill),
-                crate::ui::icons::themed(crate::ui::icons::HEART, 52.0),
-            ]
-            .spacing(20)
-            .align_y(iced::Center),
-            row![
-                Space::new().width(Fill),
-                dialog_button(
-                    crate::tr!("start", "donate"),
-                    Message::About(AboutMsg::DonationPromptDonate),
-                    button::primary,
-                ),
-                dialog_button(
-                    crate::tr!("donation", "decline"),
-                    Message::CloseModal,
-                    button::secondary,
-                ),
-            ]
-            .spacing(8)
-            .align_y(iced::Center),
-        ]
-        .spacing(18)
-        .width(sizing.width),
-    )
-    .style(dialog_body_style)
     .padding([24, 28])
     .into()
 }

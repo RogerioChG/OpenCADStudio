@@ -1052,7 +1052,7 @@ mod tests {
     #[test]
     fn registered_font_file_resolves_by_file_name() {
         let _one = one_at_a_time();
-        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/fonts/greek.ttf"))
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/noto/greek.ttf"))
             .expect("bundled web font");
         let (family, faces) =
             register_font_file("C:\\Fonts\\HostRegistered-Test.ttf", &bytes).expect("a face");
@@ -1193,7 +1193,7 @@ mod tests {
     #[test]
     fn transmittal_font_dirs_register_exact_truetype_files() {
         let _one = one_at_a_time();
-        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/fonts/greek.ttf"))
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/noto/greek.ttf"))
             .expect("bundled web font");
         for (tag, nested, structured) in [
             ("root", false, true),
@@ -1250,7 +1250,7 @@ mod tests {
             std::fs::write(
                 base.join("assets/shared.ttf"),
                 std::fs::read(
-                    concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/fonts/").to_owned() + source,
+                    concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/noto/").to_owned() + source,
                 )
                 .unwrap(),
             )
@@ -1339,7 +1339,7 @@ mod tests {
     #[test]
     fn a_panic_while_a_font_is_parsed_does_not_break_later_text() {
         let _one = one_at_a_time();
-        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/fonts/greek.ttf"))
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/noto/greek.ttf"))
             .expect("bundled web font");
         let (family, _) = register_font_file("Poison-Test.ttf", &bytes).expect("a face");
         // The bundled subsets all call their family "Noto Sans", and the
