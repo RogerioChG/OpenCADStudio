@@ -46,6 +46,13 @@ struct SavedBase{identity:drawings::SavedIdentity,path:String,hash:String,finger
 struct DocumentBase{path:String,hash:String}
 
 impl Completion {
+ async fn mutation(session:Session,result:Result<String,String>)->Self {
+   let mut done=Self::session(session,result).await;
+   // O índice já foi invalidado pela mutação. Sua chave antiga não pode
+   // acusar como externa a alteração que a própria sessão acabou de publicar.
+   done.invalidate_sources=true;
+   done
+ }
  async fn session(mut session:Session,result:Result<String,String>)->Self {
    let mut error=result.as_ref().err().cloned();
    if let Err(e)=session.refresh().await{error.get_or_insert(e);}
@@ -232,7 +239,7 @@ impl OpenCADStudio {
    "AEMOVESHEETUP"|"AEMOVESHEETDOWN"|"AEREMOVESHEET"=>{
     if let Some(sheet)=self.project_selected(&session){let id=sheet.id.clone();let removing=name=="AEREMOVESHEET";let mut session=session;let mut next=session.manifest.clone();
      if name=="AEREMOVESHEET"{next.sheets.retain(|s|s.id!=id);}else{let _=next.move_sheet(&id,if name=="AEMOVESHEETUP"{-1}else{1});}
-     return self.project_task(async move {let result=async{if removing{let functions:Vec<db::Function>=serde_json::from_value(session.repo.logical(&session.manifest,json!({"op":"functions"})).await?).map_err(|e|e.to_string())?;if functions.iter().any(|f|matches!(&f.placement,db::Placement::Placed{sheet,..} if *sheet==id)){return Err(crate::t!("Unplace logical functions before removing their sheet from the project").into_owned());}}session.save_manifest(next).await?;Ok(crate::t!("Project sheet list saved; drawing files were preserved").into_owned())}.await;Ok(Completion::session(session,result).await)});
+     return self.project_task(async move {let result=async{if removing{let functions:Vec<db::Function>=serde_json::from_value(session.repo.logical(&session.manifest,json!({"op":"functions"})).await?).map_err(|e|e.to_string())?;if functions.iter().any(|f|matches!(&f.placement,db::Placement::Placed{sheet,..} if *sheet==id)){return Err(crate::t!("Unplace logical functions before removing their sheet from the project").into_owned());}}session.save_manifest(next).await?;Ok(crate::t!("Project sheet list saved; drawing files were preserved").into_owned())}.await;Ok(Completion::mutation(session,result).await)});
     }
    }
    "AEADDDRAWINGS"=>return self.project_add_files(),

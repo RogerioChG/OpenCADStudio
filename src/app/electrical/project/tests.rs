@@ -461,3 +461,6 @@ include!("independent_tag1f.rs");
 
 #[path = "provider_checkpoint_tests.rs"]
 mod provider_checkpoint_tests;
+
+#[path = "validation_freshness_tests.rs"]
+mod validation_freshness_tests;
