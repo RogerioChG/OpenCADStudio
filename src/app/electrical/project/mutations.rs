@@ -65,7 +65,7 @@ fn update_documents(session:&Session,docs:&mut [drawings::SheetDocument],tags:bo
    let references=peers.iter().map(|(sheet,other)|{let schematic=&snapshots[*sheet].schematic;let reference=schematic.line_ref(other.at).map(|n|n.to_string()).unwrap_or_else(||"?".into());schematic.settings.xref_format.replace("%S",&docs_sheet_number(session,*sheet)).replace("%N",&reference)}).collect::<Vec<_>>().join(",");
    change(&mut source.doc,arrow.key,&[("XREF",references)]);
   }}
-  if wires{let networks=snapshot.schematic.networks();
+  if wires{let networks=snapshot.networks();
    for (n,net) in networks.iter().enumerate(){let Some(text)=wire_plan.networks.get(&(i,n)).cloned()else{continue;};
     let contains=|at|net.wires.iter().any(|w|ocs_electrical::geom::on_segment(at,snapshot.schematic.wires[*w].a,snapshot.schematic.wires[*w].b,0.05));
     let markers:Vec<_>=snapshot.wire_numbers.iter().filter(|m|contains(m.at)).collect();

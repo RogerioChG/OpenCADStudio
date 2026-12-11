@@ -65,7 +65,12 @@ pub(super) fn read_arrows(doc: &document::Document) -> Vec<Arrow> {
 /// Add the drawing's signal links to a snapshot so wire networks continue
 /// from each source arrow to its destinations.
 pub(super) fn augment(doc: &document::Document, snap: &mut drawing::Snapshot) {
-    snap.schematic.links = el::signals::links(&read_arrows(doc));
+    let links = el::signals::links(&read_arrows(doc));
+    if snap.schematic.links != links {
+        // Uma projeção externa pode alterar os sinais depois de ler a aba.
+        snap.live_networks = None;
+    }
+    snap.schematic.links = links;
 }
 
 fn v3(q: P2) -> Vector3 {
@@ -548,7 +553,7 @@ impl OpenCADStudio {
         let snap = self.signal_snapshot(i);
         let s = &snap.schematic;
         let xrefs = el::signals::xref_texts(&arrows, s);
-        let nets = s.networks();
+        let nets = snap.networks();
         let number_of = |q: P2| -> String {
             let Some(w) = s.wires_at(q).first().copied() else { return String::new() };
             let Some(net) = nets.iter().find(|n| n.wires.contains(&w)) else { return String::new() };
