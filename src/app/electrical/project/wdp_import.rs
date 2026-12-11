@@ -1008,7 +1008,7 @@ mod tests {
             .last_error
             .as_ref()
             .unwrap()
-            .contains("Choose explicitly"));
+            .contains("Choose the import mode"));
         assert!(!app.palettes.electrical.project.busy);
         let session = app.palettes.electrical.project.session.as_ref().unwrap();
         assert_eq!(session.manifest, original_manifest);

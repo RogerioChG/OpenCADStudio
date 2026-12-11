@@ -163,12 +163,14 @@ impl OpenCADStudio {
  }
  pub(super) fn project_import_wdp(&mut self)->Task<Message>{
   let mode=if self.palettes.electrical.project.session.is_some(){String::new()}else{"new".into()};
-  self.project_form("AEIMPORTWDP","Import WDP",vec![("mode","Import mode (new or merge)",mode,0),("name","New project name (blank uses WDP name)",String::new(),0),("path","New project file",String::new(),0)],vec![]);
+  self.project_form("AEIMPORTWDP","Import WDP",vec![("mode","Import mode",mode,0),("name","New project name (blank uses WDP name)",String::new(),0),("path","New project file",String::new(),0)],vec![]);
+  // O modo é escolhido em botões traduzidos; o valor gravado continua new/merge.
+  self.project_form_choices("mode",&[("new","New project"),("merge","Merge into active project")]);
   Task::none()
  }
  pub(super) fn project_import_wdp_submit(&mut self,values:BTreeMap<String,String>)->Task<Message>{
   let mode=values.get("mode").map(|v|v.trim().to_ascii_lowercase()).unwrap_or_default();
-  if !matches!(mode.as_str(),"new"|"merge"){self.el_error(crate::t!("Choose explicitly: new project or merge into the active project (new/merge).").into_owned());return Task::none();}
+  if !matches!(mode.as_str(),"new"|"merge"){self.el_error(crate::t!("Choose the import mode: new project or merge into the active project.").into_owned());return Task::none();}
   let session=self.palettes.electrical.project.session.clone();
   if mode=="merge"&&session.is_none(){self.el_error(crate::t!("Open a project before choosing WDP merge.").into_owned());return Task::none();}
   let name=values.get("name").cloned().unwrap_or_default();let path=values.get("path").cloned().unwrap_or_default();

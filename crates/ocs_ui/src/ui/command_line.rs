@@ -1270,7 +1270,7 @@ impl CommandLine {
                         {
                             label = label
                                 .align_y(iced::Top)
-                                .push(suggestion_summary(summary, is_selected));
+                                .push(suggestion_summary(crate::t!(summary).into_owned(), is_selected));
                         }
                     }
 

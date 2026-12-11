@@ -1412,10 +1412,10 @@ fn setting_error(e: &str) -> String {
         return crate::t!("unknown setting '%{key}'", key = key).into_owned();
     }
     let Some((key, rest)) = e.split_once(": ") else { return e.to_string() };
-    let value = |prefix: &str| rest.strip_prefix(prefix).and_then(|s| s.strip_suffix('\''));
-    let localized = if let Some(v) = value("a positive number is expected, got '") {
+    let quoted = |s: &str| s.strip_suffix('\'').map(str::to_string);
+    let localized = if let Some(v) = rest.strip_prefix("a positive number is expected, got '").and_then(quoted) {
         crate::t!("%{key}: a positive number is expected, got '%{value}'", key = key, value = v)
-    } else if let Some(v) = value("a whole number is expected, got '") {
+    } else if let Some(v) = rest.strip_prefix("a whole number is expected, got '").and_then(quoted) {
         crate::t!("%{key}: a whole number is expected, got '%{value}'", key = key, value = v)
     } else {
         match rest {

@@ -62,8 +62,8 @@ impl OpenCADStudio {
             }
             snapshot.identity = self.project_capture_identity(i);
             {
-                let path = snapshot.identity.path.as_deref().ok_or("Project drawing has no source path")?;
-                let expected = snapshot.fingerprint.as_ref().ok_or("Project drawing has no confirmed loaded fingerprint")?;
+                let path = snapshot.identity.path.as_deref().ok_or_else(|| crate::t!("Project drawing has no source path").into_owned())?;
+                let expected = snapshot.fingerprint.as_ref().ok_or_else(|| crate::t!("Project drawing has no confirmed loaded fingerprint").into_owned())?;
                 Self::project_verify_publication(path, expected)?;
                 snapshot.io_exclusion = self.tabs[i].edit_lease.as_ref()
                     .map(|lease| lease.retain_for_io_at(path).map(Arc::new))
@@ -92,7 +92,7 @@ impl OpenCADStudio {
                 }.map_err(|error| crate::io::edit_lock::EditLeaseError::Unavailable(error.to_string()))?;
                 if &current == expected { Ok(()) } else {
                     Err(crate::io::edit_lock::EditLeaseError::Unavailable(
-                        "Project drawing changed after publication".into()))
+                        crate::t!("Project drawing changed after publication").into_owned()))
                 }
             }).map_err(|error| error.to_string())?;
             self.tabs[i].edit_lock_conflict = false;
@@ -127,12 +127,12 @@ impl OpenCADStudio {
         for identity in saved {
             if !confirmed.contains(&(identity.tab, identity.generation)) { continue; }
             let (Some(version), Some(path)) = (identity.content.clone(), identity.path.as_deref()) else {
-                error.get_or_insert_with(|| "Project save has no captured content version".into());
+                error.get_or_insert_with(|| crate::t!("Project save has no captured content version").into_owned());
                 continue;
             };
             let exact = self.project_capture_still_exact(identity);
             if !self.confirm_persisted_content(version, path) {
-                error.get_or_insert_with(|| "Project save no longer belongs to the captured drawing".into());
+                error.get_or_insert_with(|| crate::t!("Project save no longer belongs to the captured drawing").into_owned());
                 continue;
             }
             if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == identity.tab) {
@@ -157,7 +157,7 @@ impl OpenCADStudio {
                 continue;
             };
             let Some(version) = identity.content.as_ref() else {
-                error.get_or_insert_with(|| "Project replacement has no captured content version".into());
+                error.get_or_insert_with(|| crate::t!("Project replacement has no captured content version").into_owned());
                 continue;
             };
             if let Err(reason) = Self::project_verify_publication(&path, &fingerprint) {
@@ -191,7 +191,7 @@ impl OpenCADStudio {
             if i == self.active_tab { self.adopt_header_sysvars(i); }
             if !self.adopt_confirmed_replacement(i, &path) {
                 self.note_unrecorded_persistent_content(i);
-                error.get_or_insert_with(|| "Could not adopt confirmed project replacement".into());
+                error.get_or_insert_with(|| crate::t!("Could not adopt confirmed project replacement").into_owned());
                 continue;
             }
             { self.tabs[i].disk_fingerprint = Some(fingerprint); }

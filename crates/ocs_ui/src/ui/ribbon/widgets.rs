@@ -751,7 +751,7 @@ pub(super) fn tool_tip_text(label: &str, id: &str) -> String {
         crate::command::command_summary(id)
             .or_else(|| crate::command::command_summary(id.split_whitespace().next()?))
             .or_else(|| crate::command::command_summary(id.split('_').next()?))
-            .map(|summary| summary.to_string())
+            .map(|summary| t!(summary).into_owned())
     };
     match summary {
         Some(description) => {
