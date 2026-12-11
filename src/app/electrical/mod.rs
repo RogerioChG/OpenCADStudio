@@ -126,7 +126,7 @@ impl DocQueue {
 pub(in crate::app) struct TabState {
     queue: DocQueue,
     /// Índice derivado exclusivo deste desenho; descartado junto com a aba.
-    connectivity: std::cell::RefCell<live::ConnectivityState>,
+    connectivity: std::rc::Rc<std::cell::RefCell<live::ConnectivityState>>,
     /// Profundidade de aninhamento do pedido em execução.
     depth: u32,
     /// O pedido em execução já abriu seu passo de desfazer.
@@ -606,10 +606,10 @@ impl OpenCADStudio {
     /// Grava os atributos de referência cruzada de todo componente. Devolve
     /// quantos componentes mudaram.
     fn el_update_xrefs(&mut self, i: usize) -> usize {
-        let snap = self.electrical_snapshot(i);
-        let texts = el::xref::compute(&snap.schematic);
+        let schematic = drawing::read_xrefs(&self.tabs[i].scene.session.document);
+        let texts = el::xref::compute(&schematic);
         let mut changed = 0;
-        for (c, x) in snap.schematic.components.iter().zip(texts) {
+        for (c, x) in schematic.components.iter().zip(texts) {
             let Some(mut ins) = self.el_insert(i, c.key) else { continue };
             let has = |t: &str| ins.attributes.iter().any(|a| a.tag.eq_ignore_ascii_case(t));
             let mut vals: Vec<(&str, String)> = Vec::new();

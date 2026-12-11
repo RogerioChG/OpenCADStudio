@@ -1,10 +1,13 @@
-//! Conectividade por desenho, atualizada pelo observador pós-commit.
+//! Conectividade por desenho, atualizada sob demanda após avisos pós-commit.
 //! A leitura preserva as convenções de escadas, números de fio e sinais;
 //! somente as diferenças entre modelos chegam ao índice espacial.
 //! Os demais comportamentos automáticos da F2.1 continuam separados.
 
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+#[cfg(test)]
+use std::cell::Cell;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::app::tab_document::DocumentTab;
 use el::connectivity::{Delta, LiveSchematic};
@@ -14,10 +17,13 @@ use document::{EntityType, Handle};
 use ocs_electrical as el;
 
 use super::drawing;
-use crate::app::history::commit_hook::{CommitDelta, CommitObserver, CommitOrigin};
+#[cfg(test)]
+use crate::app::history::commit_hook::CommitOrigin;
+use crate::app::history::commit_hook::{CommitDelta, CommitObserver};
 use crate::app::OpenCADStudio;
 
 /// O que o observador viu por último.
+#[cfg(test)]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(in crate::app) struct LiveHit {
     pub tab_id: u64,
@@ -27,6 +33,7 @@ pub(in crate::app) struct LiveHit {
     pub removed: Vec<Handle>,
 }
 
+#[cfg(test)]
 thread_local! {
     /// Deltas que tocaram objetos elétricos, nesta thread (a da interface).
     static HITS: Cell<u64> = const { Cell::new(0) };
@@ -34,13 +41,13 @@ thread_local! {
 }
 
 /// Quantos deltas tocaram objetos elétricos até agora.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(in crate::app) fn hits() -> u64 {
     HITS.with(Cell::get)
 }
 
 /// A parte elétrica do último delta que tocou objetos elétricos.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(in crate::app) fn last_hit() -> Option<LiveHit> {
     LAST.with(|last| last.borrow().clone())
 }
@@ -90,53 +97,67 @@ pub(in crate::app) fn is_electrical(e: &EntityType) -> bool {
 const FULL_REBUILD_THRESHOLD: usize = 256;
 
 /// Cache derivado: não altera o desenho, o histórico nem dados permanentes.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub(super) struct ConnectivityState {
     live: Option<LiveSchematic>,
     generation: u64,
     builds: u64,
     deltas: u64,
     walked: usize,
+    /// Avisos são dicas: a leitura também cobre alterações ainda sem commit.
+    pending: HashSet<Handle>,
+    tables_dirty: bool,
+    /// Evita construir um índice vazio e comparar mapas em desenhos comuns.
+    empty: bool,
 }
 
 impl ConnectivityState {
     /// A leitura completa também captura efeitos indiretos: mover um fio pode
     /// transferir seu número a outro, e editar uma seta pode mudar vários links.
-    fn refresh(&mut self, s: &Schematic, generation: u64, commit: Option<&CommitDelta>) {
+    fn refresh(&mut self, s: &Schematic, generation: u64) {
+        self.pending.clear();
+        self.tables_dirty = false;
+        if s.wires.is_empty() && s.components.is_empty() && s.links.is_empty() {
+            self.empty = true;
+            self.live = None;
+            self.generation = generation;
+            self.walked = 0;
+            return;
+        }
+        self.empty = false;
+        if self.live.is_none() || self.generation != generation {
+            self.rebuild(s, generation);
+            return;
+        }
         let mut delta = Delta::default();
         if let Some(live) = &self.live {
             let old = live.schematic();
             let wires: HashMap<_, _> = old.wires.iter().map(|w| (w.key, w)).collect();
             let components: HashMap<_, _> = old.components.iter().map(|c| (c.key, c)).collect();
-            let current_wires: HashMap<_, _> = s.wires.iter().map(|w| (w.key, w)).collect();
-            let current_components: HashMap<_, _> =
-                s.components.iter().map(|c| (c.key, c)).collect();
+            let mut gone_w: HashSet<_> = wires.keys().copied().collect();
+            let mut gone_c: HashSet<_> = components.keys().copied().collect();
             for w in &s.wires {
+                gone_w.remove(&w.key);
                 match wires.get(&w.key) {
                     None => delta.wires_added.push(w.clone()),
-                    Some(old) if **old != *w => delta.wires_modified.push(w.clone()),
+                    Some(old) if old.a != w.a || old.b != w.b || old.rail != w.rail => {
+                        delta.wires_modified.push(w.clone())
+                    }
                     _ => {}
                 }
             }
             for c in &s.components {
+                gone_c.remove(&c.key);
                 match components.get(&c.key) {
                     None => delta.components_added.push(c.clone()),
-                    Some(old) if **old != *c => delta.components_modified.push(c.clone()),
+                    Some(old) if old.pins != c.pins || old.passthrough != c.passthrough => {
+                        delta.components_modified.push(c.clone())
+                    }
                     _ => {}
                 }
             }
-            delta.wires_removed = old
-                .wires
-                .iter()
-                .filter(|w| !current_wires.contains_key(&w.key))
-                .map(|w| w.key)
-                .collect();
-            delta.components_removed = old
-                .components
-                .iter()
-                .filter(|c| !current_components.contains_key(&c.key))
-                .map(|c| c.key)
-                .collect();
+            delta.wires_removed = gone_w.into_iter().collect();
+            delta.components_removed = gone_c.into_iter().collect();
             if old.links != s.links {
                 delta.links = Some(s.links.clone());
             }
@@ -147,167 +168,111 @@ impl ConnectivityState {
             + delta.components_added.len()
             + delta.components_modified.len()
             + delta.components_removed.len();
-        // Sem aviso confiável (inclusive leituras durante um comando), troca de
-        // documento, tabelas ou replay grande: reconstrução completa explícita.
-        let rebuild = self.live.is_none()
-            || changed > FULL_REBUILD_THRESHOLD
-            || self.generation != generation
-            || commit.is_some_and(|d| {
-                d.structure_changed
-                    || d.touched().count() > FULL_REBUILD_THRESHOLD
-                    || missing_before_images(d)
-            })
-            || (commit.is_none() && !delta.is_empty());
-        if rebuild {
-            self.live = Some(LiveSchematic::new(s.clone()));
-            self.generation = generation;
-            self.builds += 1;
-            self.walked = s.wires.len();
+        // A diferença é exata mesmo antes do aviso pós-commit. Handles comuns
+        // e mudanças de tabela não medem o tamanho da diferença elétrica.
+        if changed > FULL_REBUILD_THRESHOLD {
+            self.rebuild(s, generation);
         } else if let Some(live) = &mut self.live {
             if !delta.is_empty() {
+                let builds = live.builds();
                 self.walked = live.apply_delta(&delta);
+                self.builds += live.builds() - builds;
                 self.deltas += 1;
             }
-            *live.settings_mut() = s.settings.clone();
-            *live.ladders_mut() = s.ladders.clone();
+            live.sync_attributes_and_order(s);
         }
     }
 
-    /// O histórico pode reinserir handles no meio da ordem do documento. Os
-    /// índices públicos sempre pertencem ao instantâneo recebido, não ao cache.
-    fn networks(&self, s: &Schematic) -> Vec<Network> {
-        let live = self.live.as_ref().expect("initialized connectivity");
-        if s.wires
-            .iter()
-            .map(|w| w.key)
-            .eq(live.schematic().wires.iter().map(|w| w.key))
-            && s.components.iter().map(|c| c.key).eq(live
-                .schematic()
-                .components
-                .iter()
-                .map(|c| c.key))
-        {
-            return live.networks();
+    fn rebuild(&mut self, s: &Schematic, generation: u64) {
+        self.live = Some(LiveSchematic::new(s.clone()));
+        self.generation = generation;
+        self.builds += 1;
+        self.walked = s.wires.len();
+    }
+
+    /// O motor já segue a ordem do desenho, inclusive depois de UNDO.
+    fn networks(&self) -> Vec<Network> {
+        if self.empty {
+            return Vec::new();
         }
-        let wires: HashMap<_, _> = s
-            .wires
-            .iter()
-            .enumerate()
-            .map(|(i, w)| (w.key, i))
-            .collect();
-        let mut networks = live.networks();
-        for network in &mut networks {
-            for w in &mut network.wires {
-                *w = wires[&live.schematic().wires[*w].key];
-            }
-            network.wires.sort_unstable();
-            network.pins.clear();
-        }
-        networks.sort_by_key(|network| network.wires[0]);
-        let mut network_of = vec![0; s.wires.len()];
-        for (index, network) in networks.iter().enumerate() {
-            for w in &network.wires {
-                network_of[*w] = index;
-            }
-        }
-        // Num cruzamento sem junção, o primeiro fio na ordem do desenho é
-        // quem recebe o pino. Reavaliar a escolha evita depender da ordem de
-        // reinserção do histórico, sem reconstruir o grafo de conectividade.
-        for (ci, component) in s.components.iter().enumerate() {
-            for (pi, point) in component.pins.iter().enumerate() {
-                let mut at: Vec<_> = live
-                    .wires_at(*point)
-                    .into_iter()
-                    .map(|i| wires[&live.schematic().wires[i].key])
-                    .collect();
-                at.sort_unstable();
-                if let Some(w) = at.iter().find(|w| !s.wires[**w].rail).or(at.first()) {
-                    networks[network_of[*w]].pins.push((ci, pi));
-                }
-            }
-        }
-        networks
+        self.live
+            .as_ref()
+            .expect("initialized connectivity")
+            .networks()
     }
 }
+
+/// O instantâneo só lê os dados. A conectividade é consultada por quem pede
+/// redes; referências cruzadas e configurações não pagam por um grafo.
+pub(super) type NetworkSource = (Rc<RefCell<ConnectivityState>>, u64);
 
 pub(super) fn snapshot(tab: &DocumentTab) -> drawing::Snapshot {
     let mut snapshot = drawing::read(&tab.scene.session.document);
-    let mut state = tab.electrical.connectivity.borrow_mut();
-    state.refresh(&snapshot.schematic, tab.document_generation, None);
-    snapshot.live_networks = Some(state.networks(&snapshot.schematic));
+    snapshot.live_state = Some((
+        Rc::clone(&tab.electrical.connectivity),
+        tab.document_generation,
+    ));
     snapshot
 }
 
-fn missing_before_images(delta: &CommitDelta) -> bool {
-    delta
-        .modified
-        .iter()
-        .chain(&delta.removed)
-        .any(|handle| delta.before(*handle).is_none())
+pub(super) fn networks(
+    state: &RefCell<ConnectivityState>,
+    s: &Schematic,
+    generation: u64,
+) -> Vec<Network> {
+    let mut state = state.borrow_mut();
+    state.refresh(s, generation);
+    state.networks()
 }
 
 fn observe(app: &mut OpenCADStudio, delta: &CommitDelta) {
     let Some(tab) = app.tabs.get(delta.tab).filter(|tab| tab.id == delta.tab_id) else {
         return;
     };
-    let doc = &tab.scene.session.document;
-    // Depois da leitura inicial, edições fora das camadas elétricas não
-    // precisam varrer o desenho. A classificação usa as configurações da aba.
-    let unrelated = {
-        let state = tab.electrical.connectivity.borrow();
-        !delta.structure_changed && delta.touched().count() <= FULL_REBUILD_THRESHOLD && !missing_before_images(delta) && state.generation == tab.document_generation
-            && state.live.as_ref().is_some_and(|live| {
-                let relevant = |entity: &EntityType| is_electrical(entity)
-                    || matches!(entity, EntityType::Line(line) if live.schematic().settings.is_wire_layer(&line.common.layer));
-                !delta.touched().any(|handle| doc.get_entity(handle).is_some_and(relevant)
-                    || delta.before(handle).is_some_and(|entity| relevant(entity)))
-            })
-    };
-    if unrelated {
-        return;
+    {
+        let mut state = tab.electrical.connectivity.borrow_mut();
+        state.pending.extend(delta.touched());
+        state.tables_dirty |= delta.structure_changed;
     }
-    let snapshot = drawing::read(doc);
-    tab.electrical.connectivity.borrow_mut().refresh(
-        &snapshot.schematic,
-        tab.document_generation,
-        Some(delta),
-    );
-    let now = |h: &Handle| doc.get_entity(*h).is_some_and(is_electrical);
-    let then = |h: &Handle| delta.before(*h).is_some_and(|e| is_electrical(e));
-    let added: Vec<Handle> = delta.added.iter().copied().filter(|h| now(h)).collect();
-    let modified: Vec<Handle> = delta
-        .modified
-        .iter()
-        .copied()
-        .filter(|h| now(h) || then(h))
-        .collect();
-    let removed: Vec<Handle> = delta.removed.iter().copied().filter(|h| then(h)).collect();
-    if added.is_empty() && modified.is_empty() && removed.is_empty() {
-        return;
-    }
-    log::debug!(
-        "electrical live: drawing {} {:?} touched +{} ~{} -{} electrical objects{}",
-        delta.tab_id,
-        delta.origin,
-        added.len(),
-        modified.len(),
-        removed.len(),
-        if delta.structure_changed {
-            " (tables changed too)"
-        } else {
-            ""
+    // A classificação e as listas de diagnóstico não custam nada em produção
+    // quando o nível debug está desligado.
+    if cfg!(test) || log::log_enabled!(log::Level::Debug) {
+        let doc = &tab.scene.session.document;
+        let now = |h: &Handle| doc.get_entity(*h).is_some_and(is_electrical);
+        let then = |h: &Handle| delta.before(*h).is_some_and(|e| is_electrical(e));
+        let added: Vec<_> = delta.added.iter().copied().filter(now).collect();
+        let modified: Vec<_> = delta
+            .modified
+            .iter()
+            .copied()
+            .filter(|h| now(h) || then(h))
+            .collect();
+        let removed: Vec<_> = delta.removed.iter().copied().filter(then).collect();
+        if added.is_empty() && modified.is_empty() && removed.is_empty() {
+            return;
         }
-    );
-    HITS.with(|hits| hits.set(hits.get() + 1));
-    LAST.with(|last| {
-        *last.borrow_mut() = Some(LiveHit {
-            tab_id: delta.tab_id,
-            origin: Some(delta.origin),
-            added,
-            modified,
-            removed,
-        });
-    });
+        log::debug!(
+            "electrical live: drawing {} {:?} touched +{} ~{} -{} electrical objects",
+            delta.tab_id,
+            delta.origin,
+            added.len(),
+            modified.len(),
+            removed.len()
+        );
+        #[cfg(test)]
+        {
+            HITS.with(|hits| hits.set(hits.get() + 1));
+            LAST.with(|last| {
+                *last.borrow_mut() = Some(LiveHit {
+                    tab_id: delta.tab_id,
+                    origin: Some(delta.origin),
+                    added,
+                    modified,
+                    removed,
+                })
+            });
+        }
+    }
 }
 
 inventory::submit!(CommitObserver {
@@ -343,19 +308,34 @@ mod tests {
             },
         );
         app.finish_all_pending_history();
-        let coil = app.electrical_snapshot(i).schematic.components[0].key;
+        let snapshot = app.electrical_snapshot(i);
+        let _ = snapshot.networks();
+        let coil = snapshot.schematic.components[0].key;
         (app, i, Handle::new(coil))
     }
 
-    /// Confere o índice que o observador já atualizou, sem o fallback da leitura.
+    /// Consulta real: o observador não constrói nem atualiza o índice.
     fn assert_incremental(app: &OpenCADStudio, i: usize) {
-        let snapshot = drawing::read(&app.tabs[i].scene.session.document);
-        let state = app.tabs[i].electrical.connectivity.borrow();
+        let snapshot = app.electrical_snapshot(i);
         assert_eq!(
-            state.networks(&snapshot.schematic),
+            snapshot.networks(),
             el::connectivity::Connectivity::build(&snapshot.schematic)
                 .networks(&snapshot.schematic)
         );
+        let xrefs = drawing::read_xrefs(&app.tabs[i].scene.session.document);
+        assert!(xrefs.wires.is_empty() && xrefs.links.is_empty());
+        assert_eq!(xrefs.components, snapshot.schematic.components);
+        assert_eq!(xrefs.settings, snapshot.schematic.settings);
+        assert_eq!(xrefs.ladders, snapshot.schematic.ladders);
+        assert_eq!(
+            el::xref::compute(&xrefs),
+            el::xref::compute(&snapshot.schematic)
+        );
+        let state = app.tabs[i].electrical.connectivity.borrow();
+        if let Some(live) = &state.live {
+            assert_eq!(live.schematic().wires, snapshot.schematic.wires);
+            assert_eq!(live.schematic().components, snapshot.schematic.components);
+        }
     }
 
     fn add_wires(
@@ -421,31 +401,37 @@ mod tests {
         let state = app.tabs[i].electrical.connectivity.borrow();
         assert_eq!(state.builds, builds, "edições comuns devem aplicar deltas");
         assert!(
-            state.deltas >= 8,
+            state.deltas >= 7,
             "inserções, movimento, remoção e replay: {}",
             state.deltas
         );
     }
 
     #[test]
-    fn connectivity_falls_back_for_replacements_tables_large_replay_and_unobserved_edits() {
+    fn generation_unobserved_wire_tables_and_unrelated_300_handles() {
         let (mut app, i, _) = with_coil();
         let builds = app.tabs[i].electrical.connectivity.borrow().builds;
-        // Escrita fora do histórico: a próxima consulta não pode usar redes antigas.
-        app.tabs[i]
+        // Sem aviso, mas numa camada de fio real: exige delta, não build.
+        let mut line = document::entities::Line::from_points(
+            super::super::v3(p(0.0, 0.0)),
+            super::super::v3(p(10.0, 0.0)),
+        );
+        line.common.layer = "WIRES".into();
+        let h = app.tabs[i]
             .scene
             .session
             .document
-            .add_entity(EntityType::Line(document::entities::Line::from_points(
-                super::super::v3(p(0.0, 0.0)),
-                super::super::v3(p(10.0, 0.0)),
-            )))
+            .add_entity(EntityType::Line(line))
             .unwrap();
-        let _ = app.electrical_snapshot(i);
-        // Uma mudança não elétrica não exige reconstruir a conectividade.
+        assert_incremental(&app, i);
+        assert_eq!(app.tabs[i].electrical.connectivity.borrow().builds, builds);
+        if let Some(EntityType::Line(line)) = app.tabs[i].scene.session.document.get_entity_mut(h) {
+            line.end.y += 3.0;
+        }
+        assert_incremental(&app, i);
         assert_eq!(app.tabs[i].electrical.connectivity.borrow().builds, builds);
         app.tabs[i].document_generation += 1;
-        let _ = app.electrical_snapshot(i);
+        assert_incremental(&app, i);
         assert_eq!(
             app.tabs[i].electrical.connectivity.borrow().builds,
             builds + 1
@@ -460,36 +446,85 @@ mod tests {
             before: vec![],
             structure_changed: true,
         };
+        let reads = drawing::reads();
         observe(&mut app, &delta);
         assert_eq!(
-            app.tabs[i].electrical.connectivity.borrow().builds,
-            builds + 2
-        );
-        delta.structure_changed = false;
-        delta.removed = (1..=300).map(Handle::new).collect();
-        observe(&mut app, &delta);
-        assert_eq!(
-            app.tabs[i].electrical.connectivity.borrow().builds,
-            builds + 3
+            drawing::reads(),
+            reads,
+            "tabelas não causam leitura no observador"
         );
         assert_incremental(&app, i);
-        let segments = [(p(0.0, 0.0), p(10.0, 0.0))];
-        add_wires(&mut app, i, &segments);
-        let handle = app.electrical_snapshot(i).schematic.wires[0].key;
-        if let Some(EntityType::Line(line)) = app.tabs[i]
-            .scene
-            .session
-            .document
-            .get_entity_mut(Handle::new(handle))
-        {
-            line.end.x += 3.0;
-        }
-        let snapshot = app.electrical_snapshot(i);
-        assert_eq!(snapshot.networks(), snapshot.schematic.networks());
         assert_eq!(
             app.tabs[i].electrical.connectivity.borrow().builds,
-            builds + 4
+            builds + 1
         );
+        delta.structure_changed = false;
+        // Imagens anteriores presentes: isola o critério de 256 handles.
+        for _ in 0..300 {
+            let entity = EntityType::Line(document::entities::Line::default());
+            let h = app.tabs[i]
+                .scene
+                .session
+                .document
+                .add_entity(entity)
+                .unwrap();
+            delta.modified.push(h);
+            delta.before.push((
+                h,
+                std::sync::Arc::new(
+                    app.tabs[i]
+                        .scene
+                        .session
+                        .document
+                        .get_entity(h)
+                        .unwrap()
+                        .clone(),
+                ),
+            ));
+        }
+        let reads = drawing::reads();
+        observe(&mut app, &delta);
+        assert_eq!(drawing::reads(), reads);
+        assert_incremental(&app, i);
+        assert_eq!(
+            app.tabs[i].electrical.connectivity.borrow().builds,
+            builds + 1
+        );
+    }
+
+    #[test]
+    fn empty_drawing_never_builds_for_tables_or_many_plain_handles() {
+        let mut app = OpenCADStudio::new_for_test();
+        let _ = app.automation_op(r#"{"op":"new"}"#);
+        let i = app.active_tab;
+        assert_incremental(&app, i);
+        let mut delta = CommitDelta {
+            tab_id: app.tabs[i].id,
+            tab: i,
+            origin: CommitOrigin::Edit,
+            added: vec![],
+            modified: vec![],
+            removed: vec![],
+            before: vec![],
+            structure_changed: true,
+        };
+        for _ in 0..300 {
+            delta.added.push(
+                app.tabs[i]
+                    .scene
+                    .session
+                    .document
+                    .add_entity(EntityType::Line(document::entities::Line::default()))
+                    .unwrap(),
+            );
+        }
+        let reads = drawing::reads();
+        observe(&mut app, &delta);
+        assert_eq!(drawing::reads(), reads);
+        assert_incremental(&app, i);
+        let state = app.tabs[i].electrical.connectivity.borrow();
+        assert!(state.empty);
+        assert_eq!(state.builds, 0);
     }
 
     #[test]
@@ -518,13 +553,13 @@ mod tests {
             },
         ];
         let mut state = ConnectivityState::default();
-        state.refresh(&s, 0, None);
-        assert_eq!(state.networks(&s), s.networks());
-        assert_eq!(state.networks(&s).len(), 2, "cruzamento sem derivação");
+        state.refresh(&s, 0);
+        assert_eq!(state.networks(), s.networks());
+        assert_eq!(state.networks().len(), 2, "cruzamento sem derivação");
         s.wires.swap(0, 1);
-        state.refresh(&s, 0, None);
+        state.refresh(&s, 0);
         assert_eq!(state.builds, 1, "só a ordem mudou");
-        assert_eq!(state.networks(&s), s.networks());
+        assert_eq!(state.networks(), s.networks());
     }
 
     #[test]
@@ -532,6 +567,7 @@ mod tests {
         let (mut app, a, _) = with_coil();
         add_wires(&mut app, a, &[(p(0.0, 0.0), p(10.0, 0.0))]);
         let a_id = app.tabs[a].id;
+        assert_incremental(&app, a);
         let builds = app.tabs[a].electrical.connectivity.borrow().builds;
         // O op de automação new substitui a aba atual; o teste precisa de
         // dois documentos independentes e das mensagens reais de troca.
@@ -551,8 +587,11 @@ mod tests {
         assert_eq!(app.electrical_snapshot(a).schematic.wires.len(), 1);
         let _ = app.update(Message::Tab(TabMsg::Switch(b)));
         assert_eq!(app.electrical_snapshot(b).schematic.wires.len(), 2);
-        app.tabs.swap(a, b);
-        app.active_tab = b;
+        let _ = app.update(Message::Tab(TabMsg::Reorder {
+            from: a,
+            to: b,
+            after: true,
+        }));
         assert_eq!(app.tabs[b].id, a_id);
         let snapshot = app.electrical_snapshot(b);
         assert_eq!(snapshot.schematic.wires.len(), 1);
@@ -561,40 +600,290 @@ mod tests {
     }
 
     #[test]
-    #[ignore]
-    fn app_observer_connectivity_bench() {
-        use std::time::Instant;
+    fn actual_el_requests_split_wires_fixed_numbers_signals_terminals_and_batch_undo() {
         let (mut app, i, _) = with_coil();
-        let segments: Vec<_> = (0..2000)
-            .map(|n| (p(n as f64, 0.0), p(n as f64 + 1.0, 0.0)))
-            .collect();
-        let handles = add_wires(&mut app, i, &segments);
+        app.electrical(
+            i,
+            Request::InsertLadder(el::ladder::Ladder {
+                origin: p(0.0, 0.0),
+                width: 200.0,
+                spacing: 20.0,
+                rungs: 4,
+                first_ref: 100,
+                increment: 1,
+                show_refs: true,
+                draw_rungs: true,
+                phases: 1,
+            }),
+        );
+        assert_incremental(&app, i);
+        let before = app.electrical_snapshot(i).schematic.wires.len();
         let builds = app.tabs[i].electrical.connectivity.borrow().builds;
-        let mut times = Vec::new();
-        for step in 0..30 {
-            let mut entity = app.tabs[i]
-                .scene
-                .session
-                .document
-                .get_entity(handles[1000])
-                .unwrap()
-                .clone();
-            if let EntityType::Line(line) = &mut entity {
-                line.end.y = if step % 2 == 0 { 1.0 } else { 0.0 };
-            }
-            app.el_undo(i, "MOVE");
-            app.el_update(i, entity);
-            let start = Instant::now();
-            app.finish_all_pending_history();
-            let snapshot = app.electrical_snapshot(i);
-            times.push(start.elapsed());
-            assert_eq!(snapshot.networks(), snapshot.schematic.networks());
+        let reads = drawing::reads();
+        app.electrical(
+            i,
+            Request::InsertComponent {
+                symbol: "HCR1".into(),
+                at: p(100.0, -20.0),
+                values: vec![("TAG1".into(), "K2".into())],
+            },
+        );
+        // AECOMPONENT passa por el_request e consulta xrefs antes do commit.
+        assert_eq!(
+            app.tabs[i].electrical.connectivity.borrow().builds,
+            builds,
+            "xref não constrói o grafo"
+        );
+        assert!(drawing::reads() > reads);
+        assert_eq!(app.electrical_snapshot(i).schematic.wires.len(), before + 1);
+        assert_incremental(&app, i);
+        app.electrical(
+            i,
+            Request::InsertComponent {
+                symbol: "HT0001".into(),
+                at: p(40.0, -40.0),
+                values: vec![
+                    ("TAGSTRIP".into(), "TB1".into()),
+                    ("TERM01".into(), "1".into()),
+                ],
+            },
+        );
+        assert_incremental(&app, i);
+        assert!(app
+            .electrical_snapshot(i)
+            .schematic
+            .components
+            .iter()
+            .any(|c| c.passthrough));
+        let before_numbering = app.tabs[i].electrical.connectivity.borrow().deltas;
+        app.electrical(
+            i,
+            Request::WireNumbers {
+                all: true,
+                fixed: true,
+            },
+        );
+        assert_incremental(&app, i);
+        assert_eq!(
+            app.tabs[i].electrical.connectivity.borrow().deltas,
+            before_numbering,
+            "números fixados só atualizam atributos"
+        );
+        assert!(app
+            .electrical_snapshot(i)
+            .schematic
+            .wires
+            .iter()
+            .any(|w| w.fixed.is_some()));
+        let deltas = app.tabs[i].electrical.connectivity.borrow().deltas;
+        app.electrical(
+            i,
+            Request::WireNumbers {
+                all: true,
+                fixed: true,
+            },
+        );
+        assert_incremental(&app, i);
+        assert_eq!(
+            app.tabs[i].electrical.connectivity.borrow().deltas,
+            deltas,
+            "só atributos não alteram a grade"
+        );
+        let number = app.electrical_snapshot(i).wire_numbers[0].handle.value();
+        app.electrical(
+            i,
+            Request::EditWireNumber {
+                key: number,
+                text: "FIX-42".into(),
+                fixed: true,
+            },
+        );
+        assert_incremental(&app, i);
+        assert!(app
+            .electrical_snapshot(i)
+            .schematic
+            .wires
+            .iter()
+            .any(|w| w.fixed.as_deref() == Some("FIX-42")));
+        assert_eq!(app.tabs[i].electrical.connectivity.borrow().deltas, deltas);
+        add_wires(
+            &mut app,
+            i,
+            &[
+                (p(300.0, 0.0), p(330.0, 0.0)),
+                (p(400.0, 0.0), p(430.0, 0.0)),
+            ],
+        );
+        let separate = app.electrical_snapshot(i).networks().len();
+        for (kind, at) in [
+            (el::signals::SignalKind::Source, p(330.0, 0.0)),
+            (el::signals::SignalKind::Destination, p(400.0, 0.0)),
+        ] {
+            app.signal(
+                i,
+                super::super::signals::SigRequest::Insert {
+                    kind,
+                    at,
+                    side: 1,
+                    code: "SIG-LIVE".into(),
+                    desc: String::new(),
+                },
+            );
+            assert_incremental(&app, i);
         }
-        times.sort_unstable();
-        let state = app.tabs[i].electrical.connectivity.borrow();
-        assert_eq!(state.builds, builds);
-        assert_eq!(state.deltas, 30);
-        eprintln!("app observer: 2000 fios conectados, 30 deltas; min {:?}; mediana {:?}; p95 {:?}; máximo {:?}; {} fios revisitados; perfil {} (inclui fechar histórico, observadores, leitura e redes)", times[0], times[15], times[28], times[29], state.walked, if cfg!(debug_assertions) { "debug" } else { "release" });
+        assert_eq!(app.signal_snapshot(i).networks().len(), separate - 1);
+        // Vários pedidos e avisos pendentes: histórico fecha tudo na fronteira.
+        app.finish_all_pending_history();
+        let before_batch = app.electrical_snapshot(i);
+        let steps = app.tabs[i].history.undo_stack.step_labels(None).len();
+        let key = app
+            .electrical_snapshot(i)
+            .schematic
+            .components
+            .iter()
+            .find(|c| c.tag == "K2")
+            .unwrap()
+            .key;
+        app.electrical(
+            i,
+            Request::EditComponent {
+                key,
+                values: vec![("DESC1".into(), "EDITADO".into())],
+            },
+        );
+        app.electrical(i, Request::Retag);
+        app.electrical(i, Request::EraseComponents(vec![key]));
+        app.finish_all_pending_history();
+        assert_incremental(&app, i);
+        let batch = app.tabs[i].history.undo_stack.step_labels(None).len() - steps;
+        assert!(batch >= 2);
+        let _ = app.update(Message::History(HistoryMsg::UndoMany(batch)));
+        assert_incremental(&app, i);
+        let restored = app.electrical_snapshot(i);
+        // UNDO pode reinserir handles ao fim do documento. O conteúdo deve
+        // voltar por chave; assert_incremental já conferiu a ordem atual do
+        // cache contra a ordem real do desenho, sem impor a ordem histórica.
+        let mut expected_wires = before_batch.schematic.wires.clone();
+        let mut restored_wires = restored.schematic.wires.clone();
+        expected_wires.sort_by_key(|w| w.key);
+        restored_wires.sort_by_key(|w| w.key);
+        assert_eq!(restored_wires, expected_wires);
+        let mut expected_components = before_batch.schematic.components.clone();
+        let mut restored_components = restored.schematic.components.clone();
+        expected_components.sort_by_key(|c| c.key);
+        restored_components.sort_by_key(|c| c.key);
+        assert_eq!(restored_components, expected_components);
+        assert_eq!(restored.schematic.links, before_batch.schematic.links);
+        let _ = app.update(Message::History(HistoryMsg::RedoMany(batch)));
+        assert_incremental(&app, i);
+        assert_eq!(
+            app.tabs[i].electrical.connectivity.borrow().builds,
+            builds,
+            "pedidos pequenos, sinais e replay usam deltas"
+        );
+    }
+
+    #[test]
+    fn state_permutations_and_deltas_match_full_build() {
+        let mut rng = el::record::Seeded(0xF06B);
+        let (app, i, _) = with_coil();
+        let component = app.electrical_snapshot(i).schematic.components[0].clone();
+        for _ in 0..35 {
+            let mut state = ConnectivityState::default();
+            let mut s = Schematic::default();
+            for n in 0..35 {
+                s.wires.push(el::model::Wire {
+                    key: n + 1,
+                    a: p((n % 7) as f64 * 10.0, (n / 7) as f64 * 10.0),
+                    b: p((n % 7) as f64 * 10.0 + 10.0, (n / 7) as f64 * 10.0),
+                    rail: n % 11 == 0,
+                    fixed: None,
+                    label: None,
+                    layer: "WIRES".into(),
+                });
+            }
+            for n in 0..4 {
+                let mut c = component.clone();
+                c.key = 10000 + n;
+                c.pins = vec![p(n as f64 * 10.0, 0.0), p(n as f64 * 10.0, 10.0)];
+                c.passthrough = n % 2 == 0;
+                s.components.push(c);
+            }
+            state.refresh(&s, 0);
+            for step in 0..40 {
+                let at = (rng.next_u64() as usize) % s.wires.len();
+                let other = (rng.next_u64() as usize) % s.wires.len();
+                s.wires.swap(at, other);
+                s.components.swap(at % 4, other % 4);
+                match step % 4 {
+                    0 => s.components[at % 4].pins[0].x += 10.0,
+                    1 => s.components[at % 4].passthrough = !s.components[at % 4].passthrough,
+                    2 => s.components[at % 4].key += 10000,
+                    _ => s.components[at % 4].tag = format!("K{step}"),
+                }
+                match step % 6 {
+                    0 => s.wires[at].b.y += 10.0,
+                    1 => {
+                        s.wires[at].fixed = Some(step.to_string());
+                        s.wires[at].label = Some(format!("N{step}"));
+                        s.wires[at].layer = format!("WIRES{}", step % 2);
+                    }
+                    2 => s.wires[at].rail = !s.wires[at].rail,
+                    3 => {
+                        let mut w = s.wires.remove(at);
+                        w.key += 1000;
+                        s.wires.push(w);
+                    }
+                    4 => s.links = vec![(s.wires[at].a, s.wires[other].b)],
+                    _ => s.links.clear(),
+                }
+                state.refresh(&s, 0);
+                assert_eq!(state.networks(), s.networks());
+                assert_eq!(state.live.as_ref().unwrap().schematic().wires, s.wires);
+                assert_eq!(
+                    state.live.as_ref().unwrap().schematic().components,
+                    s.components
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn actual_electrical_difference_threshold_and_outgrown_are_counted() {
+        let mut state = ConnectivityState::default();
+        let mut s = Schematic::default();
+        let w = |key, x| el::model::Wire {
+            key,
+            a: p(x, 0.0),
+            b: p(x + 1.0, 0.0),
+            rail: false,
+            fixed: None,
+            label: None,
+            layer: "WIRES".into(),
+        };
+        s.wires = (0..300).map(|key| w(key, key as f64 * 2.0)).collect();
+        state.refresh(&s, 0);
+        for wire in s.wires.iter_mut().take(256) {
+            wire.b.y += 0.1;
+        }
+        state.refresh(&s, 0);
+        assert_eq!(
+            state.builds, 1,
+            "256 mudanças elétricas ainda são incrementais"
+        );
+        for wire in s.wires.iter_mut().take(257) {
+            wire.b.y += 0.1;
+        }
+        state.refresh(&s, 0);
+        assert_eq!(state.builds, 2, "257 mudanças elétricas reconstruem");
+        for n in 500..550 {
+            let mut wire = w(n, n as f64 * 2.0);
+            wire.b.x = 1e8;
+            s.wires.push(wire);
+        }
+        state.refresh(&s, 0);
+        assert_eq!(state.builds, 3, "outgrown interno entra no contador");
+        assert_eq!(state.networks(), s.networks());
     }
 
     #[test]
