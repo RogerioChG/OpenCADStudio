@@ -103,7 +103,8 @@ impl Default for Settings {
             rungs: 12,
             first_ref: 100,
             ref_increment: 1,
-            draw_rungs: false,
+            // Como no AutoCAD Electrical, a escada nova sai com os degraus desenhados.
+            draw_rungs: true,
             tag_mode: TagMode::LineRef,
             tag_format: "%F%N".into(),
             tag_suffixes: "A B C D E F G H J K L M N P Q R S T U V W X Y Z"

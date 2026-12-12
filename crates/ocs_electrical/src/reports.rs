@@ -109,6 +109,12 @@ impl Report {
         out
     }
 
+    /// O CSV para gravar em arquivo: UTF-8 com BOM, para que as planilhas
+    /// (Excel, LibreOffice Calc) reconheçam a codificação e mostrem os acentos.
+    pub fn to_csv_file(&self) -> String {
+        format!("\u{FEFF}{}", self.to_csv())
+    }
+
     /// O relatório como texto alinhado para a linha de comando.
     pub fn to_text(&self) -> String {
         let cols = self.header.len();
@@ -273,6 +279,14 @@ mod tests {
         assert!(csv.starts_with("WIRENO,FROM,TO,WIRE LAYER\r\n"));
         assert!(csv.contains("101,Botoeira ação,Relé,FIOS"));
         assert!(!csv.as_bytes().starts_with(b"\xEF\xBB\xBF"));
+    }
+
+    #[test]
+    fn csv_file_starts_with_the_utf8_bom_and_keeps_accents() {
+        let r = Report { kind: ReportKind::Component, header: strs(&["TAG", "DESC1"]), rows: vec![strs(&["K1", "Relé ação"])] };
+        let bytes = r.to_csv_file().into_bytes();
+        assert!(bytes.starts_with(b"\xEF\xBB\xBFTAG,DESC1\r\n"), "{bytes:?}");
+        assert!(String::from_utf8(bytes).unwrap().contains("K1,Relé ação\r\n"));
     }
 
     #[test]

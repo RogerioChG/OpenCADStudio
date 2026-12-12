@@ -478,7 +478,9 @@ fn component(ins: &Insert, settings: &Settings) -> Option<Component> {
         loc: d("LOC"),
         inst: d("INST"),
         rating: d("RATING1"),
-        xref: d("XREF"),
+        // O pai guarda as referências dos filhos em XREFNO/XREFNC (como o AEXREF
+        // as desenha: NA, depois NF); o filho, a do pai em XREF.
+        xref: ["XREF", "XREFNO", "XREFNC"].iter().map(|t| d(t)).filter(|v| !v.trim().is_empty()).collect::<Vec<_>>().join(" "),
         strip: d("TAGSTRIP"),
     })
 }

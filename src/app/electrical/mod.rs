@@ -156,7 +156,23 @@ pub(super) fn apply_queued(app: &mut OpenCADStudio) {
 
 fn start_apply(app: &mut OpenCADStudio, _text: &str, _i: usize) -> Option<Task<Message>> {
     apply_queued(app);
-    Some(Task::none())
+    Some(fit_report_window(app))
+}
+
+/// Largura da janela própria de um relatório aberto: o relatório substitui a
+/// caixa de opções na mesma janela, que guardaria a largura dela (560 px) e
+/// apertaria as colunas umas sobre as outras. A janela cresce até a largura que
+/// o relatório pede, sem passar da janela principal; em tela, nada muda.
+fn fit_report_window(app: &mut OpenCADStudio) -> Task<Message> {
+    let Some(def) = app.plugins.plugin_dialog_state.as_ref().map(|s| &s.def) else { return Task::none() };
+    let (Some(width), true) = (def.width, def.column_widths.contains_key(commands::REPORT_TABLE)) else { return Task::none() };
+    let (main_w, _) = app.win_size;
+    // Folga para o preenchimento e a barra de rolagem da janela.
+    let mut want = width + 40.0;
+    if main_w > 0.0 {
+        want = want.min(main_w * 0.95);
+    }
+    app.fit_tool_window_page(crate::app::ModalKind::PluginDialog, Some(iced::Size::new(want, 0.0)))
 }
 
 inventory::submit!(crate::app::commands::AppCommandStart::internal(&["_AEAPPLY"], start_apply));
@@ -266,6 +282,10 @@ impl OpenCADStudio {
                 self.el_undo(i, "AEPROPERTIES");
                 self.electrical_prepare(i);
                 let snap = self.electrical_snapshot(i);
+                // Mudar "Desenhar degraus" nas propriedades também é a última escolha da sessão.
+                if snap.schematic.settings.draw_rungs != s.draw_rungs {
+                    self.palettes.electrical.ladder_draw_rungs = Some(s.draw_rungs);
+                }
                 let e = drawing::settings_insert(&self.tabs[i].scene.session.document, snap.settings_insert, &s);
                 if snap.settings_insert.is_some() {
                     self.el_update(i, e);
@@ -376,7 +396,7 @@ impl OpenCADStudio {
                 let snap = self.electrical_snapshot(i);
                 let report = el::reports::Report::build_with_networks(kind, &snap.schematic, &snap.networks());
                 if let Some(path) = csv.filter(|p| !p.trim().is_empty()) {
-                    match std::fs::write(&path, report.to_csv()) {
+                    match std::fs::write(&path, report.to_csv_file()) {
                         Ok(()) => self.el_say(crate::t!("%{report}: %{count} row(s) written to %{path}", report = commands::report_title(kind), count = report.rows.len(), path = path)),
                         Err(e) => self.el_error(format!("{path}: {e}")),
                     }
@@ -398,6 +418,8 @@ impl OpenCADStudio {
     }
 
     fn el_insert_ladder(&mut self, i: usize, mut l: el::ladder::Ladder) {
+        // O próximo AELADDER da sessão começa com a mesma escolha (como no ACADE).
+        self.palettes.electrical.ladder_draw_rungs = Some(l.draw_rungs);
         let snap = self.electrical_snapshot(i);
         if let Some(r) = el::ladder::overlapping_refs(&snap.schematic.ladders, &l) {
             let next = el::ladder::next_first_ref(&snap.schematic.ladders, l.first_ref);

@@ -585,3 +585,76 @@ fn the_wire_report_lists_an_edited_unpinned_number() {
 
 #[path = "f06_bench.rs"]
 mod f06_bench;
+
+/// O padrão da caixa "Desenhar degraus" na caixa de diálogo aberta.
+fn draw_rungs_default(app: &OpenCADStudio) -> Option<bool> {
+    fn find(c: &ocs_plugin_api::dialog::DialogControl) -> Option<bool> {
+        use ocs_plugin_api::dialog::DialogControl as C;
+        match c {
+            C::Checkbox { id, default, .. } if id == "rungs_drawn" => Some(*default),
+            C::Fields { controls, .. } | C::Row { controls, .. } | C::Column { controls, .. } => controls.iter().find_map(find),
+            _ => None,
+        }
+    }
+    let def = &app.plugins.plugin_dialog_state.as_ref()?.def;
+    def.rows.iter().flat_map(|r| r.controls.iter()).find_map(find)
+}
+
+/// A2: o AELADDER abre com "Desenhar degraus" marcado e lembra a última
+/// escolha da sessão, inclusive a feita nas Propriedades do desenho.
+#[test]
+fn aeladder_draws_rungs_by_default_and_remembers_the_last_choice() {
+    let (mut app, i) = app();
+    let _ = app.dispatch_command("AELADDER");
+    assert_eq!(draw_rungs_default(&app), Some(true), "checked by default, as in ACADE");
+    let _ = app.on_plugin_dialog_cancel();
+
+    // O usuário desmarca e insere uma escada: o próximo AELADDER vem desmarcado.
+    app.electrical(i, Request::InsertLadder(el::ladder::Ladder { draw_rungs: false, ..ladder() }));
+    let _ = app.dispatch_command("AELADDER");
+    assert_eq!(draw_rungs_default(&app), Some(false), "the session remembers the last choice");
+    let _ = app.on_plugin_dialog_cancel();
+
+    // Num outro desenho da mesma sessão também.
+    app.push_test_document();
+    let j = app.tabs.len() - 1;
+    app.active_tab = j;
+    let _ = app.dispatch_command("AELADDER");
+    assert_eq!(draw_rungs_default(&app), Some(false));
+    let _ = app.on_plugin_dialog_cancel();
+
+    // Marcar nas Propriedades do desenho também é uma escolha.
+    let s = el::settings::Settings { draw_rungs: true, ..app.electrical_snapshot(j).schematic.settings };
+    app.electrical(j, Request::Settings(el::settings::Settings { draw_rungs: false, ..s.clone() }));
+    app.electrical(j, Request::Settings(s));
+    let _ = app.dispatch_command("AELADDER");
+    assert_eq!(draw_rungs_default(&app), Some(true));
+}
+
+/// A12: na tela e no CSV, a bobina mostra as referências dos seus contatos
+/// (XREFNO/XREFNC) e o contato a da bobina; o CSV sai em UTF-8 com BOM.
+#[test]
+fn the_component_report_shows_the_coils_cross_references_and_the_csv_keeps_accents() {
+    let (mut app, i) = app();
+    app.electrical(i, Request::InsertLadder(ladder()));
+    let coil = vec![("TAG1".into(), "K1".into()), ("DESC1".into(), "Relé de ação".into())];
+    app.electrical(i, Request::InsertComponent { symbol: "HCR1".into(), at: p(150.0, 0.0), values: coil });
+    app.electrical(i, Request::InsertComponent { symbol: "HCR21".into(), at: p(60.0, -20.0), values: values("TAG2", "K1") });
+    app.electrical(i, Request::InsertComponent { symbol: "HCR22".into(), at: p(60.0, -40.0), values: values("TAG2", "K1") });
+    let snap = app.electrical_snapshot(i);
+    let report = el::reports::Report::build(el::reports::ReportKind::Component, &snap.schematic);
+    let xref = |role: &str| report.rows.iter().filter(|r| r[2] == role).map(|r| r[9].clone()).collect::<Vec<_>>();
+    assert_eq!(xref("Parent"), vec!["101 102".to_string()], "NO refs, then NC refs: {}", report.to_csv());
+    assert_eq!(xref("Child"), vec!["100".to_string(), "100".to_string()]);
+
+    let dir = std::env::temp_dir().join(format!("ocs-a12-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("componentes.csv");
+    app.electrical(i, Request::Report { kind: el::reports::ReportKind::Component, csv: Some(path.to_string_lossy().into_owned()) });
+    let bytes = std::fs::read(&path).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(bytes.starts_with(b"\xEF\xBB\xBFTAG,SYMBOL,"), "UTF-8 BOM for spreadsheets");
+    let text = String::from_utf8(bytes).expect("UTF-8");
+    assert!(text.contains("K1,HCR1,Parent,100,Relé de ação,"), "{text}");
+    assert!(text.contains(",101 102\r\n"), "{text}");
+}

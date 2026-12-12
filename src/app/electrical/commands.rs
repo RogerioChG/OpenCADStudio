@@ -447,7 +447,8 @@ fn start_ladder(app: &mut OpenCADStudio, _t: &str, i: usize) -> Option<Task<Mess
         first_ref: first,
         increment: s.ref_increment,
         show_refs: true,
-        draw_rungs: s.draw_rungs,
+        // A última escolha da sessão; sem ela, a do desenho (marcada por padrão).
+        draw_rungs: app.palettes.electrical.ladder_draw_rungs.unwrap_or(s.draw_rungs),
         phases: 1,
     };
     let q = app.el_queue(i);
@@ -462,6 +463,7 @@ pub(super) struct ComponentPick {
     vertical: bool,
     chosen: Option<&'static el::symbols::Symbol>,
     wires: Vec<el::model::Wire>,
+    ladders: Vec<el::ladder::Ladder>,
     scale: f64,
     picking: bool,
 }
@@ -474,6 +476,7 @@ impl ComponentPick {
             vertical: false,
             chosen: None,
             wires: snap.schematic.wires.clone(),
+            ladders: snap.schematic.ladders.clone(),
             scale: snap.schematic.settings.symbol_scale,
             picking: false,
         }
@@ -544,27 +547,55 @@ impl ComponentPick {
     /// fio mais próximo, girado na direção do fio.
     fn place(&self, q: P2) -> (el::symbols::Oriented, P2) {
         let Some(sym) = self.chosen else { unreachable!() };
-        let tol = 3.0 * self.scale;
-        let mut vertical = self.vertical;
-        let mut at = q;
-        let near = self
-            .wires
-            .iter()
-            .map(|w| (el::geom::seg_dist(q, w.a, w.b).0, w))
-            .filter(|(d, _)| *d <= tol)
-            .min_by(|a, b| a.0.total_cmp(&b.0));
-        if let Some((_, w)) = near {
-            if (w.a.y - w.b.y).abs() <= el::model::TOL {
-                vertical = false;
-                at = p(q.x, w.a.y);
-            } else if (w.a.x - w.b.x).abs() <= el::model::TOL {
-                vertical = true;
-                at = p(w.a.x, q.y);
-            }
-        }
+        let (vertical, at) = snap_point(&self.wires, &self.ladders, q, 3.0 * self.scale, self.vertical);
         let o = sym.oriented(vertical);
         let half = o.pins[1].sub(o.pins[0]).scale(self.scale / 2.0);
         (o, at.sub(half))
+    }
+}
+
+/// A orientação e o ponto de um símbolo com o cursor em `q`: no fio mais
+/// próximo (até `tol`), girado na direção dele; longe de fios, em `q` com a
+/// orientação escolhida no menu.
+///
+/// Um trilho vertical da escada só atrai o símbolo quando não há outro fio
+/// por perto e o cursor não está na linha de um degrau: no degrau (desenhado ou
+/// não) o componente fica alinhado a ele, na horizontal, como no AutoCAD
+/// Electrical. Assim uma bobina posta no fim do degrau, perto do trilho, não
+/// vira na vertical sobre o trilho.
+pub(super) fn snap_point(wires: &[el::model::Wire], ladders: &[el::ladder::Ladder], q: P2, tol: f64, vertical: bool) -> (bool, P2) {
+    let is_rail = |w: &el::model::Wire| w.rail && (w.a.x - w.b.x).abs() <= el::model::TOL;
+    let nearest = |rails: bool| {
+        wires
+            .iter()
+            .filter(|w| is_rail(w) == rails)
+            .map(|w| (el::geom::seg_dist(q, w.a, w.b).0, w))
+            .filter(|(d, _)| *d <= tol)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, w)| w)
+    };
+    if let Some(w) = nearest(false) {
+        if (w.a.y - w.b.y).abs() <= el::model::TOL {
+            return (false, p(q.x, w.a.y));
+        }
+        if (w.a.x - w.b.x).abs() <= el::model::TOL {
+            return (true, p(w.a.x, q.y));
+        }
+        return (vertical, q);
+    }
+    // Na linha de um degrau de uma escada monofásica, entre os trilhos (com a
+    // tolerância): o degrau manda, mesmo que ele ainda não tenha sido desenhado.
+    let rung = ladders.iter().filter(|l| l.phases < 3).find_map(|l| {
+        let inside = q.x >= l.origin.x - tol && q.x <= l.origin.x + l.width + tol;
+        let i = l.rung_at(q)?;
+        (inside && (q.y - l.rung_y(i)).abs() <= tol).then(|| l.rung_y(i))
+    });
+    if let Some(y) = rung {
+        return (false, p(q.x, y));
+    }
+    match nearest(true) {
+        Some(w) => (true, p(w.a.x, q.y)),
+        None => (vertical, q),
     }
 }
 
@@ -1185,6 +1216,38 @@ pub(super) struct ReportView {
     rows: Vec<DialogRow>,
     keys: Vec<Option<u64>>,
     chosen: Option<u64>,
+    /// Larguras relativas das colunas da tabela e a largura da caixa (relatórios).
+    columns: Option<(Vec<u16>, f32)>,
+}
+
+/// O id da tabela de um relatório na caixa de diálogo.
+pub(super) const REPORT_TABLE: &str = "report";
+/// Largura média estimada de um caractere numa célula da tabela (texto 12).
+const REPORT_CHAR_W: f32 = 8.0;
+/// Preenchimento, borda e folga de uma célula.
+const REPORT_CELL_PAD: f32 = 22.0;
+
+/// As larguras relativas das colunas de um relatório, pelo texto mais longo de
+/// cada uma (cabeçalho ou célula), e a largura da caixa que dá a cada coluna o
+/// espaço desse texto. A caixa fica entre 560 e 1500 px; nos relatórios muito
+/// largos as colunas dividem o espaço na mesma proporção.
+pub(super) fn report_columns(headers: &[String], rows: &[Vec<String>]) -> (Vec<u16>, f32) {
+    let chars: Vec<usize> = (0..headers.len())
+        .map(|k| {
+            std::iter::once(&headers[k])
+                .chain(rows.iter().filter_map(|r| r.get(k)))
+                .map(|t| t.chars().count())
+                .max()
+                .unwrap_or(0)
+                .clamp(3, 48)
+        })
+        .collect();
+    let need: Vec<f32> = chars.iter().map(|&n| n as f32 * REPORT_CHAR_W + REPORT_CELL_PAD).collect();
+    // O pixel de cada coluna vira o seu peso: a proporção é a das larguras necessárias.
+    let widths = need.iter().map(|w| w.round() as u16).collect();
+    // 28 px do preenchimento da caixa (14 de cada lado).
+    let dialog = (need.iter().sum::<f32>() + 28.0).clamp(560.0, 1500.0);
+    (widths, dialog)
 }
 
 impl ReportView {
@@ -1205,18 +1268,21 @@ impl ReportView {
                     .collect()
             })
             .collect();
+        let headers: Vec<String> = r.header.iter().map(|h| report_header(h)).collect();
+        // Cada coluna na largura do seu texto, para nada se sobrepor.
+        let columns = report_columns(&headers, &rows);
         let rows = vec![
             DialogRow::single(DialogControl::StyledText { text: crate::t!("%{count} row(s)", count = r.rows.len()).into(), style: TextStyle::Muted, align_h: None }),
             DialogRow::single(DialogControl::Table {
-                id: "report".into(),
+                id: REPORT_TABLE.into(),
                 label: None,
-                headers: r.header.iter().map(|h| report_header(h)).collect(),
+                headers,
                 rows,
                 allow_add: false,
                 allow_delete: false,
             }),
         ];
-        Dialog::new(q, ReportView { title: report_title(r.kind), rows, keys: Vec::new(), chosen: None })
+        Dialog::new(q, ReportView { title: report_title(r.kind), rows, keys: Vec::new(), chosen: None, columns: Some(columns) })
     }
 
     pub(super) fn audit(q: DocQueue, issues: &[el::audit::Issue]) -> Dialog<ReportView> {
@@ -1243,7 +1309,7 @@ impl ReportView {
                 height: Some(320.0),
             }));
         }
-        Dialog::new(q, ReportView { title: crate::t!("Electrical Audit").into(), rows, keys: issues.iter().map(|i| i.key).collect(), chosen: None })
+        Dialog::new(q, ReportView { title: crate::t!("Electrical Audit").into(), rows, keys: issues.iter().map(|i| i.key).collect(), chosen: None, columns: None })
     }
 }
 
@@ -1252,8 +1318,16 @@ impl OneDialog for ReportView {
         "AEAUDIT"
     }
     fn def(&self) -> DialogDef {
-        // Relatórios são tabelas largas; a auditoria é uma lista.
-        let mut d = dialog(&self.title, self.rows.clone(), if self.keys.is_empty() { 1100.0 } else { 760.0 });
+        // Relatórios são tabelas largas, do tamanho das colunas; a auditoria é uma lista.
+        let width = match &self.columns {
+            Some((_, w)) => *w,
+            None if self.keys.is_empty() => 1100.0,
+            None => 760.0,
+        };
+        let mut d = dialog(&self.title, self.rows.clone(), width);
+        if let Some((widths, _)) = &self.columns {
+            d.column_widths.insert(REPORT_TABLE.into(), widths.clone());
+        }
         if self.keys.is_empty() {
             d.submit_label = crate::tr!("electrical-cmd", "ok");
             d.cancel_label = String::new();
@@ -1551,6 +1625,60 @@ mod interface_tests {
             key: None,
         };
         assert_eq!(audit_label("Warning", &issue), "Warning: Wire end connects to nothing (DANGLING_WIRE)");
+    }
+
+    fn wire(a: P2, b: P2, rail: bool) -> el::model::Wire {
+        el::model::Wire { key: 0, a, b, rail, fixed: None, label: None, layer: "WIRES".into() }
+    }
+
+    /// Uma escada de 200 x 20 com topo em (0, 0): trilhos em x = 0 e x = 200.
+    fn ladder(draw_rungs: bool) -> (Vec<el::model::Wire>, Vec<el::ladder::Ladder>) {
+        let l = el::ladder::Ladder { origin: p(0.0, 0.0), width: 200.0, spacing: 20.0, rungs: 4, first_ref: 100, increment: 1, show_refs: true, draw_rungs, phases: 1 };
+        let mut wires = vec![wire(p(0.0, 10.0), p(0.0, -70.0), true), wire(p(200.0, 10.0), p(200.0, -70.0), true)];
+        if draw_rungs {
+            wires.extend((0..4).map(|i| wire(p(0.0, l.rung_y(i)), p(200.0, l.rung_y(i)), false)));
+        }
+        (wires, vec![l])
+    }
+
+    /// A3: perto do trilho direito, no degrau 101, a bobina fica na horizontal,
+    /// com ou sem o degrau desenhado; entre degraus o trilho ainda a atrai.
+    #[test]
+    fn a_component_near_the_rail_on_a_rung_stays_horizontal() {
+        for drawn in [false, true] {
+            let (wires, ladders) = ladder(drawn);
+            // Mais perto do trilho (1) que da linha do degrau (2).
+            assert_eq!(snap_point(&wires, &ladders, p(199.0, -18.0), 3.0, false), (false, p(199.0, -20.0)), "rungs drawn: {drawn}");
+            // No meio do degrau, como antes.
+            assert_eq!(snap_point(&wires, &ladders, p(100.0, -21.0), 3.0, false), (false, p(100.0, -20.0)), "rungs drawn: {drawn}");
+            // Entre dois degraus, sobre o trilho: vertical no trilho (um fusível no trilho).
+            assert_eq!(snap_point(&wires, &ladders, p(199.0, -30.0), 3.0, false), (true, p(200.0, -30.0)), "rungs drawn: {drawn}");
+            // Longe de tudo: a orientação do menu.
+            assert_eq!(snap_point(&wires, &ladders, p(100.0, -30.0), 3.0, true), (true, p(100.0, -30.0)));
+        }
+        // Um fio vertical comum continua girando o símbolo.
+        let (mut wires, ladders) = ladder(true);
+        wires.push(wire(p(150.0, -20.0), p(150.0, -40.0), false));
+        assert_eq!(snap_point(&wires, &ladders, p(151.0, -30.0), 3.0, false), (true, p(150.0, -30.0)));
+    }
+
+    /// A12: cada coluna do relatório tem o espaço do seu texto mais longo.
+    #[test]
+    fn report_columns_fit_their_longest_text() {
+        let headers: Vec<String> = ["TAG", "SÍMBOLO", "TIPO", "FABRICANTE", "CATÁLOGO", "REF. CRUZADA"].iter().map(|s| s.to_string()).collect();
+        let rows = vec![["K101", "HCR1", "Filho", "-", "-", "2-103,3-104 4-105"].iter().map(|s| s.to_string()).collect::<Vec<_>>()];
+        let (widths, dialog) = report_columns(&headers, &rows);
+        assert_eq!(widths.len(), headers.len());
+        let total: f32 = widths.iter().map(|w| *w as f32).sum();
+        // 28 px de preenchimento da caixa; o resto vai para as colunas na proporção dos pesos.
+        let inner = dialog - 28.0;
+        for (k, h) in headers.iter().enumerate() {
+            let longest = std::iter::once(h).chain(rows.iter().map(|r| &r[k])).map(|t| t.chars().count()).max().unwrap();
+            let px = inner * widths[k] as f32 / total;
+            assert!(px >= longest as f32 * REPORT_CHAR_W, "column {h}: {px} px for {longest} chars");
+        }
+        assert!(widths[3] > widths[0], "FABRICANTE is wider than TAG");
+        assert!((560.0..=1500.0).contains(&dialog));
     }
 
     #[test]
