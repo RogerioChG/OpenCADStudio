@@ -705,3 +705,24 @@ fn a_component_click_near_the_rail_ignores_the_rails_midpoint_snap() {
     assert!(coil.pins.iter().all(|q| (q.y + 60.0).abs() < 1e-6), "{:?}", coil.pins);
     assert!(coil.pins.iter().all(|q| q.x >= 5.0 - 1e-6), "{:?}", coil.pins);
 }
+
+/// O contato novo sugere a bobina do mesmo degrau, não a primeira da lista.
+/// Com duas no degrau, a mais próxima; fora de um degrau com bobina, nenhuma
+/// sugestão (a caixa fica com o primeiro pai).
+#[test]
+fn a_new_contact_suggests_the_coil_on_its_own_rung() {
+    let (mut app, i) = app();
+    app.electrical(i, Request::InsertLadder(ladder()));
+    app.electrical(i, Request::InsertComponent { symbol: "HCR1".into(), at: p(150.0, 0.0), values: values("TAG1", "K100") });
+    app.electrical(i, Request::InsertComponent { symbol: "HCR1".into(), at: p(150.0, -40.0), values: values("TAG1", "K102") });
+    app.electrical(i, Request::InsertComponent { symbol: "HCR1".into(), at: p(60.0, -40.0), values: values("TAG1", "K902") });
+    let snap = app.electrical_snapshot(i);
+    let s = &snap.schematic;
+    let family = s.components.iter().find(|c| c.tag == "K100").unwrap().family.clone();
+    assert_eq!(commands::suggested_parent(s, &family, p(60.0, 0.0)).as_deref(), Some("K100"));
+    assert_eq!(commands::suggested_parent(s, &family, p(130.0, -40.0)).as_deref(), Some("K102"), "the nearer of two coils on the rung");
+    assert_eq!(commands::suggested_parent(s, &family, p(40.0, -40.0)).as_deref(), Some("K902"));
+    assert_eq!(commands::suggested_parent(s, &family, p(60.0, -20.0)), None, "no coil on rung 101");
+    assert_eq!(commands::suggested_parent(s, &family, p(60.0, 500.0)), None, "outside every ladder");
+}
+

@@ -752,7 +752,7 @@ impl ComponentDialog {
                     el::tags::allocate(&s.settings, &family, s.line_ref(mid), &taken)
                 }
             }
-            el::symbols::Role::Child => parents.first().cloned().unwrap_or_default(),
+            el::symbols::Role::Child => suggested_parent(s, &family, mid).or_else(|| parents.first().cloned()).unwrap_or_default(),
         };
         let mut values = HashMap::new();
         values.insert("TAG".to_string(), tag);
@@ -807,6 +807,19 @@ impl ComponentDialog {
     fn v(&self, k: &str) -> &str {
         self.values.get(k).map(String::as_str).unwrap_or("")
     }
+}
+
+/// O pai sugerido a um contato novo: a bobina (pai da mesma família) no mesmo
+/// degrau do ponto de inserção; com mais de uma no degrau, a mais próxima.
+/// Fora de um degrau, ou sem pai nele, não há sugestão (fica o primeiro da lista).
+pub(super) fn suggested_parent(s: &el::model::Schematic, family: &str, mid: P2) -> Option<String> {
+    let rung = s.line_ref(mid)?;
+    s.components
+        .iter()
+        .filter(|c| c.role == el::symbols::Role::Parent && !c.is_terminal() && c.family.eq_ignore_ascii_case(family) && !c.tag.is_empty())
+        .filter(|c| s.component_ref(c) == Some(rung))
+        .min_by(|a, b| a.at.dist(mid).total_cmp(&b.at.dist(mid)))
+        .map(|c| c.tag.clone())
 }
 
 fn parent_tags(s: &el::model::Schematic, family: &str) -> Vec<String> {
