@@ -51,6 +51,9 @@ pub(in crate::app) struct Pallets {
     pub(in crate::app) project: super::project::Host,
     #[cfg(not(feature="electrical-project"))]
     pub(in crate::app) project: ProjectDevelopment,
+    /// A última escolha de "Desenhar degraus" nesta sessão (AELADDER ou
+    /// Propriedades do desenho). Sem escolha, vale a do desenho (`DRWRUNG`).
+    pub(in crate::app) ladder_draw_rungs: Option<bool>,
 }
 
 #[cfg(not(feature="electrical-project"))]

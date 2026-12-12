@@ -36,7 +36,8 @@ pub struct Component {
     pub loc: String,
     pub inst: String,
     pub rating: String,
-    /// Texto atual do atributo `XREF`.
+    /// Texto atual da referência cruzada: `XREF` de um filho, ou `XREFNO` e
+    /// `XREFNC` de um pai, separados por espaço.
     pub xref: String,
     /// Régua de bornes (`TAGSTRIP`) de um borne.
     pub strip: String,
