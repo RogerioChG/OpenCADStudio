@@ -476,3 +476,54 @@ mod validation_numbering_tests;
 
 #[path = "validation_restore_tests.rs"]
 mod validation_restore_tests;
+
+/// Um erro do painel vai uma vez para o histórico. Antes, cada observação de
+/// manutenção (a cada atualização da tela) o reemitia enquanto ele ficava no
+/// topo do painel: "fonte WDP ausente" apareceu 13 vezes para uma tentativa.
+/// Cancelar e abrir outro formulário limpam o erro do topo do painel.
+#[test]
+fn f1_panel_error_is_logged_once_and_cleared_by_cancel_or_a_new_form(){
+ let (_dir,mut app)=fixture(1);
+ let fail=|app:&mut OpenCADStudio|{let task=app.project_command("AEPROJECTPROPERTIES","");drive(app,task);let form=app.palettes.electrical.project.state.form.as_mut().unwrap();let k=form.fields.iter().position(|f|f.key=="FEATURE_SCL").unwrap();form.fields[k].value="abc".into();let task=app.project_submit();drive(app,task);assert!(app.palettes.electrical.project.error.is_some());};
+ fail(&mut app);let logged=app.command_line.error_revision;
+ let observe=|app:&mut OpenCADStudio|for n in 0..5u64{app.palettes.electrical.project.observed=vec![(900+n,1,1,1,true)];let task=app.project_observe();drive(app,task);};
+ observe(&mut app);
+ assert_eq!(app.command_line.error_revision,logged,"maintenance completions must not log the standing error again");
+ assert!(app.palettes.electrical.project.error.is_some(),"the error stays visible until the user acts");
+ // Um erro novo de uma manutenção (fonte alterada fora da sessão) é registrado uma vez.
+ app.palettes.electrical.project.source_key=Some("other".into());app.palettes.electrical.project.observed.clear();let task=app.project_observe();drive(&mut app,task);
+ assert_eq!(app.command_line.error_revision,logged+1);observe(&mut app);assert_eq!(app.command_line.error_revision,logged+1);
+ let epoch=app.palettes.electrical.project.epoch;let task=app.on_electrical_project(ProjectMsg::Cancel{epoch});drive(&mut app,task);
+ assert!(app.palettes.electrical.project.error.is_none(),"Cancel closes the form and its error");
+ fail(&mut app);let task=app.project_command("AENEWSHEET","");drive(&mut app,task);
+ assert!(app.palettes.electrical.project.error.is_none(),"a new form is a new operation");
+}
+
+/// Recentes pelo nome do projeto (não pelo nome do arquivo) e folhas com nome
+/// amigável na aba, no título, depois de fechar o projeto e na tela inicial.
+#[test]
+fn f1_project_names_and_sheet_captions_survive_close_and_reach_recents(){
+ let (_dir,mut app)=fixture(2);let session=app.palettes.electrical.project.session.clone().unwrap();let manifest=session.repo.manifest.clone();
+ let sheet=session.manifest.sheets[0].clone();let path=std::path::PathBuf::from(drawings::source(&session,&sheet));drop(session);
+ let task=app.project_open_sheet(&sheet.id.to_string());drive(&mut app,task);let i=app.active_tab;
+ assert_eq!(app.tabs[i].current_path.as_deref(),Some(path.as_path()));
+ assert_eq!(app.tab_caption(i),"Sheet 1 – Sheet 1","the window title uses the sheet caption, not the GUID file name");
+ assert_eq!(sheet_tabs::project_name(&manifest).as_deref(),Some("Electrical F1 fixture"));
+ assert!(app.palettes.electrical.project.recents.contains(&manifest));
+ let task=app.project_command("AECLOSEPROJECT","");drive(&mut app,task);
+ assert!(app.palettes.electrical.project.session.is_none());
+ assert_eq!(app.electrical_tab_captions()[i].as_deref(),Some("Sheet 1 – Sheet 1"),"open sheets keep a readable tab after the project closes");
+ assert_eq!(app.tab_caption(i),"Sheet 1 – Sheet 1");
+ assert_eq!(recent_document_name(&path).as_deref(),Some("Sheet 1 – Sheet 1 (Electrical F1 fixture)"));
+ assert_eq!(recent_document_name(std::path::Path::new("/elsewhere/plain.dwg")),None);
+ // Numa sessão nova, o recente é lido do manifesto: o nome do projeto, não "fixture".
+ sheet_tabs::forget(&manifest);app.palettes.electrical.project.learned.clear();assert_eq!(sheet_tabs::project_name(&manifest),None);
+ app.project_learn_recents();assert_eq!(sheet_tabs::project_name(&manifest).as_deref(),Some("Electrical F1 fixture"));
+ assert_eq!(recent_document_name(&path).as_deref(),Some("Sheet 1 – Sheet 1 (Electrical F1 fixture)"));
+}
+
+/// A dica da aba de folha abre acima: abaixo dela abre a lista de layouts.
+#[test]
+fn f1_sheet_tab_tip_opens_above_the_layout_list(){
+ assert!(matches!(SHEET_TAB_TIP,crate::ui::kit::TipPosition::Top));
+}

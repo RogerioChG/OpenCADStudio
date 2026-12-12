@@ -4066,7 +4066,8 @@ bg={bg_ms:.1}ms n={view_count}"
                         menus_in_title
                             .then(|| crate::ui::menu_bar::view_inline(self.menu_context())),
                     ),
-                    &tab.tab_display_name(),
+                    // OpenCAD: a project sheet shows its friendly name, not its GUID file name.
+                    &self.tab_caption(self.active_tab),
                     tab.dirty,
                     self.ribbon.title_bar_search(),
                     self.ribbon.interface_settings_button(),
@@ -5374,7 +5375,8 @@ pub(super) fn doc_tab_bar<'a>(
                 ..Default::default()
             });
         let title_btn: Element<'_, Message> = match caption {
-            Some(_) => crate::ui::kit::tooltip(title_btn, tab.tab_display_name(), crate::ui::kit::TipPosition::Bottom),
+            // Above the tab: the layout list (Model/Layout1) opens below it.
+            Some(_) => crate::ui::kit::tooltip(title_btn, tab.tab_display_name(), crate::app::electrical::project::SHEET_TAB_TIP),
             None => title_btn.into(),
         };
         let title_btn: Element<'_, Message> =
@@ -5977,10 +5979,11 @@ fn recent_tiles<'a>(
         )
     };
     let tile = |(i, path): (usize, &'a std::path::PathBuf)| -> Element<'a, Message> {
-        let name = path
+        // OpenCAD: an electrical project sheet shows its friendly name.
+        let name = crate::app::electrical::project::recent_document_name(path).unwrap_or_else(|| path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| path.to_string_lossy().into_owned());
+            .unwrap_or_else(|| path.to_string_lossy().into_owned()));
         let picture: Element<'a, Message> = match thumbs.get(path).and_then(|o| o.as_ref()) {
             Some(h) => iced::widget::image(h.clone())
                 .content_fit(iced::ContentFit::Contain)
@@ -6167,10 +6170,11 @@ pub(super) fn recent_files_panel<'a>(
             ..iced::Padding::ZERO
         });
         for (i, path) in recents.iter().enumerate() {
-            let name = path
+            // OpenCAD: an electrical project sheet shows its friendly name.
+            let name = crate::app::electrical::project::recent_document_name(path).unwrap_or_else(|| path
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.to_string_lossy().into_owned());
+                .unwrap_or_else(|| path.to_string_lossy().into_owned()));
             let dir = path
                 .parent()
                 .map(|p| p.to_string_lossy().into_owned())

@@ -35,7 +35,8 @@ pub fn run() -> iced::Result {
         }
         if let Some(tab) = state.tabs.get(state.active_tab) {
             let dot = if tab.dirty { "● " } else { "" };
-            let name = tab.tab_display_name();
+            // OpenCAD: a project sheet shows its friendly name, not its GUID file name.
+            let name = state.tab_caption(state.active_tab);
             format!(
                 "{}{} {} - {}",
                 dot,

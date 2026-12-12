@@ -8,6 +8,8 @@ mod copy;
 mod freshness;
 mod checkpoint;
 mod sheet_tabs;
+// A tela inicial (upstream) mostra as folhas de projeto pelo nome amigável.
+pub(in crate::app) use sheet_tabs::{document_name as recent_document_name,SHEET_TAB_TIP};
 #[cfg(test)] mod tests;
 
 use std::{collections::BTreeMap,sync::{Arc,Mutex}};
@@ -30,6 +32,8 @@ pub(in crate::app) struct Host {
  function_display:BTreeMap<db::Guid,(String,String)>,
  browser_projects:Vec<(String,String)>,
  source_key:Option<String>,source_poll:Option<iced::time::Instant>,
+ /// Recentes cujo manifesto já foi lido (nome do projeto e folhas).
+ learned:std::collections::BTreeSet<String>,
 }
 #[derive(Debug)]
 struct SaveClose{identity:drawings::SavedIdentity,pending:crate::app::PendingClose}
@@ -90,7 +94,7 @@ impl OpenCADStudio {
  }
  pub(in crate::app) fn electrical_project_view<'a>(&'a self,width:f32,chrome:Chrome)->Element<'a,Message>{
   let host=&self.palettes.electrical.project;
-  let mut model=ui::Model{busy:host.busy,error:host.error.as_deref().map(super::messages::localize),status:super::messages::localize(&host.status),recent:host.recents.clone(),available_projects:host.browser_projects.clone(),..Default::default()};
+  let mut model=ui::Model{busy:host.busy,error:host.error.as_deref().map(super::messages::localize),status:super::messages::localize(&host.status),recent:host.recents.iter().map(|path|(path.clone(),sheet_tabs::project_name(path).unwrap_or_default())).collect(),available_projects:host.browser_projects.clone(),..Default::default()};
   if let Some(session)=&host.session {
    model.name=Some(session.manifest.name.clone());model.source=session.repo.manifest.clone();
    model.folders=session.manifest.folders.clone();
@@ -137,16 +141,20 @@ impl OpenCADStudio {
         if let Some(projects)=done.browser_projects{host.browser_projects=projects;host.state.choose_project=true;host.state.form=None;host.state.filter.clear();}
         if done.clear_form&&done.error.is_none(){host.state.form=None;}
         if !done.maintenance||!done.status.is_empty(){host.status=done.status;}
+        // Só um erro que esta conclusão trouxe vai para o histórico. Uma manutenção
+        // (observação a cada atualização da tela) conserva o erro anterior no painel,
+        // mas não pode reemiti-lo: antes ele se repetia a cada redesenho.
+        let fresh=done.error.clone().filter(|error|!done.maintenance||host.error.as_ref()!=Some(error));
         if !done.maintenance||host.error.is_none()||done.error.is_some(){host.error=done.error;}
         if done.close{
          host.session=None;host.functions.clear();host.state=Default::default();host.undo.clear();host.redo.clear();host.surf=None;
         }
-        if let Some(path)=done.removed_recent{host.recents.retain(|entry|entry!=&path);host.browser_projects.retain(|(entry,_)|entry!=&path);}
+        if let Some(path)=done.removed_recent{sheet_tabs::forget(&path);host.recents.retain(|entry|entry!=&path);host.browser_projects.retain(|(entry,_)|entry!=&path);}
         if let Some(session)=done.session {
           if host.session.as_ref().is_none_or(|old|old.repo!=session.repo){
            host.undo.clear();host.redo.clear();host.source_key=None;host.source_poll=None;
           }
-          let path=session.repo.manifest.clone();host.recents.retain(|p|p!=&path);host.recents.insert(0,path);host.recents.truncate(20);
+          let path=session.repo.manifest.clone();sheet_tabs::learn(&path,&session.manifest);host.learned.insert(path.clone());host.recents.retain(|p|p!=&path);host.recents.insert(0,path);host.recents.truncate(20);
           host.functions=done.functions;host.function_display=done.function_display;host.session=Some(session);host.state.choose_project=false;
         }
         if done.invalidate_sources{host.source_key=None;}
@@ -155,7 +163,7 @@ impl OpenCADStudio {
         if let Some((query,cursor))=done.surf_position{host.surf_query=query;host.surf_cursor=cursor;}
         if let Some((mode,update))=done.update{match mode{-1=>{host.undo.pop();host.redo.push(update.reversed());},2=>{host.redo.pop();host.undo.push(update);},_=>{host.undo.push(update);host.redo.clear();}}}
         let save_success=host.error.is_none();
-        if let Some(error)=host.error.clone(){self.el_error(error);}
+        if let Some(error)=fresh{self.el_error(error);}
         self.save_config();
         if let Some((name,bytes))=done.artifact{return self.project_export(name,bytes);}
         if let Some((id,path,bytes))=done.opened {
@@ -184,7 +192,8 @@ impl OpenCADStudio {
    ProjectMsg::Planned{id,..}=>host.state.selected_function=Some(id),
    ProjectMsg::Field{index,value,..}=>{if let Some(field)=host.state.form.as_mut().and_then(|form|form.fields.get_mut(index)){field.value=value;}},
    ProjectMsg::FormPage{page,..}=>{if let Some(form)=&mut host.state.form{form.page=page.min(form.tabs.len().saturating_sub(1));}},
-   ProjectMsg::Cancel{..}=>{host.state.form=None;host.state.choose_project=false;},
+   // Cancelar fecha o formulário e o erro que ele deixou no topo do painel.
+   ProjectMsg::Cancel{..}=>{host.state.form=None;host.state.choose_project=false;host.error=None;},
    ProjectMsg::Command{name,..}=>return self.project_command(&name,""),
    ProjectMsg::Submit{..}=>return self.project_submit(),
    ProjectMsg::Recent{path,..}=>return self.project_open(Some(path)),
@@ -196,7 +205,8 @@ impl OpenCADStudio {
  }
 
  fn project_form(&mut self,command:&str,title:&str,fields:Vec<(&str,&str,String,usize)>,tabs:Vec<&str>){
-   self.palettes.electrical.project.state.choose_project=false;
+   // Um formulário novo é uma operação nova: o erro da anterior sai do painel.
+   self.palettes.electrical.project.state.choose_project=false;self.palettes.electrical.project.error=None;
    self.palettes.electrical.project.state.form=Some(ui::Form{command:command.into(),title:crate::t!(title).into_owned(),fields:fields.into_iter().map(|(key,label,value,page)|ui::Field{key:key.into(),label:label.into(),value,page,options:Vec::new()}).collect(),tabs:tabs.into_iter().map(String::from).collect(),page:0});
  }
  /// Troca o campo de texto `key` do formulário aberto por opções escolhíveis:
@@ -292,6 +302,7 @@ impl OpenCADStudio {
   let session=self.palettes.electrical.project.session.as_ref()?;let path=self.tabs[index].current_path.as_ref()?.to_string_lossy();let id=session.manifest.sheets.iter().find(|s|drawings::source(session,s)==path)?.id.to_string();self.palettes.electrical.project.state.selected=Some(id);Some(self.project_command("AESHEETPROPERTIES",""))
  }
  pub(in crate::app) fn project_observe(&mut self)->Task<Message>{
+  self.project_learn_recents();
   let host=&mut self.palettes.electrical.project;
   host.document_bases.retain(|(id,generation),_|self.tabs.iter().any(|t|t.id==*id&&t.document_generation==*generation));
   // O núcleo deduz o estado modificado a partir do conteúdo de fato confirmado no disco.
