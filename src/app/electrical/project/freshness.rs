@@ -34,3 +34,42 @@ async fn key_inner(session:&Session,drawings:bool)->Result<String,String>{
  }
  Ok(project::hash(&serde_json::to_vec(&sources).map_err(|e|e.to_string())?))
 }
+
+/// Estado observado de uma aba de folha do projeto: (aba, geração do documento,
+/// revisão de edição, identidade do conteúdo, modificado). Só a geração e a
+/// identidade do conteúdo dizem se o desenho mudou; a revisão e a marca de
+/// modificado também mudam com zoom, pan, troca de aba e outros estados de sessão.
+pub(super) type Observed=(u64,u64,u64,u64,bool);
+
+pub(super) fn observed(tab:&crate::app::tab_document::DocumentTab)->Observed{
+ (tab.id,tab.document_generation,tab.edit_revision,tab.history.checkpoint.current_token(),tab.dirty)
+}
+
+/// Diz se a passagem de `before` para `after` deixa o índice derivado desatualizado.
+/// Abrir ou fechar uma folha sem alterações não muda nada: o índice foi feito
+/// com o conteúdo salvo, que é o mesmo da aba. Uma folha modificada que abre ou
+/// fecha (descartar) muda; uma folha aberta muda quando o seu conteúdo muda.
+pub(super) fn content_changed(before:&[Observed],after:&[Observed])->bool{
+ let find=|list:&[Observed],id:u64|list.iter().find(|entry|entry.0==id).copied();
+ before.iter().any(|old|match find(after,old.0){Some(new)=>old.1!=new.1||old.3!=new.3,None=>old.4})
+  ||after.iter().any(|new|find(before,new.0).is_none()&&new.4)
+}
+
+#[cfg(test)]
+mod observed_tests {
+ use super::content_changed;
+ #[test]
+ fn f1_index_warning_ignores_clean_tabs_and_session_only_state(){
+  // Abrir e fechar folhas sem alterações não desatualiza o índice.
+  assert!(!content_changed(&[],&[(1,1,0,10,false)]));
+  assert!(!content_changed(&[(1,1,0,10,false)],&[]));
+  // Zoom, pan ou troca de aba: muda a revisão e a marca de modificado, não o conteúdo.
+  assert!(!content_changed(&[(1,1,0,10,false)],&[(1,1,3,10,true)]));
+  assert!(!content_changed(&[(1,1,3,10,true)],&[(1,1,3,10,false)]));
+  // Edição real, documento trocado, folha modificada descartada ou aberta já modificada.
+  assert!(content_changed(&[(1,1,0,10,false)],&[(1,1,1,11,true)]));
+  assert!(content_changed(&[(1,1,0,10,false)],&[(1,2,0,10,false)]));
+  assert!(content_changed(&[(1,1,1,11,true)],&[]));
+  assert!(content_changed(&[],&[(1,1,1,11,true)]));
+ }
+}

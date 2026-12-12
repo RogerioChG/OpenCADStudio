@@ -168,11 +168,68 @@ pub(super) fn acquire_native(wdp_path: &std::path::Path) -> Result<WdpSelection,
         return Err(crate::t!("Select a WDP file").into_owned());
     }
     let bytes = native_file(&root, filename, WDP_LIMIT)?;
+    let (root, bytes) = rebase_sheets(&root, &bytes)?;
     Ok(WdpSelection {
         name: filename[..filename.len() - 4].into(),
         sources: SourceSet::native_root(&root, bytes.len())?,
         bytes,
     })
+}
+
+/// O AutoCAD Electrical grava com o caminho completo (ou com `..`) a folha que fica
+/// fora da pasta do WDP. A pasta autorizada passa a ser a pasta comum ao WDP e às
+/// folhas, e cada folha vira um caminho relativo a ela; o resto da importação segue
+/// igual. Um WDP só com caminhos relativos simples não muda.
+fn rebase_sheets(folder: &std::path::Path, bytes: &[u8]) -> Result<(std::path::PathBuf, Vec<u8>), String> {
+    use std::path::{Component, Path, PathBuf};
+    let text = project::wdp::text(bytes)?;
+    let sheet = |line: &str| {
+        let line = line.trim();
+        !line.is_empty() && !["*[", "?[", "+[", "="].iter().any(|prefix| line.starts_with(prefix)) && cad(line)
+    };
+    let simple = |path: &str| !path.starts_with('/') && !path.contains(':') && path.split('/').all(|part| part != ".." && part != ".");
+    if text.lines().filter(|line| sheet(line)).all(|line| simple(&line.trim().replace('\\', "/"))) {
+        return Ok((folder.to_path_buf(), bytes.to_vec()));
+    }
+    // Resolve sem tocar o disco: `..` sobe uma pasta, `.` é ignorado.
+    let normal = |path: &Path| {
+        let mut out = PathBuf::new();
+        for part in path.components() {
+            match part {
+                Component::ParentDir => { out.pop(); }
+                Component::CurDir => {}
+                other => out.push(other.as_os_str()),
+            }
+        }
+        out
+    };
+    let mut targets = Vec::new();
+    for line in text.lines().filter(|line| sheet(line)) {
+        let path = line.trim().replace('\\', "/");
+        if path.as_bytes().get(1) == Some(&b':') {
+            return Err(crate::tf!("WDP drawing path is not available on this system: {path}").into_owned());
+        }
+        targets.push(normal(&folder.join(&path)));
+    }
+    let mut root: Vec<Component> = folder.components().collect();
+    for target in &targets {
+        let parent: Vec<Component> = target.parent().map(|p| p.components().collect()).unwrap_or_default();
+        let shared = root.iter().zip(&parent).take_while(|(a, b)| a == b).count();
+        root.truncate(shared);
+    }
+    let root: PathBuf = root.iter().map(|part| part.as_os_str()).collect();
+    let mut targets = targets.into_iter();
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if !sheet(line) {
+            out.push(line.to_string());
+            continue;
+        }
+        let target = targets.next().ok_or(crate::t!("Missing prepared WDP destination").into_owned())?;
+        let relative = target.strip_prefix(&root).map_err(|e| e.to_string())?;
+        out.push(relative.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/"));
+    }
+    Ok((root, (out.join("\r\n") + "\r\n").into_bytes()))
 }
 
 impl SourceSet {

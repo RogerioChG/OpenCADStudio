@@ -1,6 +1,15 @@
 use super::*;
 use project::{Manifest,Repository,Sheet};
 
+/// Grava o WDP em `path`, com os caminhos das folhas válidos a partir dali.
+pub(super) fn export_wdp(session:&Session,path:&std::path::Path)->Result<String,String>{
+ let canonical=|path:&std::path::Path|std::fs::canonicalize(path).unwrap_or_else(|_|path.to_path_buf());
+ let folder=canonical(path.parent().ok_or(crate::t!("Missing WDP directory").into_owned())?);
+ let file=folder.join(path.file_name().ok_or(crate::t!("Select a WDP file").into_owned())?);
+ let (bytes,warning)=project::wdp::export_for(&session.manifest,&canonical(session.repo.root()),&file)?;
+ std::fs::write(&file,bytes).map_err(|e|e.to_string())?;Ok(warning)
+}
+
 impl OpenCADStudio {
  pub(super) fn project_preview(&mut self,id:String)->Task<Message>{
   let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};let Some(sheet)=session.manifest.sheets.iter().find(|s|s.id.to_string()==id).cloned()else{return Task::none();};
@@ -68,7 +77,7 @@ impl OpenCADStudio {
        next.name=text("name");next.description=text("description");next.folders=text("folders").split(';').map(str::trim).filter(|s|!s.is_empty()).map(String::from).collect();
        for (key,value) in &values {if !["name","description","folders"].contains(&key.as_str()){if value.trim().is_empty(){next.defaults.remove(key);}else{next.defaults.insert(key.clone(),value.clone());}}}
       } else if form.command=="AESHEETPROPERTIES" {
-       let Some(sheet)=next.sheets.iter_mut().find(|s|selected.as_deref()==Some(s.id.to_string().as_str()))else{return Task::none();};
+       let Some(sheet)=next.sheets.iter_mut().find(|s|selected.as_deref()==Some(s.id.to_string().as_str()))else{self.project_refuse(crate::t!("Select a project sheet first").into_owned());return Task::none();};
        sheet.number=text("number");sheet.drawing=text("drawing");sheet.description=text("description");sheet.folder=text("folder");sheet.section=text("section");sheet.subsection=text("subsection");
        for (key,value) in &values {if !["number","drawing","description","folder","section","subsection"].contains(&key.as_str()){if value.trim().is_empty(){sheet.overrides.remove(key);}else{sheet.overrides.insert(key.clone(),value.clone());}}}
       }else{
@@ -128,7 +137,23 @@ impl OpenCADStudio {
       if increment==0{return Err(crate::t!("Ladder reference increment must be positive").into_owned());}
       Ok((flag("tags")?,flag("wires")?,flag("xref")?,flag("title")?,start,flag("ladders")?.then_some((ladder_start,increment))))
      })();
-     match options{Ok((tags,wires,xref,title,start,ladders))=>self.project_update_drawings_options(tags,wires,xref,title,start,ladders),Err(error)=>{self.el_error(error);Task::none()}}
+     let mode=text("tagmode").trim().to_ascii_uppercase();
+     let options=options.and_then(|options|if matches!(mode.as_str(),""|"R"|"S"){Ok(options)}else{{let key="tagmode";Err(crate::tf!("Invalid project update option: {key}").into_owned())}});
+     match options{
+      Ok(options)=>{
+       self.palettes.electrical.project.update_form=Some(values.clone());
+       let (tags,wires,xref,title,start,ladders)=options;
+       if !mode.is_empty()&&mode!=super::project_tag_mode(&session.manifest){
+        // O modo escolhido vale para o projeto (como nas propriedades do projeto):
+        // grava primeiro e, se der certo, atualiza com ele.
+        if !self.project_mutation_ready(&session,mutations::Publish::Update){return Task::none();}
+        let mut next=session.manifest.clone();next.defaults.insert("TAGMODE".into(),mode);
+        return self.project_task(async move{let result=session.save_manifest(next).await.map(|()|String::new());let mut done=Completion::mutation(session,result).await;if done.error.is_none(){done.clear_form=false;done.then_update=Some(options);}Ok(done)});
+       }
+       self.project_update_drawings_options(tags,wires,xref,title,start,ladders)
+      }
+      Err(error)=>{self.palettes.electrical.project.error=Some(error.clone());self.el_error(error);Task::none()}
+     }
     },
     "AEDELETEPROJECT"=>{
       if text("confirm")!=session.manifest.name{self.el_error(crate::t!("Project name does not match; no files changed").into_owned());return Task::none();}
@@ -151,7 +176,9 @@ impl OpenCADStudio {
   self.project_task(async move{let result=session.recover_manifest(&id).await.map(|()|crate::t!("Project operation recovered").into_owned());Ok(Completion::mutation(session,result).await)})
  }
  pub(super) fn project_export(&mut self,name:String,bytes:Vec<u8>)->Task<Message>{
-  self.project_task(async move {let Some(file)=rfd::AsyncFileDialog::new().set_file_name(&name).save_file().await else{return Ok(Completion::default());};std::fs::write(file.path(),bytes).map_err(|e|e.to_string())?;Ok(Completion{status:crate::t!("Project export saved").into_owned(),..Default::default()})})
+  // O seletor abre na pasta do projeto, não na pasta pessoal.
+  let folder=self.palettes.electrical.project.session.as_ref().map(|session|session.repo.root().to_path_buf());
+  self.project_task(async move {let mut dialog=rfd::AsyncFileDialog::new().set_file_name(&name);if let Some(folder)=&folder{dialog=dialog.set_directory(folder);}let Some(file)=dialog.save_file().await else{return Ok(Completion::default());};std::fs::write(file.path(),bytes).map_err(|e|e.to_string())?;Ok(Completion{status:crate::t!("Project export saved").into_owned(),..Default::default()})})
  }
  pub(super) fn project_import_package(&mut self)->Task<Message>{
   self.project_task(async move {

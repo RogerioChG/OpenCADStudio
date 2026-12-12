@@ -42,6 +42,25 @@ pub fn parse(name:String,bytes:&[u8])->Result<Manifest> {
 }
 
 pub fn export(project:&Manifest)->Result<(Vec<u8>,String)> {
+    export_with(project,|sheet|sheet.path.replace('/',"\\"))
+}
+
+/// Exporta para um WDP gravado em `wdp`, com o projeto em `root`. Como no AutoCAD
+/// Electrical, a folha dentro da pasta do WDP (ou de uma subpasta) é gravada com o
+/// caminho relativo ao WDP; fora dela, com o caminho completo. Assim o WDP abre de
+/// onde foi salvo, e não só na pasta do projeto. Use caminhos canônicos.
+pub fn export_for(project:&Manifest,root:&std::path::Path,wdp:&std::path::Path)->Result<(Vec<u8>,String)> {
+    let folder=wdp.parent().ok_or("Missing WDP directory")?;
+    export_with(project,|sheet|{
+        let full=root.join(&sheet.path);
+        match full.strip_prefix(folder){
+            Ok(relative)=>relative.components().map(|part|part.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("\\"),
+            Err(_)=>full.to_string_lossy().into_owned(),
+        }
+    })
+}
+
+fn export_with(project:&Manifest,location:impl Fn(&Sheet)->String)->Result<(Vec<u8>,String)> {
     project.validate()?;
     let mut lines=Vec::new();
     lines.extend(project.description.lines().enumerate().map(|(i,line)|format!("*[{}]{line}",i+1)));
@@ -53,9 +72,36 @@ pub fn export(project:&Manifest)->Result<(Vec<u8>,String)> {
         if folder!=sheet.folder{lines.push(format!("=====SUB={}",sheet.folder));folder=&sheet.folder;}
         for text in sheet.description.lines(){lines.push(format!("==={text}"));}
         if sheet.overrides.get("WDP_REFERENCE_ONLY").is_some_and(|s|s=="1"){lines.push("====REF".into());}
-        lines.push(sheet.path.replace('/',"\\"));
+        lines.push(location(sheet));
     }
     let text=lines.join("\r\n")+"\r\n";
     let bytes=[vec![255,254],text.encode_utf16().flat_map(u16::to_le_bytes).collect()].concat();
     Ok((bytes,"WDP does not contain native logical functions, pending tasks, GUID links or complete catalogs. Keep the native .ocep project/package.".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn drawing_lines(bytes:&[u8])->Vec<String>{
+        text(bytes).unwrap().lines().filter(|line|line.to_ascii_lowercase().ends_with(".dwg")).map(String::from).collect()
+    }
+
+    #[test]
+    fn wdp_paths_are_relative_to_where_the_wdp_is_saved_or_complete(){
+        let mut project=Manifest::new("Teste".into()).unwrap();
+        project.sheets.push(Sheet{id:crate::guid().unwrap(),path:"sheets/a.dwg".into(),number:"1".into(),drawing:String::new(),description:String::new(),folder:String::new(),section:String::new(),subsection:String::new(),overrides:Default::default()});
+        let root=Path::new("/dados/OCD/Teste F1");
+        // Na pasta do projeto: igual ao export() de antes.
+        let (inside,_)=export_for(&project,root,&root.join("Teste F1.wdp")).unwrap();
+        assert_eq!(drawing_lines(&inside),["sheets\\a.dwg"]);
+        assert_eq!(inside,export(&project).unwrap().0);
+        // Numa pasta acima do projeto: relativo, descendo até a folha.
+        let (above,_)=export_for(&project,root,Path::new("/dados/Teste F1.wdp")).unwrap();
+        assert_eq!(drawing_lines(&above),["OCD\\Teste F1\\sheets\\a.dwg"]);
+        // Em outra pasta: caminho completo.
+        let (outside,_)=export_for(&project,root,Path::new("/home/rogerio/Teste F1.wdp")).unwrap();
+        assert_eq!(drawing_lines(&outside),["/dados/OCD/Teste F1/sheets/a.dwg"]);
+    }
 }
