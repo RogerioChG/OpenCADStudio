@@ -658,3 +658,50 @@ fn the_component_report_shows_the_coils_cross_references_and_the_csv_keeps_accen
     assert!(text.contains("K1,HCR1,Parent,100,Relé de ação,"), "{text}");
     assert!(text.contains(",101 102\r\n"), "{text}");
 }
+
+/// Bug 1 da revalidação de 12/12: escada sem degraus desenhados, clique perto
+/// do trilho esquerdo na altura do degrau 103, com o OSNAP ligado (Ponto
+/// médio, como no OSMODE 63 das configurações). O encaixe a objetos tomava o
+/// ponto médio do trilho, que estava na mira: a caixa propunha K106 e a bobina
+/// entrava vertical no meio do trilho, 50 unidades abaixo do clique. O ponto
+/// de inserção agora é o do cursor; o degrau põe a bobina na horizontal, na
+/// altura dele, afastada do trilho.
+#[test]
+fn a_component_click_near_the_rail_ignores_the_rails_midpoint_snap() {
+    use crate::snap::SnapType;
+    use crate::ui::messages::ViewportMsg;
+    use glam::DVec3;
+    use iced::{Point, Rectangle};
+
+    let (mut app, i) = app();
+    app.electrical(i, Request::InsertLadder(el::ladder::Ladder { rungs: 12, draw_rungs: false, ..ladder() }));
+    let canvas = (1000.0_f32, 800.0_f32);
+    app.tabs[i].scene.selection.borrow_mut().view.vp_size = canvas;
+    app.tabs[i].scene.view_state.camera.borrow_mut().fit_to_bounds_f64(DVec3::new(-20.0, -240.0, 0.0), DVec3::new(220.0, 20.0, 0.0), 1.0);
+    app.snapper.snap_enabled = true;
+    app.snapper.snap3d_enabled = false;
+    app.snapper.grid_snap_on = false;
+    app.snapper.otrack_enabled = false;
+    app.snapper.enabled = [SnapType::Endpoint, SnapType::Midpoint, SnapType::Intersection].into_iter().collect();
+    app.drafting_settings.ortho_mode = false;
+    app.prefs.polar = false;
+
+    let _ = app.dispatch_command("AECOMPONENT");
+    let _ = app.dispatch_plugin_dialog_action("sym_HCR1".into(), "click".into(), None);
+    assert_eq!(app.tabs[i].active_cmd.as_ref().map(|c| c.name()), Some("AECOMPONENT"), "picking the insertion point");
+
+    // A 2 unidades do trilho esquerdo (x = 0), na linha do degrau 103 (y = -60).
+    let tile = app.tabs[i].scene.active_model_tile_bounds(canvas.0, canvas.1);
+    let screen = app.tabs[i].scene.view_state.camera.borrow().project(DVec3::new(2.0, -60.0, 0.0), Rectangle::with_size(tile.size())).unwrap();
+    let cursor = Point::new(screen.x + tile.x, screen.y + tile.y);
+    let _ = app.on_viewport_move(cursor);
+    let _ = app.update(Message::Viewport(ViewportMsg::LeftPressAt(cursor)));
+    let _ = app.on_plugin_dialog_submit();
+
+    let snap = app.electrical_snapshot(i);
+    let [coil] = snap.schematic.components.as_slice() else { panic!("one coil: {:?}", snap.schematic.components) };
+    assert_eq!((coil.symbol.as_str(), coil.tag.as_str()), ("HCR1", "K103"), "horizontal coil on rung 103");
+    // Pinos em y = -60, de x = 5 a x = 15: dentro do degrau, longe do trilho.
+    assert!(coil.pins.iter().all(|q| (q.y + 60.0).abs() < 1e-6), "{:?}", coil.pins);
+    assert!(coil.pins.iter().all(|q| q.x >= 5.0 - 1e-6), "{:?}", coil.pins);
+}
