@@ -14971,10 +14971,10 @@ ocd-command-summaries =
     .label-0505 = O mesmo que SPLINEFIT.
     .label-0506 = Desenha as arestas dos sólidos 3D selecionados como linhas 2D no plano XY em Z=0.
     .label-0507 = Move os objetos selecionados para o plano XY em Z=0.
-    .label-0508 = Define de uma só vez a exibição das molduras de imagens, subjacências, coberturas, referências recortadas e recortes de nuvem de pontos.
-    .label-0509 = Oculta as molduras de imagens, subjacências, coberturas, referências recortadas e recortes de nuvem de pontos.
-    .label-0510 = Exibe e plota as molduras de imagens, subjacências, coberturas, referências recortadas e recortes de nuvem de pontos.
-    .label-0511 = Exibe as molduras de imagens, subjacências, coberturas, referências recortadas e recortes de nuvem de pontos, sem plotá-las.
+    .label-0508 = Define de uma só vez a exibição das molduras de imagens, subjacências, wipeouts, referências recortadas e recortes de nuvem de pontos.
+    .label-0509 = Oculta as molduras de imagens, subjacências, wipeouts, referências recortadas e recortes de nuvem de pontos.
+    .label-0510 = Exibe e plota as molduras de imagens, subjacências, wipeouts, referências recortadas e recortes de nuvem de pontos.
+    .label-0511 = Exibe as molduras de imagens, subjacências, wipeouts, referências recortadas e recortes de nuvem de pontos, sem plotá-las.
     .label-0512 = Marca o estado misto da lista Molduras, quando as variáveis de moldura têm valores diferentes.
     .label-0513 = Localiza um ponto a um deslocamento de um ponto base enquanto outro comando pede um ponto.
     .label-0514 = Aplica uma restrição fixa que trava um ponto, ou um objeto inteiro, na posição atual.
@@ -15559,7 +15559,7 @@ ocd-command-summaries =
     .label-1093 = Cria uma cunha sólida a partir de uma base retangular e uma altura.
     .label-1094 = Define a cor de preenchimento da área de seleção por janela (arrastada da esquerda para a direita).
     .label-1095 = Cria um wipeout, um polígono que mascara os objetos atrás dele com a cor de fundo.
-    .label-1096 = Define se os quadros dos wipeouts são exibidos e plotados.
+    .label-1096 = Define se as molduras dos wipeouts são exibidas e plotadas.
     .label-1097 = Importa um metarquivo do Windows (WMF) como um bloco e o insere no desenho.
     .label-1098 = Define se a entrada de vista 3D é considerada em relação ao sistema de coordenadas global ou ao SCU atual.
     .label-1099 = Alterna entre o espaço de trabalho Clássico (barra de menus e barras de ferramentas) e o espaço de trabalho Faixa de opções, ou mostra qual deles é o atual.
