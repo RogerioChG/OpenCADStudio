@@ -182,3 +182,31 @@ fn picker_and_form_keep_redraw_focus_but_do_not_share_focus_or_cursor() {
     );
     assert_eq!(state.filter, "Painel");
 }
+
+/// Os recentes mostram o nome do projeto, com o caminho do arquivo embaixo; o
+/// nome do arquivo só aparece quando o manifesto não pôde ser lido.
+#[test]
+fn recent_projects_show_the_project_name_and_the_file_path() {
+    let model = Model {
+        recent: vec![
+            ("/dados/copia/copia.ocep".into(), "Teste F1 cópia".into()),
+            ("/dados/sumiu/sumiu.ocep".into(), String::new()),
+        ],
+        ..Default::default()
+    };
+    let state = State::default();
+    let mut ui = Simulator::with_size(
+        iced::Settings::default(),
+        (600.0, 700.0),
+        view(7, &state, model, 480.0, Chrome::default()),
+    );
+    ui.find("Teste F1 cópia").expect("project name from the manifest");
+    ui.find("/dados/copia/copia.ocep").expect("file path as secondary text");
+    assert!(ui.find("copia").is_err(), "the file stem is not the project name");
+    ui.find("sumiu").expect("file stem only when the manifest is unknown");
+    ui.click("Teste F1 cópia").expect("recent row");
+    let messages: Vec<_> = ui.into_messages().collect();
+    assert!(messages.iter().any(|message| matches!(message,
+        Message::ElectricalProject(ProjectMsg::Recent { epoch: 7, path }) if path == "/dados/copia/copia.ocep"
+    )), "{messages:?}");
+}

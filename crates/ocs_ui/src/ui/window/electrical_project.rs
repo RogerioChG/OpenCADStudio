@@ -45,7 +45,8 @@ pub struct TaskRow {pub id:String,pub description:String}
 #[derive(Debug,Clone)]
 pub struct FunctionRow {pub id:String,pub description:String,pub placed:bool}
 #[derive(Default)]
-pub struct Model {pub name:Option<String>,pub source:String,pub sheets:Vec<SheetRow>,pub folders:Vec<String>,pub details:Vec<(String,String)>,pub preview:Option<Preview>,pub tasks:Vec<TaskRow>,pub functions:Vec<FunctionRow>,pub recent:Vec<String>,pub available_projects:Vec<(String,String)>,pub busy:bool,pub status:String,pub error:Option<String>}
+pub struct Model {pub name:Option<String>,pub source:String,pub sheets:Vec<SheetRow>,pub folders:Vec<String>,pub details:Vec<(String,String)>,pub preview:Option<Preview>,pub tasks:Vec<TaskRow>,pub functions:Vec<FunctionRow>,/// Projetos recentes: (caminho do manifesto, nome do projeto; vazio se não lido).
+pub recent:Vec<(String,String)>,pub available_projects:Vec<(String,String)>,pub busy:bool,pub status:String,pub error:Option<String>}
 #[derive(Debug,Clone)]
 pub enum Preview {Image(iced::widget::image::Handle),Schematic(iced::widget::svg::Handle)}
 fn msg(value:ProjectMsg)->Message{Message::ElectricalProject(value)}
@@ -142,14 +143,15 @@ pub fn view<'a>(epoch:u64,state:&'a State,model:Model,width:f32,chrome:Chrome)->
  }
  let Some(name)=model.name else {
    body=body.push(kit::empty_state(crate::t!("Create or open an electrical project.").into_owned()));
-   // Projetos recentes como os documentos recentes da tela inicial: o nome em
-   // destaque e, abaixo, a pasta cortada no meio; o caminho inteiro fica na dica.
+   // Projetos recentes como os documentos recentes da tela inicial: o nome do
+   // projeto em destaque e, abaixo, o caminho do arquivo cortado no meio (o nome
+   // do arquivo pode diferir do nome do projeto); o caminho inteiro fica na dica.
    let mut recents=column![].spacing(4);let mut shown=0;
-   for path in model.recent{
+   // O nome vem do manifesto do projeto; só sem ele cai no nome do arquivo.
+   for (path,project) in model.recent{
      let file=std::path::Path::new(&path);
-     let name=file.file_stem().map(|s|s.to_string_lossy().into_owned()).filter(|s|!s.trim().is_empty()).unwrap_or_else(||path.clone());
-     let folder=file.parent().map(|p|p.to_string_lossy().into_owned()).unwrap_or_default();
-     let row=iced::widget::button(column![kit::name_text(name),muted_middle(folder)].spacing(2))
+     let name=Some(project).filter(|s|!s.trim().is_empty()).or_else(||file.file_stem().map(|s|s.to_string_lossy().into_owned()).filter(|s|!s.trim().is_empty())).unwrap_or_else(||path.clone());
+     let row=iced::widget::button(column![kit::name_text(name),muted_middle(path.clone())].spacing(2))
        .width(Length::Fill).padding(6).style(kit::text_button_style(false))
        .on_press_maybe(ready.then(||msg(ProjectMsg::Recent{epoch,path:path.clone()})));
      recents=recents.push(kit::tooltip(row,path.clone(),kit::TipPosition::Bottom));
