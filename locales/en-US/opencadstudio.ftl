@@ -13911,6 +13911,24 @@ electrical-project-f1-ui =
     .label-052 = Package
     .label-053 = Electrical project integration is under development.
 
+electrical-project-f1-ops =
+    .label-001 = Save project drawings before updating the project.
+    .label-002 = Save project drawings before updating cross-references.
+    .label-003 = Save project drawings before updating signal references.
+    .label-004 = Save project drawings before updating title blocks.
+    .label-005 = Save project drawings before recovering the project operation.
+    .label-006 = Save project drawings before placing the function.
+    .label-007 = Save project drawings before unplacing the function.
+    .label-008 = Save project drawings before undoing the project operation.
+    .label-009 = Save project drawings before redoing the project operation.
+    .label-010 = Save project drawings before deleting the project.
+    .label-011 = Starting number (sequential mode)
+    .label-012 = WDP drawing path is not available on this system: __ocs_fmt_0__
+    .label-013 = Select a planned function first
+    .label-014 = Function is not placed
+    .label-015 = Nothing to undo in the project
+    .label-016 = Nothing to redo in the project
+
 electrical-project-f1-runtime =
     .label-001 = Ambiguous copied ladder parts must be repaired before adding this drawing
     .label-002 = __ocs_fmt_0__: run AEASSIGNIDS before rebuilding the index

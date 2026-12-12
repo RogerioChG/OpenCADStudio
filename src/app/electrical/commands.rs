@@ -1496,7 +1496,7 @@ macro_rules! now {
 now!(start_retag, "AERETAG", Request::Retag);
 fn start_xref(app:&mut OpenCADStudio,_t:&str,i:usize)->Option<Task<Message>> {
     #[cfg(feature="electrical-project")]
-    if let Some(task)=app.project_references(){return Some(task);}
+    if let Some(task)=app.project_references(false){return Some(task);}
     app.electrical(i,Request::Xref);Some(Task::none())
 }
 inventory::submit!(crate::app::commands::AppCommandStart::new(&["AEXREF"], start_xref));

@@ -137,6 +137,26 @@ pub(super) fn index_sheet(sheet:&project::Sheet,doc:&Document,hash:String)->Resu
  Ok(db::SheetIndex{source:db::SheetSource{sheet:sheet.id.clone(),content_hash:hash,mtime_ms:0},objects})
 }
 
+/// Refaz o índice a partir dos desenhos salvos, depois de uma operação do projeto
+/// que publicou desenhos com todas as folhas abertas já salvas. Devolve a linha de
+/// base das fontes, como a reconstrução; numa falha o índice fica desatualizado.
+pub(super) async fn reindex_saved(session:&Session)->Result<String,String>{
+ let result=async{
+  let before=freshness::key(session).await?;
+  let mut sheets=vec![];let mut seen=HashSet::new();
+  for source in load(session,vec![]).await?{
+   let sheet=index_sheet(&source.sheet,&source.doc,project::hash(&source.source_bytes))?;
+   for object in &sheet.objects{if !seen.insert(object.guid.clone()){return Err(crate::tf!("Duplicate project representation GUID {}",object.guid).into_owned());}}
+   sheets.push(sheet);
+  }
+  session.rebuild(sheets).await?;
+  if freshness::key(session).await?!=before{return Err(crate::t!("Project source changed while publishing the index; rebuild required").into_owned());}
+  Ok(before)
+ }.await;
+ if let Err(error)=&result{let _=session.stale(error).await;}
+ result
+}
+
 impl OpenCADStudio {
  pub(in crate::app) fn save_active_project(&mut self)->Option<Task<Message>> {
   self.save_project_tab(self.active_tab,false)

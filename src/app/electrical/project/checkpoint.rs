@@ -137,10 +137,8 @@ impl OpenCADStudio {
             }
             if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == identity.tab) {
                 if exact && !tab.dirty { tab.scene.note_tables_saved(); }
-                let observed = (tab.id, tab.document_generation, tab.edit_revision, tab.scene.epochs.geometry_epoch, tab.dirty);
-                let host = &mut self.palettes.electrical.project;
-                if let Some(previous) = host.observed.iter_mut().find(|entry| entry.0 == tab.id) { *previous = observed; }
-                else { host.observed.push(observed); }
+                let observed = super::freshness::observed(tab);
+                self.project_note_observed(observed);
             }
         }
     }
@@ -198,6 +196,17 @@ impl OpenCADStudio {
             let tab = &self.tabs[i];
             self.palettes.electrical.project.document_bases.insert((tab.id, tab.document_generation),
                 DocumentBase { path: path.to_string_lossy().into_owned(), hash });
+            // O desenho instalado é o que a própria operação publicou: não é uma
+            // edição que desatualize o índice.
+            let observed = super::freshness::observed(&self.tabs[i]);
+            self.project_note_observed(observed);
         }
+    }
+
+    /// Registra o estado atual de uma aba como já levado em conta pelo índice.
+    fn project_note_observed(&mut self, observed: super::freshness::Observed) {
+        let host = &mut self.palettes.electrical.project;
+        if let Some(previous) = host.observed.iter_mut().find(|entry| entry.0 == observed.0) { *previous = observed; }
+        else { host.observed.push(observed); }
     }
 }

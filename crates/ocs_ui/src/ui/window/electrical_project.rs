@@ -22,10 +22,13 @@ pub enum ProjectMsg {
     /// Prévia de uma folha, lida em segundo plano. Não ocupa o projeto: a lista
     /// não muda de forma enquanto a prévia carrega, e o duplo clique continua valendo.
     Preview {epoch:u64,id:String,preview:Option<Preview>},
+    /// Resultado de uma verificação do índice em segundo plano (erro, invalidar a
+    /// linha de base das fontes). Também não ocupa o projeto nem troca a época.
+    Checked {epoch:u64,error:Option<String>,invalidate:bool},
     Done(u64),
 }
 impl ProjectMsg {pub fn epoch(&self)->u64 {match self {
-    Self::Command{epoch,..}|Self::Select{epoch,..}|Self::Open{epoch,..}|Self::Fold{epoch,..}|Self::Filter{epoch,..}|Self::Page{epoch,..}|Self::Field{epoch,..}|Self::FormPage{epoch,..}|Self::Submit{epoch}|Self::Cancel{epoch}|Self::Recent{epoch,..}|Self::Recover{epoch,..}|Self::Planned{epoch,..}|Self::Preview{epoch,..}=>*epoch,Self::Done(epoch)=>*epoch,
+    Self::Command{epoch,..}|Self::Select{epoch,..}|Self::Open{epoch,..}|Self::Fold{epoch,..}|Self::Filter{epoch,..}|Self::Page{epoch,..}|Self::Field{epoch,..}|Self::FormPage{epoch,..}|Self::Submit{epoch}|Self::Cancel{epoch}|Self::Recent{epoch,..}|Self::Recover{epoch,..}|Self::Planned{epoch,..}|Self::Preview{epoch,..}|Self::Checked{epoch,..}=>*epoch,Self::Done(epoch)=>*epoch,
 }}}
 #[derive(Debug,Default)]
 pub struct State {pub selected:Option<String>,pub selected_function:Option<String>,pub folded:HashSet<String>,pub filter:String,pub page:usize,pub form:Option<Form>,pub choose_project:bool}

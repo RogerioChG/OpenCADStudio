@@ -384,9 +384,10 @@ fn f16_repeat_and_project_undo_redo_preserve_numbered_records_and_real_index() {
         .filter(|r|r.kind=="LADDER").map(|r|r.id).collect::<std::collections::BTreeSet<_>>()).collect();
     let task=app.project_update_drawings_options(false,true,true,false,1,Some((500,2)));drive(&mut app,task);
     assert!(app.palettes.electrical.project.error.is_none(),"{:?}",app.palettes.electrical.project.error);
-    // Atualizações duráveis invalidam o índice derivado; elas não o reconstroem.
+    // Atualizações duráveis invalidam o índice derivado antes de publicar e, depois
+    // de concluídas, o refazem a partir dos desenhos publicados (`reindex_saved`).
     // Nunca consulte uma projeção vazia/desatualizada como se fosse um índice Fresh.
-    assert_eq!(index_state(&app),"stale");
+    assert_eq!(index_state(&app),"fresh");
     let task=app.project_rebuild();drive(&mut app,task);
     assert!(app.palettes.electrical.project.error.is_none(),"{:?}",app.palettes.electrical.project.error);
     assert_eq!(index_state(&app),"fresh");
@@ -398,25 +399,25 @@ fn f16_repeat_and_project_undo_redo_preserve_numbered_records_and_real_index() {
         assert_eq!(doc.entities().filter_map(drawing::record_of).filter(|r|r.kind=="LADDER").map(|r|r.id).collect::<std::collections::BTreeSet<_>>(),original_ids[i]);
     }
     let task=app.project_update_drawings_options(false,true,true,false,1,Some((500,2)));drive(&mut app,task);
-    assert_eq!(index_state(&app),"stale");
+    assert_eq!(index_state(&app),"fresh");let reindexed=index_rows(app.palettes.electrical.project.session.as_ref().unwrap());
     let task=app.project_rebuild();drive(&mut app,task);
     assert!(app.palettes.electrical.project.error.is_none(),"{:?}",app.palettes.electrical.project.error);
-    assert_eq!(index_state(&app),"fresh");
+    assert_eq!(index_state(&app),"fresh");assert_eq!(index_rows(app.palettes.electrical.project.session.as_ref().unwrap()),reindexed,"the automatic reindex equals a full rebuild");
     let session=app.palettes.electrical.project.session.as_ref().unwrap();
     assert_eq!(records(session),expected,"repeating the same plan must not regenerate object GUIDs");assert_eq!(index_rows(session),indexed);
     for _ in 0..2 {let task=app.project_undo(false);drive(&mut app,task);assert!(app.palettes.electrical.project.error.is_none());}
     let session=app.palettes.electrical.project.session.as_ref().unwrap();
     assert_eq!(session.manifest.sheets.iter().map(|s|run(session.repo.read(&s.path)).unwrap()).collect::<Vec<_>>(),original,"Undo must restore the exact authored CAD bytes");
-    assert_eq!(index_state(&app),"stale");
+    assert_eq!(index_state(&app),"fresh");let reindexed=index_rows(app.palettes.electrical.project.session.as_ref().unwrap());
     let task=app.project_rebuild();drive(&mut app,task);
     assert!(app.palettes.electrical.project.error.is_none(),"{:?}",app.palettes.electrical.project.error);
-    assert_eq!(index_state(&app),"fresh");
+    assert_eq!(index_state(&app),"fresh");assert_eq!(index_rows(app.palettes.electrical.project.session.as_ref().unwrap()),reindexed,"the automatic reindex equals a full rebuild");
     assert!(!index_rows(app.palettes.electrical.project.session.as_ref().unwrap()).is_empty());
     for _ in 0..2 {let task=app.project_undo(true);drive(&mut app,task);assert!(app.palettes.electrical.project.error.is_none());}
-    assert_eq!(index_state(&app),"stale");
+    assert_eq!(index_state(&app),"fresh");let reindexed=index_rows(app.palettes.electrical.project.session.as_ref().unwrap());
     let task=app.project_rebuild();drive(&mut app,task);
     assert!(app.palettes.electrical.project.error.is_none(),"{:?}",app.palettes.electrical.project.error);
-    assert_eq!(index_state(&app),"fresh");
+    assert_eq!(index_state(&app),"fresh");assert_eq!(index_rows(app.palettes.electrical.project.session.as_ref().unwrap()),reindexed,"the automatic reindex equals a full rebuild");
     let session=app.palettes.electrical.project.session.as_ref().unwrap();assert_eq!(records(session),expected);assert_eq!(index_rows(session),indexed);
 }
 
@@ -476,3 +477,6 @@ mod validation_numbering_tests;
 
 #[path = "validation_restore_tests.rs"]
 mod validation_restore_tests;
+
+#[path = "validation_ops_tests.rs"]
+mod validation_ops_tests;

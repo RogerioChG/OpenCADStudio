@@ -112,9 +112,35 @@ pub(super) async fn archive_portable(session:&Session)->Result<(String,Vec<Strin
  Ok((path,warnings))
 }
 
+/// Operações que publicam desenhos do projeto. Cada uma pede para salvar as folhas
+/// abertas com o seu próprio texto (antes todas falavam em compactar).
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub(in crate::app) enum Publish{Update,References,Signals,TitleBlocks,Recover,Place,Unplace,Undo,Redo,Archive}
+impl Publish{
+ pub(super) fn save_first(self)->String{
+  match self{
+   Self::Update=>crate::t!("Save project drawings before updating the project."),
+   Self::References=>crate::t!("Save project drawings before updating cross-references."),
+   Self::Signals=>crate::t!("Save project drawings before updating signal references."),
+   Self::TitleBlocks=>crate::t!("Save project drawings before updating title blocks."),
+   Self::Recover=>crate::t!("Save project drawings before recovering the project operation."),
+   Self::Place=>crate::t!("Save project drawings before placing the function."),
+   Self::Unplace=>crate::t!("Save project drawings before unplacing the function."),
+   Self::Undo=>crate::t!("Save project drawings before undoing the project operation."),
+   Self::Redo=>crate::t!("Save project drawings before redoing the project operation."),
+   Self::Archive=>crate::t!("Save project drawings before deleting the project."),
+  }.into_owned()
+ }
+ /// O tipo gravado na tarefa preparada, de volta à operação que a pediu.
+ pub(super) fn of_kind(kind:&str)->Self{match kind{"place_function"=>Self::Place,"unplace_function"=>Self::Unplace,"undo_project"=>Self::Undo,"redo_project"=>Self::Redo,_=>Self::Update}}
+}
+
 impl OpenCADStudio {
- pub(super) fn project_mutation_ready(&mut self,session:&Session)->bool{
-  if self.project_has_dirty(session){self.el_error(crate::t!("Save project drawings before packaging."));return false;}
+ /// Motivo de uma operação não ter começado: no painel e na linha de comando,
+ /// para que nenhum Aplicar termine sem resposta.
+ pub(super) fn project_refuse(&mut self,text:String){self.palettes.electrical.project.error=Some(text.clone());self.el_error(text);}
+ pub(super) fn project_mutation_ready(&mut self,session:&Session,operation:Publish)->bool{
+  if self.project_has_dirty(session){self.project_refuse(operation.save_first());return false;}
   if self.project_snapshots(session).iter().any(|s|self.tabs.iter().any(|t|t.id==s.identity.tab&&(t.edit_lock_conflict||t.recovery_save_as_required||t.edit_lease.is_none()))){self.el_error(crate::t!("A project drawing is locked or requires Save As").into_owned());return false;}
   true
  }
@@ -126,19 +152,24 @@ impl OpenCADStudio {
    // Mesmo quando a conclusão no SQLite falhou, reflete todo arquivo realmente
    // publicado; a tarefa durável guarda o resto para recuperação explícita.
    let replacements=published_replacements(&session,&update,&snapshots).await?;
-   let success=result.is_ok();let mut done=Completion::mutation(session,result).await;done.replacements=replacements;if success{done.update=Some((mode,update));}Ok(done)
+   // O índice acompanha os desenhos publicados: sem isso o painel pedia para
+   // reconstruir depois de toda atualização que deu certo.
+   let mut result=result;let mut source_key=None;
+   if let Ok(status)=&mut result{match drawings::reindex_saved(&session).await{Ok(key)=>source_key=Some(key),Err(_)=>{status.push('\n');status.push_str(&crate::t!("Project index requires rebuild"));}}}
+   let success=result.is_ok();let mut done=Completion::mutation(session,result).await;done.replacements=replacements;done.source_key=source_key;if success{done.update=Some((mode,update));}Ok(done)
   })
  }
  pub(super) fn project_update_drawings(&mut self,tags:bool,wires:bool,xref:bool,title:bool,start:u32)->Task<Message>{
   // Operações internas legadas pedem explicitamente numeração sequencial.
   // Este invólucro não é o caminho de modo herdado do formulário público AEPROJUPDATE.
-  self.project_update_drawings_plan(tags,wires,xref,title,start,None,false)
+  let operation=match (tags||wires,xref,title){(false,true,false)=>Publish::References,(false,false,true)=>Publish::TitleBlocks,_=>Publish::Update};
+  self.project_update_drawings_plan(tags,wires,xref,title,start,None,false,operation)
  }
  pub(super) fn project_update_drawings_options(&mut self,tags:bool,wires:bool,xref:bool,title:bool,start:u32,ladders:Option<(u32,u32)>)->Task<Message>{
-  self.project_update_drawings_plan(tags,wires,xref,title,start,ladders,true)
+  self.project_update_drawings_plan(tags,wires,xref,title,start,ladders,true,Publish::Update)
  }
- fn project_update_drawings_plan(&mut self,tags:bool,wires:bool,xref:bool,title:bool,start:u32,ladders:Option<(u32,u32)>,inherit_modes:bool)->Task<Message>{
-  let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session){return Task::none();}
+ pub(super) fn project_update_drawings_plan(&mut self,tags:bool,wires:bool,xref:bool,title:bool,start:u32,ladders:Option<(u32,u32)>,inherit_modes:bool,operation:Publish)->Task<Message>{
+  let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session,operation){return Task::none();}
   let snapshots=match self.project_capture_snapshots(&session){Ok(value)=>value,Err(error)=>{self.el_error(error);return Task::none();}};let captured=snapshots.iter().map(|snapshot|snapshot.identity.clone()).collect();let functions=self.palettes.electrical.project.functions.clone();
   self.project_task(async move{
    let mut docs=drawings::load(&session,snapshots.clone()).await?;update_documents(&session,&mut docs,tags,wires,xref,title,start,&functions,ladders,inherit_modes)?;
@@ -150,7 +181,7 @@ impl OpenCADStudio {
   })
  }
  pub(super) fn project_apply_task(&mut self,id:db::Guid)->Task<Message>{
-  let Some(mut session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session){return Task::none();}
+  let Some(mut session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session,Publish::Recover){return Task::none();}
   let snapshots=match self.project_capture_snapshots(&session){Ok(value)=>value,Err(error)=>{self.el_error(error);return Task::none();}};
   self.project_task(async move{
    let task:db::PendingTask=serde_json::from_value(session.repo.logical(&session.manifest,json!({"op":"task","guid":id})).await?).map_err(|e|e.to_string())?;let planned:Update=serde_json::from_str(&task.payload).map_err(|e|e.to_string())?;
@@ -159,8 +190,8 @@ impl OpenCADStudio {
    let result=session.recover_update(&id).await;let replacements=match &result{Ok(update)=>published_replacements(&session,update,&snapshots).await?,Err(_)=>vec![]};let mut done=Completion::mutation(session,result.map(|_|crate::t!("Project operation recovered").into_owned())).await;done.replacements=replacements;Ok(done)})
  }
  pub(super) fn project_place_function(&mut self)->Task<Message>{
-  let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session){return Task::none();}
-  let Some(function)=self.palettes.electrical.project.functions.iter().find(|f|Some(&f.guid.to_string())==self.palettes.electrical.project.state.selected_function.as_ref()).cloned()else{return Task::none();};
+  let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session,Publish::Place){return Task::none();}
+  let Some(function)=self.palettes.electrical.project.functions.iter().find(|f|Some(&f.guid.to_string())==self.palettes.electrical.project.state.selected_function.as_ref()).cloned()else{self.project_refuse(crate::t!("Select a planned function first").into_owned());return Task::none();};
   if !matches!(function.placement,db::Placement::Unplaced){self.el_error(crate::t!("Function is already placed").into_owned());return Task::none();}
   let Some(sheet)=self.project_selected(&session).cloned()else{self.el_error(crate::t!("Select a project sheet first").into_owned());return Task::none();};
   let Some(form)=self.palettes.electrical.project.state.form.as_ref().filter(|f|f.command=="AEPLACEFUNCTION")else{self.project_form("AEPLACEFUNCTION","Place function",vec![("x","X","0".into(),0),("y","Y","0".into(),0)],vec![]);return Task::none();};
@@ -182,9 +213,9 @@ impl OpenCADStudio {
   })
  }
  pub(super) fn project_unplace_function(&mut self)->Task<Message>{
-  let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session){return Task::none();}
-  let Some(function)=self.palettes.electrical.project.functions.iter().find(|f|Some(&f.guid.to_string())==self.palettes.electrical.project.state.selected_function.as_ref()).cloned()else{return Task::none();};
-  let db::Placement::Placed{sheet,representation}=&function.placement else{return Task::none();};let Some(sheet)=session.manifest.sheets.iter().find(|s|&s.id==sheet).cloned()else{return Task::none();};let representation=representation.to_string();
+  let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session,Publish::Unplace){return Task::none();}
+  let Some(function)=self.palettes.electrical.project.functions.iter().find(|f|Some(&f.guid.to_string())==self.palettes.electrical.project.state.selected_function.as_ref()).cloned()else{self.project_refuse(crate::t!("Select a planned function first").into_owned());return Task::none();};
+  let db::Placement::Placed{sheet,representation}=&function.placement else{self.project_refuse(crate::t!("Function is not placed").into_owned());return Task::none();};let Some(sheet)=session.manifest.sheets.iter().find(|s|&s.id==sheet).cloned()else{return Task::none();};let representation=representation.to_string();
   let captured=match self.project_capture_identities(&session){Ok(value)=>value,Err(error)=>{self.el_error(error);return Task::none();}};
    self.project_task(async move{let before=session.repo.read(&sheet.path).await?;let mut doc=drawings::parse(&sheet.path,before.clone()).await?;let handle=doc.entities().find(|e|drawing::record_of(e).is_some_and(|r|drawings::has_guid(&r,&representation))).map(|e|e.common().handle).ok_or(crate::t!("Function representation is missing; drawing was preserved").into_owned())?;
    let mut unplaced=function.clone();if let Some(EntityType::Insert(insert))=doc.get_entity(handle){unplaced.properties.extend(insert.attributes.iter().map(|a|(a.tag.clone(),a.value.clone())));unplaced.definition=insert.block_name.clone();}unplaced.placement=db::Placement::Unplaced;doc.remove_entity(handle);
@@ -193,7 +224,7 @@ impl OpenCADStudio {
    let after=ocs_save::serialize_document(&doc,if sheet.path.ends_with(".dxf"){"dxf"}else{"dwg"})?;let update=Update{files:vec![FileChange{sheet:sheet.id,path:sheet.path,before,after}],forward,reverse};Ok(Completion{prepared:Some((session,update,"unplace_function".into(),captured)),..Default::default()})
   })
  }
- pub(super) fn project_undo(&mut self,redo:bool)->Task<Message>{let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session){return Task::none();}let host=&self.palettes.electrical.project;let update=if redo{host.redo.last().cloned()}else{host.undo.last().map(Update::reversed)};match update{Some(update)=>self.project_commit_update(session,update,if redo{"redo_project"}else{"undo_project"},if redo{2}else{-1}),None=>Task::none()}}
+ pub(super) fn project_undo(&mut self,redo:bool)->Task<Message>{let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session,if redo{Publish::Redo}else{Publish::Undo}){return Task::none();}let host=&self.palettes.electrical.project;let update=if redo{host.redo.last().cloned()}else{host.undo.last().map(Update::reversed)};match update{Some(update)=>self.project_commit_update(session,update,if redo{"redo_project"}else{"undo_project"},if redo{2}else{-1}),None=>{self.project_refuse(if redo{crate::t!("Nothing to redo in the project")}else{crate::t!("Nothing to undo in the project")}.into_owned());Task::none()}}}
  pub(super) fn project_surf(&mut self,query:String)->Task<Message>{
   let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};let snapshots=self.project_snapshots(&session);
   let previous=(self.palettes.electrical.project.surf_query.clone(),self.palettes.electrical.project.surf_cursor);
@@ -201,7 +232,7 @@ impl OpenCADStudio {
    if hits.is_empty(){return Err(crate::t!("No matching tag or signal in project").into_owned());}let cursor=if previous.0.eq_ignore_ascii_case(&query){previous.1.wrapping_add(1)%hits.len()}else{0};let (i,guid)=&hits[cursor];let source=&docs[*i];let path=drawings::source(&session,&source.sheet);let mut done=Completion::session(session.clone(),Ok(crate::tf!("Surfer match {}/{}",cursor+1,hits.len()).into_owned())).await;done.opened=Some((source.sheet.id.to_string(),path.clone(),source.source_bytes.clone()));done.surf=Some((path,guid.clone()));done.surf_position=Some((query,cursor));Ok(done)})
  }
  pub(super) fn project_archive(&mut self)->Task<Message>{
-  let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session){return Task::none();}
+  let Some(session)=self.palettes.electrical.project.session.clone()else{return Task::none();};if !self.project_mutation_ready(&session,Publish::Archive){return Task::none();}
   self.project_task(async move{let (recovery_path,warnings)=archive_portable(&session).await?;let path=session.repo.manifest.clone();let close_error=session.close().await.err();drop(session);let mut status=crate::tf!("Project removed; recovery ZIP: {recovery_path}. Drawings and permanent databases were retained.").into_owned();if !warnings.is_empty(){status.push('\n');status.push_str(&copy::user_warnings(&warnings).join("\n"));}Ok(Completion{close:true,removed_recent:Some(path),status,error:close_error,..Default::default()})})
  }
 }

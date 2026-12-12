@@ -13914,6 +13914,24 @@ electrical-project-f1-ui =
     .label-052 = Compactar
     .label-053 = A integração do projeto elétrico está em desenvolvimento.
 
+electrical-project-f1-ops =
+    .label-001 = Salve os desenhos do projeto antes de atualizar o projeto.
+    .label-002 = Salve os desenhos do projeto antes de atualizar as referências cruzadas.
+    .label-003 = Salve os desenhos do projeto antes de atualizar as referências de sinal.
+    .label-004 = Salve os desenhos do projeto antes de atualizar os carimbos.
+    .label-005 = Salve os desenhos do projeto antes de recuperar a operação do projeto.
+    .label-006 = Salve os desenhos do projeto antes de colocar a função.
+    .label-007 = Salve os desenhos do projeto antes de retirar a função.
+    .label-008 = Salve os desenhos do projeto antes de desfazer a operação do projeto.
+    .label-009 = Salve os desenhos do projeto antes de refazer a operação do projeto.
+    .label-010 = Salve os desenhos do projeto antes de excluir o projeto.
+    .label-011 = Número inicial (modo sequencial)
+    .label-012 = O caminho do desenho no WDP não existe neste sistema: __ocs_fmt_0__
+    .label-013 = Selecione antes uma função planejada
+    .label-014 = A função não está colocada
+    .label-015 = Não há nada para desfazer no projeto
+    .label-016 = Não há nada para refazer no projeto
+
 electrical-project-f1-runtime =
     .label-001 = Corrija as partes ambíguas da escada copiada antes de adicionar este desenho
     .label-002 = __ocs_fmt_0__: execute AEASSIGNIDS antes de reconstruir o índice

@@ -53,7 +53,7 @@ fn f1_panel_own_updates_do_not_become_external_source_changes() {
     command(&mut app, "AESAVEPROJECT");
     poll(&mut app);
     for _ in 0..3 {
-        let task = app.project_references().unwrap();
+        let task = app.project_references(false).unwrap();
         drive(&mut app, task);
         assert!(
             app.palettes.electrical.project.error.is_none(),

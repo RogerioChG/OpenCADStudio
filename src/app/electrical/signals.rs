@@ -450,7 +450,7 @@ fn start_multibus(app: &mut OpenCADStudio, _t: &str, i: usize) -> Option<Task<Me
 
 fn start_update(app: &mut OpenCADStudio, _t: &str, i: usize) -> Option<Task<Message>> {
     #[cfg(feature="electrical-project")]
-    if let Some(task)=app.project_references(){return Some(task);}
+    if let Some(task)=app.project_references(true){return Some(task);}
     app.signal(i, SigRequest::Update { report: true });
     Some(Task::none())
 }
