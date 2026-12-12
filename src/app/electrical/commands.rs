@@ -547,23 +547,27 @@ impl ComponentPick {
     /// fio mais próximo, girado na direção do fio.
     fn place(&self, q: P2) -> (el::symbols::Oriented, P2) {
         let Some(sym) = self.chosen else { unreachable!() };
-        let (vertical, at) = snap_point(&self.wires, &self.ladders, q, 3.0 * self.scale, self.vertical);
+        // Meio comprimento do símbolo (de pino a pino), o mesmo nas duas orientações.
+        let pins = sym.oriented(false).pins;
+        let half_len = pins[0].dist(pins[1]) * self.scale / 2.0;
+        let (vertical, at) = snap_point(&self.wires, &self.ladders, q, 3.0 * self.scale, self.vertical, half_len);
         let o = sym.oriented(vertical);
         let half = o.pins[1].sub(o.pins[0]).scale(self.scale / 2.0);
         (o, at.sub(half))
     }
 }
 
-/// A orientação e o ponto de um símbolo com o cursor em `q`: no fio mais
-/// próximo (até `tol`), girado na direção dele; longe de fios, em `q` com a
-/// orientação escolhida no menu.
+/// A orientação e o ponto (centro) de um símbolo com o cursor em `q`: no fio
+/// mais próximo (até `tol`), girado na direção dele; longe de fios, em `q` com
+/// a orientação escolhida no menu.
 ///
 /// Um trilho vertical da escada só atrai o símbolo quando não há outro fio
 /// por perto e o cursor não está na linha de um degrau: no degrau (desenhado ou
 /// não) o componente fica alinhado a ele, na horizontal, como no AutoCAD
 /// Electrical. Assim uma bobina posta no fim do degrau, perto do trilho, não
-/// vira na vertical sobre o trilho.
-pub(super) fn snap_point(wires: &[el::model::Wire], ladders: &[el::ladder::Ladder], q: P2, tol: f64, vertical: bool) -> (bool, P2) {
+/// vira na vertical sobre o trilho. No degrau, o símbolo (de meio comprimento
+/// `half`) também é afastado dos trilhos: ver [`off_rails`].
+pub(super) fn snap_point(wires: &[el::model::Wire], ladders: &[el::ladder::Ladder], q: P2, tol: f64, vertical: bool, half: f64) -> (bool, P2) {
     let is_rail = |w: &el::model::Wire| w.rail && (w.a.x - w.b.x).abs() <= el::model::TOL;
     let nearest = |rails: bool| {
         wires
@@ -576,7 +580,7 @@ pub(super) fn snap_point(wires: &[el::model::Wire], ladders: &[el::ladder::Ladde
     };
     if let Some(w) = nearest(false) {
         if (w.a.y - w.b.y).abs() <= el::model::TOL {
-            return (false, p(q.x, w.a.y));
+            return (false, off_rails(ladders, p(q.x, w.a.y), tol, half));
         }
         if (w.a.x - w.b.x).abs() <= el::model::TOL {
             return (true, p(w.a.x, q.y));
@@ -591,12 +595,33 @@ pub(super) fn snap_point(wires: &[el::model::Wire], ladders: &[el::ladder::Ladde
         (inside && (q.y - l.rung_y(i)).abs() <= tol).then(|| l.rung_y(i))
     });
     if let Some(y) = rung {
-        return (false, p(q.x, y));
+        return (false, off_rails(ladders, p(q.x, y), tol, half));
     }
     match nearest(true) {
         Some(w) => (true, p(w.a.x, q.y)),
         None => (vertical, q),
     }
+}
+
+/// O centro `at` de um símbolo horizontal na linha de um degrau, afastado dos
+/// trilhos da escada monofásica: como no AutoCAD Electrical, o componente entra
+/// no degrau e interrompe o fio dele, nunca fica sobre o trilho. Um clique
+/// colado ao trilho leva o símbolo para dentro do degrau, com o centro a pelo
+/// menos um comprimento do símbolo (`2 * half`) do trilho: meio símbolo até o
+/// pino e mais meio símbolo de fio até o trilho. Numa escada estreita demais
+/// para isso, o símbolo fica no meio do degrau. Fora de um degrau, `at` não muda.
+fn off_rails(ladders: &[el::ladder::Ladder], at: P2, tol: f64, half: f64) -> P2 {
+    let on_rung = |l: &&el::ladder::Ladder| {
+        l.phases < 3
+            && at.x >= l.origin.x - tol
+            && at.x <= l.origin.x + l.width + tol
+            && l.rung_at(at).is_some_and(|i| (at.y - l.rung_y(i)).abs() <= el::model::TOL)
+    };
+    let Some(l) = ladders.iter().find(on_rung) else { return at };
+    let clear = 2.0 * half;
+    let (lo, hi) = (l.origin.x + clear, l.origin.x + l.width - clear);
+    let x = if lo > hi { l.origin.x + l.width / 2.0 } else { at.x.clamp(lo, hi) };
+    p(x, at.y)
 }
 
 impl CadCommand for ComponentPick {
@@ -626,11 +651,26 @@ impl CadCommand for ComponentPick {
         let (o, at) = self.place(dv3(pt));
         preview(&moved(&o.prims, at, self.scale))
     }
+    fn point_step_details(&self) -> Option<&dyn crate::command::PointStepDetails> {
+        Some(self)
+    }
     fn dialog_command(&self) -> Option<&dyn crate::command::DialogCommand> {
         Some(self)
     }
     fn dialog_command_mut(&mut self) -> Option<&mut dyn crate::command::DialogCommand> {
         Some(self)
+    }
+}
+
+impl crate::command::PointStepDetails for ComponentPick {
+    /// O ponto de inserção é o do cursor, sem o encaixe a objetos (OSNAP), o
+    /// rastreamento e o Orto/Polar do AutoCAD: quem encaixa o componente no fio
+    /// ou no degrau é [`snap_point`], como no AutoCAD Electrical. Com o OSNAP
+    /// ligado, o Ponto médio do trilho (a reta inteira está na mira) levava o
+    /// clique feito perto do trilho, na altura de um degrau, para o meio do
+    /// trilho: a bobina entrava vertical, dezenas de unidades abaixo do clique.
+    fn wants_raw_point(&self) -> bool {
+        self.picking
     }
 }
 
@@ -1647,19 +1687,49 @@ mod interface_tests {
     fn a_component_near_the_rail_on_a_rung_stays_horizontal() {
         for drawn in [false, true] {
             let (wires, ladders) = ladder(drawn);
-            // Mais perto do trilho (1) que da linha do degrau (2).
-            assert_eq!(snap_point(&wires, &ladders, p(199.0, -18.0), 3.0, false), (false, p(199.0, -20.0)), "rungs drawn: {drawn}");
+            // Mais perto do trilho (1) que da linha do degrau (2): horizontal, no
+            // degrau, afastada do trilho (ver o teste seguinte).
+            assert_eq!(snap_point(&wires, &ladders, p(199.0, -18.0), 3.0, false, 5.0), (false, p(190.0, -20.0)), "rungs drawn: {drawn}");
             // No meio do degrau, como antes.
-            assert_eq!(snap_point(&wires, &ladders, p(100.0, -21.0), 3.0, false), (false, p(100.0, -20.0)), "rungs drawn: {drawn}");
+            assert_eq!(snap_point(&wires, &ladders, p(100.0, -21.0), 3.0, false, 5.0), (false, p(100.0, -20.0)), "rungs drawn: {drawn}");
             // Entre dois degraus, sobre o trilho: vertical no trilho (um fusível no trilho).
-            assert_eq!(snap_point(&wires, &ladders, p(199.0, -30.0), 3.0, false), (true, p(200.0, -30.0)), "rungs drawn: {drawn}");
+            assert_eq!(snap_point(&wires, &ladders, p(199.0, -30.0), 3.0, false, 5.0), (true, p(200.0, -30.0)), "rungs drawn: {drawn}");
             // Longe de tudo: a orientação do menu.
-            assert_eq!(snap_point(&wires, &ladders, p(100.0, -30.0), 3.0, true), (true, p(100.0, -30.0)));
+            assert_eq!(snap_point(&wires, &ladders, p(100.0, -30.0), 3.0, true, 5.0), (true, p(100.0, -30.0)));
         }
         // Um fio vertical comum continua girando o símbolo.
         let (mut wires, ladders) = ladder(true);
         wires.push(wire(p(150.0, -20.0), p(150.0, -40.0), false));
-        assert_eq!(snap_point(&wires, &ladders, p(151.0, -30.0), 3.0, false), (true, p(150.0, -30.0)));
+        assert_eq!(snap_point(&wires, &ladders, p(151.0, -30.0), 3.0, false, 5.0), (true, p(150.0, -30.0)));
+    }
+
+    /// Bug 3 da revalidação de 12/12: um clique colado ao trilho, na linha de um
+    /// degrau, punha a bobina no cruzamento, com o trilho passando por dentro
+    /// dela. Como no AutoCAD Electrical, o componente entra no degrau: o centro
+    /// fica a um comprimento do símbolo do trilho (meio símbolo até o pino, mais
+    /// meio símbolo de fio), dos dois lados, com ou sem o degrau desenhado.
+    #[test]
+    fn a_click_against_the_rail_puts_the_component_inside_the_rung() {
+        // Bobina de 10 de comprimento (meio comprimento 5): centro a 10 do trilho.
+        for drawn in [false, true] {
+            let (wires, ladders) = ladder(drawn);
+            for (q, x) in [(0.5, 10.0), (-2.0, 10.0), (4.0, 10.0), (199.5, 190.0), (202.0, 190.0), (196.0, 190.0)] {
+                let (vertical, at) = snap_point(&wires, &ladders, p(q, -41.0), 3.0, false, 5.0);
+                assert_eq!((vertical, at), (false, p(x, -40.0)), "click at x = {q}, rungs drawn: {drawn}");
+                // Nenhuma parte do símbolo (de at.x - 5 a at.x + 5) toca um trilho.
+                assert!(at.x - 5.0 > 0.0 && at.x + 5.0 < 200.0);
+            }
+            // Já dentro do degrau, longe dos trilhos: fica onde foi clicado.
+            assert_eq!(snap_point(&wires, &ladders, p(10.5, -40.0), 3.0, false, 5.0), (false, p(10.5, -40.0)));
+            assert_eq!(snap_point(&wires, &ladders, p(150.0, -39.0), 3.0, false, 5.0), (false, p(150.0, -40.0)));
+        }
+        // A escala do símbolo conta: com o dobro do tamanho, o dobro da distância.
+        let (wires, ladders) = ladder(false);
+        assert_eq!(snap_point(&wires, &ladders, p(1.0, -20.0), 6.0, false, 10.0), (false, p(20.0, -20.0)));
+        // Escada estreita demais para a folga: o símbolo fica no meio do degrau.
+        let narrow = vec![el::ladder::Ladder { width: 15.0, ..ladders[0].clone() }];
+        let rails = vec![wire(p(0.0, 10.0), p(0.0, -70.0), true), wire(p(15.0, 10.0), p(15.0, -70.0), true)];
+        assert_eq!(snap_point(&rails, &narrow, p(1.0, -20.0), 3.0, false, 5.0), (false, p(7.5, -20.0)));
     }
 
     /// A12: cada coluna do relatório tem o espaço do seu texto mais longo.
