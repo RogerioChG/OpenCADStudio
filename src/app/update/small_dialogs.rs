@@ -1125,7 +1125,7 @@ impl OpenCADStudio {
                         let code = response["code"].as_str().unwrap_or("failed");
                         let detail = response["error"].as_str().unwrap_or("");
                         self.command_line
-                            .push_error(&format!("automation {op}: {code} — {detail}"));
+                            .push_error(&crate::tf!("automation {op}: {code} — {detail}"));
                     } else if matches!(
                         response["status"].as_str(),
                         Some("completed" | "cancelled" | "waiting_input")
@@ -1134,10 +1134,14 @@ impl OpenCADStudio {
                         // These already narrate themselves in richer lines.
                         "user_select" | "getpoint" | "cancel"
                     ) {
-                        self.command_line.push_info(&format!(
-                            "automation {op}: {}",
-                            response["status"].as_str().unwrap_or("")
-                        ));
+                        // OpenCAD: the status word goes through the catalog too.
+                        let status = match response["status"].as_str().unwrap_or("") {
+                            "completed" => crate::t!("completed"),
+                            "cancelled" => crate::t!("cancelled"),
+                            _ => crate::t!("waiting_input"),
+                        };
+                        self.command_line
+                            .push_info(&crate::tf!("automation {op}: {status}"));
                     }
                 }
                 envelope.reply.send(response);

@@ -468,3 +468,91 @@ fn electrical_i18n_reader_finds_literals_and_prose() {
     );
     assert!(!is_prose("SELECT guid FROM part"));
 }
+
+/// O texto traduzido em pt-BR de um texto-fonte do catálogo.
+fn pt_br(catalog: &BTreeMap<String, (String, String)>, pt: &BTreeMap<(String, String), String>, source: &str) -> Option<String> {
+    pt.get(catalog.get(source)?).cloned()
+}
+
+/// Descrições do autocompletar de comandos (e das dicas da faixa): vêm do
+/// `summary:` das páginas da wiki e são traduzidas por `t!` na tela. Antes, só
+/// as da Elétrica estavam no catálogo e as outras apareciam em inglês.
+#[test]
+fn command_summaries_reach_the_catalog_in_pt_br() {
+    let catalog = catalog();
+    let pt = fluent("pt-BR");
+    let mut entries = Vec::new();
+    for dir in ["docs/wiki/commands", "docs/wiki/sysvars"] {
+        for entry in std::fs::read_dir(root().join(dir)).unwrap().flatten() {
+            let path = entry.path();
+            if path.extension().is_none_or(|e| e != "md") {
+                continue;
+            }
+            let name = path.file_stem().unwrap().to_string_lossy().to_ascii_uppercase();
+            let text = std::fs::read_to_string(&path).unwrap();
+            // A mesma leitura do build.rs de ocs_commands.
+            if let Some(summary) = text
+                .lines()
+                .skip(1)
+                .take_while(|line| *line != "---")
+                .find_map(|line| line.strip_prefix("summary:"))
+                .map(|s| s.trim().replace('`', ""))
+                .filter(|s| !s.is_empty())
+            {
+                entries.push((name, summary));
+            }
+        }
+    }
+    // Como no build.rs: um nome que é comando e variável fica com um só texto.
+    entries.sort();
+    entries.dedup_by(|a, b| a.0 == b.0);
+    let mut missing = Vec::new();
+    let mut count = 0;
+    for (name, summary) in entries {
+        // As páginas dos comandos AE*/OCM* do fork já foram escritas em pt-BR.
+        if catalog.contains_key(&summary) {
+            count += 1;
+            if pt_br(&catalog, &pt, &summary).is_none_or(|value| value == summary) {
+                missing.push(format!("{name}: sem tradução pt-BR"));
+            }
+        } else if !(name.starts_with("AE") || name.starts_with("OCM")) {
+            missing.push(format!("{name}: {summary}"));
+        }
+    }
+    assert!(count > 1000, "só {count} descrições no catálogo");
+    assert!(missing.is_empty(), "{} descrição(ões) fora do catálogo:\n{}", missing.len(), missing[..missing.len().min(20)].join("\n"));
+}
+
+/// Textos do upstream que apareciam em inglês: os grupos e campos da paleta
+/// Propriedades de uma referência de bloco e a linha "automation run: completed".
+/// Exige que passem por `t!`/`tf!` e que tenham tradução pt-BR.
+#[test]
+fn upstream_block_properties_and_automation_texts_are_translated() {
+    let catalog = catalog();
+    let pt = fluent("pt-BR");
+    let insert = std::fs::read_to_string(root().join("crates/ocs_model/src/entities/insert.rs")).unwrap();
+    let start = insert.find("pub fn properties(").unwrap();
+    let body = &insert[start..start + insert[start..].find("\n}\n").unwrap()];
+    for text in ["Geometry", "Misc", "Position X", "Position Y", "Position Z", "Scale X", "Scale Y", "Scale Z", "Name", "Rotation", "Annotative", "Block Unit", "Unit factor"] {
+        let literal = format!("\"{text}\"");
+        assert!(body.contains(&format!("t!({literal})")), "{text} sem t! nas propriedades do bloco");
+        assert_eq!(body.matches(&literal).count(), body.matches(&format!("t!({literal})")).count(), "{text} fora do t! nas propriedades do bloco");
+        assert!(pt_br(&catalog, &pt, text).is_some_and(|value| value != text), "{text} sem tradução pt-BR");
+    }
+    let control = std::fs::read_to_string(root().join("src/app/update/small_dialogs.rs")).unwrap();
+    for template in ["automation {op}: {status}", "automation {op}: {code} — {detail}"] {
+        assert!(control.contains(&format!("tf!(\"{template}\")")), "{template} sem tf!");
+        assert!(pt_br(&catalog, &pt, template).is_some_and(|value| value.starts_with("automação")), "{template} sem tradução");
+    }
+    assert!(!control.contains("format!(\n                            \"automation"), "mensagem de automação ainda montada com format!");
+    for status in ["completed", "cancelled", "waiting_input"] {
+        assert!(pt_br(&catalog, &pt, status).is_some_and(|value| value != status), "{status} sem tradução");
+    }
+}
+
+/// A entrada "Restored project" ficou sem uso depois do merge do núcleo
+/// (restaurar um ZIP sugere "<nome> cópia"); ela não pode voltar sozinha.
+#[test]
+fn unused_restored_project_entry_is_gone() {
+    assert!(!catalog().contains_key("Restored project"));
+}

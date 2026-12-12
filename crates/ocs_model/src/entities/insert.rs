@@ -1,3 +1,4 @@
+use crate::t;
 use document::entities::Insert;
 use document::types::{Matrix3, Transform, Vector3};
 use document::{Document, EntityType, Handle};
@@ -279,28 +280,28 @@ pub fn properties(ins: &Insert) -> Vec<PropSection> {
         .collect();
     let mut sections = vec![
         PropSection {
-            title: "Geometry".into(),
+            title: t!("Geometry").into_owned(),
             props: vec![
-                edit("Position X", "ins_x", ins.insert_point.x),
-                edit("Position Y", "ins_y", ins.insert_point.y),
-                edit("Position Z", "ins_z", ins.insert_point.z),
-                edit_factor("Scale X", "x_scale", ins.x_scale()),
-                edit_factor("Scale Y", "y_scale", ins.y_scale()),
-                edit_factor("Scale Z", "z_scale", ins.z_scale()),
+                edit(t!("Position X").as_ref(), "ins_x", ins.insert_point.x),
+                edit(t!("Position Y").as_ref(), "ins_y", ins.insert_point.y),
+                edit(t!("Position Z").as_ref(), "ins_z", ins.insert_point.z),
+                edit_factor(t!("Scale X").as_ref(), "x_scale", ins.x_scale()),
+                edit_factor(t!("Scale Y").as_ref(), "y_scale", ins.y_scale()),
+                edit_factor(t!("Scale Z").as_ref(), "z_scale", ins.z_scale()),
             ],
         },
         PropSection {
-            title: "Misc".into(),
+            title: t!("Misc").into_owned(),
             props: vec![
-                ro("Name", "block", ins.block_name.clone()),
-                edit_angle("Rotation", "rotation", ins.rotation.to_degrees()),
+                ro(t!("Name").as_ref(), "block", ins.block_name.clone()),
+                edit_angle(t!("Rotation").as_ref(), "rotation", ins.rotation.to_degrees()),
                 ro(
-                    "Annotative",
+                    t!("Annotative").as_ref(),
                     "annotative",
                     if annotative { "Yes" } else { "No" },
                 ),
-                ro("Block Unit", "block_unit", String::new()),
-                ro("Unit factor", "unit_factor", String::new()),
+                ro(t!("Block Unit").as_ref(), "block_unit", String::new()),
+                ro(t!("Unit factor").as_ref(), "unit_factor", String::new()),
             ],
         },
     ];
